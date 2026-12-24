@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -26,7 +27,7 @@ func TestHandler(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := newHandler(root)
+	h := newHandler(os.DirFS(root), cacheLocal)
 
 	tests := []struct {
 		path     string
@@ -53,5 +54,20 @@ func TestHandler(t *testing.T) {
 				t.Errorf("body %q does not contain %q", rec.Body.String(), tt.contains)
 			}
 		})
+	}
+}
+
+// A page missing from the binary would only show up once deployed.
+func TestBuiltInGamesMatchDisk(t *testing.T) {
+	onDisk, err := findGames(os.DirFS("."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	embedded, err := findGames(builtIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(onDisk) == 0 || !slices.Equal(onDisk, embedded) {
+		t.Errorf("built-in games = %v, on disk = %v", embedded, onDisk)
 	}
 }

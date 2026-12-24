@@ -18,3 +18,9 @@ Then open <http://localhost:8080>. To play on a phone on the same network, run `
 ## Add a game
 
 Create a folder with an `index.html`. It appears on the landing page on the next refresh, named after its `<title>`.
+
+Keep each game to that single file. Deployments include only `index.html`, so a game with separate images or scripts also needs adding to the `go:embed` line in `main.go`.
+
+## Deploy
+
+`vercel.json` deploys the Go server to Vercel. Run `vercel` for a preview, or `vercel --prod` to go live.
