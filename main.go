@@ -1,0 +1,148 @@
+// Command gameshed serves the games in this repository.
+//
+// Every top-level folder containing an index.html is a game. New games appear
+// on the landing page as soon as their folder exists, with no restart needed.
+//
+//	go run .                      # http://localhost:8080
+//	go run . -addr :8080          # also reachable from other devices, e.g. a phone
+package main
+
+import (
+	"flag"
+	"html"
+	"html/template"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+)
+
+type game struct {
+	Folder string
+	Title  string
+}
+
+var titleTag = regexp.MustCompile(`(?is)<title>(.*?)</title>`)
+
+// findGames lists the top-level folders under root that hold an index.html.
+func findGames(root string) ([]game, error) {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil, err
+	}
+	var games []game
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		page, err := os.ReadFile(filepath.Join(root, e.Name(), "index.html"))
+		if err != nil {
+			continue // no page yet, so not playable
+		}
+		title := e.Name()
+		if m := titleTag.FindSubmatch(page); m != nil {
+			if t := strings.TrimSpace(html.UnescapeString(string(m[1]))); t != "" {
+				title = t
+			}
+		}
+		games = append(games, game{Folder: e.Name(), Title: title})
+	}
+	return games, nil
+}
+
+// newHandler serves the landing page at / and each game at /<folder>/.
+// Only game folders are reachable: not the repository root, and not dotfiles.
+func newHandler(root string) http.Handler {
+	files := http.FileServer(http.Dir(root))
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+
+		games, err := findGames(root)
+		if err != nil {
+			log.Printf("listing games: %v", err)
+			http.Error(w, "could not list games", http.StatusInternalServerError)
+			return
+		}
+
+		// Always revalidate, so an edited game shows up on refresh.
+		w.Header().Set("Cache-Control", "no-cache")
+
+		if r.URL.Path == "/" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			if err := landing.Execute(w, games); err != nil {
+				log.Printf("rendering landing page: %v", err)
+			}
+			return
+		}
+
+		if !servable(r.URL.Path, games) {
+			http.NotFound(w, r)
+			return
+		}
+		files.ServeHTTP(w, r)
+	})
+}
+
+// servable reports whether path is inside a game folder and has no dotfiles.
+func servable(path string, games []game) bool {
+	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
+	for _, p := range parts {
+		if strings.HasPrefix(p, ".") {
+			return false
+		}
+	}
+	for _, g := range games {
+		if parts[0] == g.Folder {
+			return true
+		}
+	}
+	return false
+}
+
+var landing = template.Must(template.New("landing").Parse(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gameshed</title>
+<style>
+  body { margin: 0; min-height: 100vh; font: 18px/1.5 system-ui, sans-serif; color: #17363b; background: #d5ece8; }
+  main { max-width: 36rem; margin: 0 auto; padding: 4rem 1.5rem; }
+  h1 { margin: 0 0 1.5rem; font-size: 2.5rem; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
+  a { display: block; padding: 1rem 1.25rem; border-radius: .75rem; background: #fff; color: inherit; font-weight: 600; text-decoration: none; }
+  a:hover, a:focus-visible { background: #17363b; color: #fff; }
+</style>
+</head>
+<body>
+<main>
+<h1>Gameshed</h1>
+{{if .}}<ul>
+{{range .}}<li><a href="/{{.Folder}}/">{{.Title}}</a></li>
+{{end}}</ul>{{else}}<p>No games yet. Add a folder with an index.html and refresh.</p>{{end}}
+</main>
+</body>
+</html>
+`))
+
+func main() {
+	addr := flag.String("addr", "localhost:8080", "address to listen on")
+	root := flag.String("root", ".", "folder that holds the games")
+	flag.Parse()
+
+	srv := &http.Server{
+		Addr:              *addr,
+		Handler:           newHandler(*root),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+	log.Printf("Gameshed listening on %s", *addr)
+	log.Fatal(srv.ListenAndServe())
+}

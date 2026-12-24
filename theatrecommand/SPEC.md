@@ -1,0 +1,94 @@
+# Theatre Command: game spec
+
+A turn-based strategy game on a small map of connected territories. Pick a theatre, pick a nation, and take every enemy capital.
+Original brief: [PROMPT.md](PROMPT.md). Deliverable: a single `index.html` with no dependencies.
+
+**Setting:** a stylised, alternate 1930s, closer to a board game than to history. Personalities come from military doctrine, terrain and supply, not from jokes about national character. That keeps the door open for the other theatres.
+
+## 1. What makes it fun
+
+**Each nation is a different puzzle.** A percentage bonus wins fights, but you don't feel it. So every nation has one rule of its own, with a catch, and it binds the player as well as the AI.
+
+| Nation | Strength | Catch | How it feels |
+|---|---|---|---|
+| **Britain** | Can withdraw after the first round of an attack. Strong flanking, defence and counter-attacks | 20% less supply | A poker player with a small stack |
+| **Germany** | Cheap units, strong attack, and *momentum* that builds along one line of advance | Changing direction loses the momentum, and everyone can see where the spearhead is | A train: fast, powerful, on rails |
+| **France** | Forts grow by themselves and are stronger | New units can't act on the turn they arrive | A rising tide |
+
+Design rules, in priority order:
+
+1. **Every fight is an informed bet.** You see the odds and the reasons for them before you commit.
+2. **Rules are visible.** Anything that changes a dice roll is named in the forecast and in the log.
+3. **The AI plays by the same rules.** No hidden bonuses or cheating.
+4. **Follow the story.** You can always tell what the AI just did, and why it might matter.
+5. **A game fits in a coffee break:** usually 5 to 18 rounds.
+
+## 2. The map
+
+Europe has 12 territories: three home territories for each nation and three neutral ones with small garrisons. Each has a supply value, and each nation has one capital. Routes are land or sea. Attacking across the sea is harder, which gives Britain its moat and makes landings a decision.
+
+## 3. A turn
+
+**1. Supply.** Each territory you hold pays its supply value, scaled by your nation. Spend it on units, or on forts (up to level 3). Unspent supply carries over. Nobody is paid in round 1, and whoever moves first starts with a little extra, because going first gives away your plans.
+
+**2. Manoeuvre and attack.** Select a territory, then a connected one: friendly to reinforce, hostile to attack. Choose how many units go: one must always stay behind, and no more than 12 can join one attack. Each unit acts once a turn.
+
+**3. End turn.** The other nations take their turns one move at a time, with each move highlighted on the map.
+
+## 4. Combat
+
+Up to three rounds. In each round both sides roll two dice at the same moment:
+
+> **hits = units × modifiers × roll ÷ 18**, rounded to the nearest whole number (at least 1)
+
+Example: 8 German units with +25% attack and a roll of 9 give 8 × 1.25 × 9 ÷ 18 = 5 hits.
+
+If the defenders are wiped out, the surviving attackers move in. If attackers remain after three rounds, they fall back to where they came from. If both sides are wiped out, the defender keeps the ground with one unit.
+
+Modifiers are added together, then applied once:
+
+| Modifier | Who gets it |
+|---|---|
+| Doctrine | Attack or defence bonus from the nation |
+| Flanking | The attacker, when they hold two or more territories next to the target. Britain gets more |
+| Counter-attack | Britain, when attacking land that an enemy took since Britain's last turn |
+| Momentum | Germany, for each step in a row along one line of advance |
+| Sea landing | A penalty for attackers crossing a sea route |
+| Fort | The defender, per level. France's forts count for more |
+| Escalation | Every attacker, growing slowly late in the game, so wars end |
+
+**Momentum in detail.** Germany's spearhead is the last place it attacked. If the next attack starts from the spearhead, or hits the same target again, momentum rises by one step (up to three). An attack anywhere else drops it to zero and moves the spearhead. A turn without attacking costs one step.
+
+## 5. Winning and losing
+
+You win by holding every enemy capital at once. Losing your own capital costs you its supply, but you fight on until your last territory falls. You lose if you are wiped out, or if a rival holds every capital but its own.
+
+## 6. The AI
+
+One AI plays every nation, steered by weights in `FACTIONS`. It scores each legal action and takes the best one until nothing is worth doing. Its opinions vary a little from turn to turn, so no two games open the same way.
+
+- **Britain** holds choke points, waits, and counter-attacks anyone who overextends.
+- **Germany** pushes along its spearhead whenever the odds are tolerable, and rarely looks sideways.
+- **France** stacks up behind its forts and moves only when it is sure.
+
+The AI treats the player like any other rival, and leans against whoever is winning.
+
+## 7. Look
+
+A dark operations-room map: deep blue-green ground, faint coastlines, routes as clean lines and territories as numbered counters. Colour belongs to the nations. Beside it is one panel with the current phase, the selected territory, the forecast and the battle log. It works with a mouse, by touch and with a keyboard.
+
+## 8. Code
+
+One `<script>` in sections: data, rules, AI, map and interface. All balance numbers, maps and nations sit in the data section at the top. The rules know nothing about the screen, so they can be tested without a browser, and the player and AI act through the same functions. The number of nations is read from the theatre, never assumed to be three.
+
+### Adding a theatre
+
+Fill in a `THEATRES` entry with territories, routes and starting forces, add its nations to `FACTIONS`, and set `locked: false`.
+
+## 9. Later iterations
+
+1. **The other four theatres**, each with a rule of its own (canals, jungle supply, long coastlines).
+2. **Diplomacy:** short truces, with a price for breaking them.
+3. **Event cards:** one surprise a round.
+4. **Difficulty levels** and a saved game.
+5. **Generals:** a named commander who can lead one stack.

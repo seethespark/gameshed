@@ -1,0 +1,3248 @@
+<!DOCTYPE html>
+<!-- Helium High: a single-file canvas game. Open directly in a browser. See SPEC.md for the design. -->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Helium High</title>
+<style>
+  :root { --ink: #17363b; --cream: #fff8ea; --coral: #e5484d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--ink); }
+  body { font-family: ui-rounded, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; color: var(--ink);
+         -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  #stage { position: fixed; inset: 0; display: grid; place-items: center; }
+  canvas { display: block; }
+  .corner { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+  .corner button { width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 50%; background: rgba(255,248,234,.88); color: var(--ink); cursor: pointer; }
+  .corner svg { display: block; width: 24px; height: 24px; }
+  .panel { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; pointer-events: none; }
+  .panel[hidden] { display: none; }
+  .card { width: min(100%, 27rem); max-height: 100%; overflow: auto; padding: 24px 28px; border-radius: 24px; background: rgba(255,248,234,.95); text-align: center; pointer-events: auto; }
+  h1, h2 { margin: 0; line-height: 1.05; font-weight: 800; }
+  h1 { font-size: 3rem; color: var(--coral); }
+  h2 { font-size: 2rem; }
+  p { margin: 10px 0 0; line-height: 1.4; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 18px 0 0; text-align: left; }
+  dt { font-weight: 700; } dd { margin: 0; }
+  .stats { grid-template-columns: 1fr 1fr 1fr; text-align: center; }
+  .stats div { display: flex; flex-direction: column-reverse; }
+  .stats dd { font-size: 1.75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .stats dt { font-size: .9rem; font-weight: 600; }
+  .play { margin-top: 20px; min-height: 48px; padding: 12px 32px; border: 0; border-radius: 999px; background: var(--ink); color: var(--cream); font: inherit; font-size: 1.15rem; font-weight: 700; cursor: pointer; }
+  .play:hover { background: #245058; }
+  .rotate { display: none; font-weight: 700; }
+  @media (orientation: portrait) and (max-width: 600px) { .rotate { display: block; } }
+  button:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
+  @media (max-height: 460px) { .card { padding: 14px 24px; } h1 { font-size: 2rem; } h2 { font-size: 1.5rem; } p { margin-top: 6px; } dl { margin-top: 10px; gap: 2px 14px; font-size: .9rem; } .play { margin-top: 10px; min-height: 44px; padding: 8px 28px; } }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game" aria-label="Helium High game"></canvas></div>
+
+<div class="corner">
+  <button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  <button id="mute" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
+</div>
+
+<section class="panel" id="startPanel"><div class="card">
+  <h1>Helium High</h1>
+  <p>Eat balloons to stay up. Eat too many and you'll meet the sun.</p>
+  <dl>
+    <dt>Steer</dt><dd>Arrows or WASD, or drag on the left</dd>
+    <dt>Burp</dt><dd>Space, or tap on the right. Dumps helium and blasts birds</dd>
+    <dt>Pause</dt><dd>P or Esc</dd>
+  </dl>
+  <p class="rotate">Turn your phone sideways for a bigger view.</p>
+  <button class="play" id="startBtn">Play</button>
+</div></section>
+
+<section class="panel" id="pausePanel" hidden><div class="card">
+  <h2>Paused</h2>
+  <button class="play" id="resumeBtn">Resume</button>
+</div></section>
+
+<section class="panel" id="overPanel" hidden><div class="card">
+  <h2 id="overTitle" role="status"></h2>
+  <p id="overNote"></p>
+  <dl class="stats">
+    <div><dt>Score</dt><dd id="overScore"></dd></div>
+    <div><dt>Distance</dt><dd id="overDistance"></dd></div>
+    <div><dt>Best</dt><dd id="overBest"></dd></div>
+  </dl>
+  <button class="play" id="restartBtn">Restart</button>
+</div></section>
+
+<script>
+"use strict";
+// CONFIG: every tunable number. Change feel here, not in the simulation below.
+// Units: px are logical pixels, s are seconds. {start, end} pairs ramp with difficulty.
+const CONFIG = {
+  WORLD: {
+    HEIGHT: 720,               // px. Raising: more vertical room, so slower to hit ground or sun.
+    GROUND_HEIGHT: 60,         // px. Raising: ground comes higher, less room to sink.
+    HEAT_ZONE_FRACTION: 0.15,  // fraction of height. Raising: the heat zone reaches further down.
+    PX_PER_METRE: 20,          // px/m. Raising: metres (score) accumulate more slowly.
+    MIN_WIDTH: 720,            // px. Raising: widens the narrowest supported view.
+    MAX_WIDTH: 1700,           // px. Raising: lets wide screens see further ahead.
+    MAX_STEP: 0.05             // s. Raising: tolerates longer frame hitches, at the cost of accuracy.
+  },
+
+  PLAYER: {
+    GRAVITY: 420,              // px/s². Raising: sinks harder; more helium needed to float.
+    LIFT: 700,                 // px/s² at full helium. Raising: rises harder; level float needs less helium.
+    THRUST_Y: 260,             // px/s². Raising: steering can hold you up longer without balloons.
+    THRUST_X: 1100,            // px/s². Raising: quicker sideways steering.
+    DRAG_Y: 1.2,               // 1/s. Raising: slower, floatier vertical movement.
+    DRAG_X: 2.6,               // 1/s. Raising: stops sooner and has a lower top speed sideways.
+    RADIUS_MIN: 26,            // px when empty. Raising: bigger target for birds and balloons.
+    RADIUS_MAX: 48,            // px when full. Raising: overfeeding makes a bigger target.
+    RADIUS_EASE: 8,            // 1/s. Raising: size snaps to the helium level faster.
+    START_BUOYANCY: 0.62,      // 0..1. Raising: a run begins lighter.
+    START_X_FRACTION: 0.28,    // fraction of width. Raising: starts further right (faster scroll).
+    START_Y_FRACTION: 0.5,     // fraction of height. Raising: starts lower.
+    MARGIN_X: 12,              // px. Raising: keeps the player further from the side edges.
+    LEAK: { start: 0.032, end: 0.041 }, // helium/s. Raising: must eat more often.
+    BURP_COST: 0.13,           // helium. Raising: each burp costs more lift.
+    BURP_COOLDOWN: 0.8,        // s. Raising: burps less often.
+    BURP_DASH_TIME: 0.25,      // s. Raising: longer dash and bird blast.
+    BURP_DASH_SPEED: 460,      // px/s. Raising: dash carries further.
+    BLAST_RANGE: 70,           // px beyond the radius. Raising: burp clears birds from further away.
+    BIRD_HIT_SCALE: 0.85,      // fraction of radius. Raising: birds hit more easily.
+    INVULN_TIME: 1.4,          // s. Raising: longer safety after a bird hit.
+    GROUND_HIT_SCALE: 0.9,     // fraction of radius. Raising: ground catches you sooner.
+    IDLE_BOB: 10,              // px. Raising: bigger bob on the start screen.
+    IDLE_BOB_RATE: 2,          // rad/s. Raising: faster bob on the start screen.
+    IDLE_SCROLL: 45,           // px/s. Raising: faster start-screen scenery.
+    POP_WHIZ_TIME: 0.9,        // s. Raising: longer deflating flight after overheating.
+    POP_WHIZ_SPEED: 520,       // px/s. Raising: wilder deflating flight.
+    POP_TURN_RATE: 16,         // rad/s. Raising: twistier deflating flight.
+    POP_FALL_GRAVITY: 1200,    // px/s². Raising: popped creature drops faster.
+    POP_SPIN: 18               // rad/s. Raising: faster tumbling.
+  },
+
+  HEAT: {
+    MAX: 100,                  // heat. Raising: tolerates longer in the sun.
+    RATE_LINE: 22,             // heat/s at the heat line. Raising: skimming the zone is riskier.
+    RATE_TOP: 40,              // heat/s at the very top. Raising: going high is riskier.
+    COOL: 12,                  // heat/s outside the zone. Raising: recovers sooner.
+    ICE_RELIEF: 50,            // heat removed by ice. Raising: ice rescues more.
+    ICE_PAUSE: 4               // s without heat building after ice. Raising: longer protection.
+  },
+
+  BALLOONS: {
+    RADIUS: 24,                // px. Raising: balloons are easier to catch.
+    EAT_SCALE: 1.15,           // fraction of radius. Raising: eating is more forgiving.
+    LEAD_SCALE: 0.85,          // fraction of radius. Raising: lead is harder to dodge.
+    LIFT_NORMAL: 0.09,         // helium. Raising: each balloon fills more.
+    LIFT_GOLD: 0.12,           // helium. Raising: gold fills more (and cooks more).
+    KICK: 85,                  // px/s upward on eating. Raising: bigger bounce.
+    MAX_RISE: 150,             // px/s. Raising: chained eats can fling you upwards faster.
+    LEAD_DRAIN: 0.18,          // helium. Raising: lead is harsher (and a stronger rescue).
+    LEAD_KICK: 200,            // px/s downward. Raising: lead knocks you down harder.
+    DRIFT_MIN: 14,             // px/s leftward beyond scroll. Raising: balloons arrive sooner.
+    DRIFT_MAX: 30,             // px/s. Raising: more varied arrival speeds.
+    BOB: 7,                    // px. Raising: harder to line up.
+    BOB_RATE: 2.2,             // rad/s. Raising: faster bobbing.
+    SPAWN_AHEAD: 40,           // px beyond the right edge. Raising: patterns appear later.
+    GAP: { start: 470, end: 500 },  // px scrolled between patterns. Raising: balloons are scarcer.
+    GAP_JITTER: 0.25,          // fraction of GAP. Raising: less regular spacing.
+    SPACING: 92,               // px between balloons in a pattern. Raising: looser shapes.
+    MIN_SEPARATION: 8,         // px of clear air between balloons. Raising: sparser clumps.
+    HEAT_MARGIN: 100,          // px below the heat line. Raising: ordinary balloons sit lower.
+    GROUND_MARGIN: 90,         // px above ground. Raising: balloons sit higher, away from danger.
+    PATTERN_MAX: { start: 5, end: 3 }, // balloons. Raising: bigger feasts.
+    PATTERN_STEP: 55,          // px of rise per balloon in climbs/dives. Raising: steeper.
+    ARC_HEIGHT: 90,            // px. Raising: rounder arcs.
+    WAVE_HEIGHT: 60,           // px. Raising: deeper waves.
+    ALTITUDE_JUMP: 260,        // px between successive patterns at most. Raising: more scrambling.
+    GOLD_CHANCE: 0.14,         // per pattern. Raising: more golden temptation.
+    GOLD_TOP: 62,              // px, highest gold altitude. Lowering the number puts gold nearer the sun.
+    GOLD_DEPTH: 76,            // px below GOLD_TOP it may spawn. Raising: some gold is safer.
+    LEAD_FROM: 250,            // m. Raising: lead appears later.
+    LEAD_CHANCE: { start: 0.05, end: 0.1 },  // per balloon. Raising: more lead.
+    ICE_CHANCE: { start: 0.04, end: 0.06 },  // per balloon. Raising: more ice.
+    ICE_HOT_HEAT: 40,          // heat above which ice is favoured. Raising: help arrives later.
+    ICE_HOT_FACTOR: 3.5,       // multiplier on ice chance when hot. Raising: more help when hot.
+    EASY_COUNT: 4,             // balloons at the start. Raising: longer gentle opening.
+    EASY_FIRST: 230,           // px ahead of the player. Raising: first snack arrives later.
+    EASY_GAP: 300,             // px between opening balloons. Raising: sparser opening.
+    EASY_WOBBLE: 45,           // px of altitude variation. Raising: opening needs more steering.
+    MERCY_BUOYANCY: 0.3,       // helium. Raising: rescue balloons come sooner.
+    MERCY_COOLDOWN: 6,         // s. Raising: rescues are rarer.
+    MERCY_BIAS: 0.6            // 0..1 across the reachable band, 0 = hardest climb. Raising: rescue sits lower.
+  },
+
+  BIRDS: {
+    RADIUS_GULL: 20,           // px. Raising: gulls are harder to dodge.
+    RADIUS_HAWK: 26,           // px. Raising: hawks are harder to dodge.
+    HIT_SCALE: 0.8,            // fraction of radius. Raising: birds hit more easily.
+    GULL_FROM: 150,            // m. Raising: gulls appear later.
+    HAWK_FROM: 500,            // m. Raising: hawks appear later.
+    GULL_EVERY: { start: 4.5, end: 1.8 }, // s. Raising: fewer gulls.
+    HAWK_EVERY: { start: 9, end: 4 },     // s. Raising: fewer hawks.
+    INTERVAL_JITTER: 0.3,      // fraction. Raising: less predictable arrivals.
+    MAX_GULLS: 3,              // count. Raising: busier skies.
+    MAX_HAWKS: 1,              // count. Raising: overlapping swoops.
+    GULL_SPEED: 90,            // px/s beyond scroll. Raising: less time to react.
+    GULL_BOB: 30,              // px/s of vertical weave. Raising: gulls wander more.
+    GULL_BOB_RATE: 3,          // rad/s. Raising: quicker weave.
+    HAWK_SPEED: 430,           // px/s beyond scroll. Raising: less time to leave its path.
+    HAWK_WARN: 1.0,            // s. Raising: more warning.
+    HAWK_LOCK: 0.4,            // s before launch when it stops tracking you. Raising: easier to dodge.
+    HAWK_WARN_INSET: 40,       // px from the right edge. Raising: marker sits further in.
+    SPAWN_AHEAD: 40,           // px beyond the right edge. Raising: gulls appear later.
+    CLEAR_X: 150,              // px. Raising: gulls keep further from new balloon patterns.
+    CLEAR_Y: 80,               // px. Raising: as above, vertically.
+    KNOCK: 240,                // px/s downward on hit. Raising: hits throw you further.
+    DRAIN: 0.08,               // helium lost on hit. Raising: hits are deadlier.
+    BLAST_VX: 320,             // px/s. Raising: blasted birds fly off faster.
+    BLAST_VY: -260,            // px/s. More negative: blasted birds pop up higher.
+    BLAST_GRAVITY: 700,        // px/s². Raising: blasted birds drop faster.
+    BLAST_SPIN: 14,            // rad/s. Raising: faster tumble.
+    NEAR_MISS_GAP: 28          // px of clearance that still counts. Raising: easier near-miss points.
+  },
+
+  SCORING: {
+    NORMAL: 10,                // points.
+    GOLD: 50,                  // points. Raising: more reason to risk the sun.
+    ICE: 10,                   // points.
+    NEAR_MISS: 15,             // points. Raising: rewards daring.
+    BLAST: 25,                 // points. Raising: rewards burping at birds.
+    CHAIN_WINDOW: 2.5,         // s. Raising: chains are easier to keep.
+    CHAIN_STEP: 5,             // points per link. Raising: chains are worth more.
+    CHAIN_CAP: 50              // points per balloon. Raising: long chains keep paying.
+  },
+
+  DIFFICULTY: {
+    FULL_AT: 3000,             // m. Raising: a gentler ramp.
+    SCROLL: { start: 170, end: 340 },  // px/s. Raising: faster, less reaction time.
+    JET: { left: 0.9, right: 1.2 }     // scroll multiplier at the screen edges. Raising right: bigger reward and risk for flying forward.
+  }
+};
+
+const Sim = (() => {
+  const C = CONFIG;
+  const W = C.WORLD, P = C.PLAYER, H = C.HEAT, B = C.BALLOONS, R = C.BIRDS, S = C.SCORING, D = C.DIFFICULTY;
+  const HEAT_LINE = W.HEIGHT * W.HEAT_ZONE_FRACTION;
+  const GROUND_LINE = W.HEIGHT - W.GROUND_HEIGHT;
+  const TAU = Math.PI * 2;
+
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ramp = (pair, g) => lerp(pair.start, pair.end, g.difficulty);
+  const between = (g, lo, hi) => lerp(lo, hi, g.rng());
+  const jitter = (g, v, f) => v * between(g, 1 - f, 1 + f);
+  const radiusFor = buoyancy => lerp(P.RADIUS_MIN, P.RADIUS_MAX, buoyancy);
+  const emit = (g, type, x, y, extra) => g.events.push(Object.assign({ type, x, y }, extra));
+
+  function create(viewW, rng = Math.random) {
+    const width = clamp(viewW, W.MIN_WIDTH, W.MAX_WIDTH);
+    const g = { viewW: width, rng, events: [] };
+    reset(g);
+    g.mode = 'start';
+    return g;
+  }
+
+  function reset(g) {
+    Object.assign(g, {
+      time: 0, scrollX: 0, scrollSpeed: P.IDLE_SCROLL, distance: 0, score: 0, bonus: 0,
+      balloonsEaten: 0, mercySpawns: 0, chain: 0, chainTimer: 0, difficulty: 0,
+      heat: 0, iceTimer: 0, inHeatZone: false, deathReason: null, deathMessage: '',
+      balloons: [], birds: [], events: [],
+      nextId: 1, nextSpawnAt: 0, lastAltitude: W.HEIGHT / 2, mercyTimer: 0,
+      gullTimer: 0, hawkTimer: 0, dyingTimer: 0
+    });
+    g.player = {
+      x: g.viewW * P.START_X_FRACTION, y: W.HEIGHT * P.START_Y_FRACTION, vx: 0, vy: 0,
+      r: radiusFor(P.START_BUOYANCY), buoyancy: P.START_BUOYANCY, invuln: 0,
+      burpCooldown: 0, burpTimer: 0, eatTimer: 99, angle: 0, popped: false
+    };
+  }
+
+  function start(g) {
+    reset(g);
+    g.mode = 'playing';
+    // A line of easy snacks, so the first lesson is "eating lifts you" rather than "you died".
+    let x = g.player.x + B.EASY_FIRST;
+    for (let i = 0; i < B.EASY_COUNT; i++, x += B.EASY_GAP) {
+      addBalloon(g, 'normal', x, g.player.y + between(g, -B.EASY_WOBBLE, B.EASY_WOBBLE), -B.DRIFT_MIN);
+    }
+    g.nextSpawnAt = Math.max(0, x - g.viewW - B.SPAWN_AHEAD);
+    g.gullTimer = R.GULL_EVERY.start;
+    g.hawkTimer = R.HAWK_EVERY.start / 2;
+  }
+
+  // ---- Balloons ----
+
+  function addBalloon(g, type, x, y, vx) {
+    const clear = B.RADIUS * 2 + B.MIN_SEPARATION;
+    if (g.balloons.some(o => Math.hypot(o.x - x, o.baseY - y) < clear)) return null;
+    const b = {
+      id: g.nextId++, type, x, y, baseY: y, vx, r: B.RADIUS,
+      phase: g.rng() * TAU, hue: Math.floor(g.rng() * 360)
+    };
+    g.balloons.push(b);
+    return b;
+  }
+
+  function rollType(g) {
+    const hot = g.heat > B.ICE_HOT_HEAT ? B.ICE_HOT_FACTOR : 1;
+    const ice = ramp(B.ICE_CHANCE, g) * hot;
+    const lead = g.distance >= B.LEAD_FROM ? ramp(B.LEAD_CHANCE, g) : 0;
+    const roll = g.rng();
+    if (roll < ice) return 'ice';
+    if (roll < ice + lead) return 'lead';
+    return 'normal';
+  }
+
+  function spawnPattern(g) {
+    const top = HEAT_LINE + B.HEAT_MARGIN, bottom = GROUND_LINE - B.GROUND_MARGIN;
+    const kind = ['single', 'arc', 'climb', 'dive', 'wave'][Math.floor(g.rng() * 5)];
+    const max = Math.round(ramp(B.PATTERN_MAX, g));
+    const n = kind === 'single' ? 1 : 2 + Math.floor(g.rng() * (max - 1));
+    const base = clamp(g.lastAltitude + between(g, -B.ALTITUDE_JUMP, B.ALTITUDE_JUMP), top, bottom);
+    const drift = -between(g, B.DRIFT_MIN, B.DRIFT_MAX); // shared, so the shape survives the trip
+    const x0 = g.viewW + B.SPAWN_AHEAD;
+    const shape = Array.from({ length: n }, (_, i) => {
+      if (kind === 'arc') return -Math.sin((n > 1 ? i / (n - 1) : 0) * Math.PI) * B.ARC_HEIGHT;
+      if (kind === 'climb') return -i * B.PATTERN_STEP;
+      if (kind === 'dive') return i * B.PATTERN_STEP;
+      if (kind === 'wave') return Math.sin(i * Math.PI / 2) * B.WAVE_HEIGHT;
+      return 0;
+    });
+    // Slide the whole shape into bounds; clamping single balloons would flatten it against an edge.
+    const offset = clamp(base, top - Math.min(...shape), bottom - Math.max(...shape));
+    shape.forEach((dy, i) => addBalloon(g, rollType(g), x0 + i * B.SPACING, offset + dy, drift));
+    g.lastAltitude = offset + shape[n - 1];
+    const width = (n - 1) * B.SPACING;
+    if (g.rng() < B.GOLD_CHANCE) {
+      addBalloon(g, 'gold', x0 + width / 2 + B.SPACING / 2, B.GOLD_TOP + g.rng() * B.GOLD_DEPTH, drift);
+    }
+    g.nextSpawnAt = g.scrollX + width + jitter(g, ramp(B.GAP, g), B.GAP_JITTER);
+  }
+
+  // Where the player would be after t seconds holding the given vertical input.
+  function predictY(g, inputY, t) {
+    const p = g.player, step = 0.1;
+    let y = p.y, vy = p.vy, buoyancy = p.buoyancy;
+    for (let s = 0; s < t; s += step) {
+      vy += (P.GRAVITY - P.LIFT * buoyancy + inputY * P.THRUST_Y - P.DRAG_Y * vy) * step;
+      y += vy * step;
+      buoyancy = Math.max(0, buoyancy - ramp(P.LEAK, g) * step);
+      if (y < p.r) { y = p.r; vy = 0; }
+      if (y > GROUND_LINE) return y;
+    }
+    return y;
+  }
+
+  const arrival = (g, x, vx) => (x - g.player.x) / (g.scrollSpeed - vx);
+
+  function reachable(g, b) {
+    // Ice gives no lift, so it is no rescue.
+    if (b.type === 'lead' || b.type === 'ice' || b.x <= g.player.x) return false;
+    const t = arrival(g, b.x, b.vx);
+    const grab = g.player.r + b.r * B.EAT_SCALE;
+    return b.y >= predictY(g, -1, t) - grab && b.y <= predictY(g, 1, t) + grab;
+  }
+
+  function mercy(g, dt) {
+    g.mercyTimer -= dt;
+    if (g.mercyTimer > 0 || g.player.buoyancy >= B.MERCY_BUOYANCY) return;
+    if (g.balloons.some(b => reachable(g, b))) return;
+    const x = g.viewW + B.SPAWN_AHEAD, vx = -B.DRIFT_MAX;
+    const t = arrival(g, x, vx);
+    const high = predictY(g, -1, t), low = Math.min(predictY(g, 1, t), GROUND_LINE - B.GROUND_MARGIN);
+    const y = clamp(lerp(high, Math.max(high, low), B.MERCY_BIAS), HEAT_LINE + B.HEAT_MARGIN, GROUND_LINE - B.GROUND_MARGIN);
+    if (addBalloon(g, 'normal', x, y, vx)) {
+      g.mercySpawns++;
+      g.mercyTimer = B.MERCY_COOLDOWN;
+    }
+  }
+
+  function moveBalloons(g, dt, scroll) {
+    for (const b of g.balloons) {
+      b.x += (b.vx - scroll) * dt;
+      b.phase += B.BOB_RATE * dt;
+      b.y = b.baseY + Math.sin(b.phase) * B.BOB;
+    }
+    g.balloons = g.balloons.filter(b => b.x > -b.r * 2);
+  }
+
+  function eat(g, b) {
+    const p = g.player;
+    let points = 0;
+    if (b.type === 'lead') {
+      p.buoyancy = Math.max(0, p.buoyancy - B.LEAD_DRAIN);
+      p.vy += B.LEAD_KICK;
+      g.chain = 0;
+      g.chainTimer = 0;
+    } else {
+      g.chain = g.chainTimer > 0 ? g.chain + 1 : 1;
+      g.chainTimer = S.CHAIN_WINDOW;
+      const base = b.type === 'gold' ? S.GOLD : b.type === 'ice' ? S.ICE : S.NORMAL;
+      points = base + Math.min(S.CHAIN_CAP, (g.chain - 1) * S.CHAIN_STEP);
+      g.bonus += points;
+      if (b.type === 'ice') {
+        g.heat = Math.max(0, g.heat - H.ICE_RELIEF);
+        g.iceTimer = H.ICE_PAUSE;
+      } else {
+        p.buoyancy = Math.min(1, p.buoyancy + (b.type === 'gold' ? B.LIFT_GOLD : B.LIFT_NORMAL));
+        p.vy = Math.max(-B.MAX_RISE, p.vy - B.KICK);
+      }
+    }
+    g.balloonsEaten++;
+    p.eatTimer = 0;
+    emit(g, 'eat', b.x, b.y, { kind: b.type, points, chain: g.chain, hue: b.hue });
+  }
+
+  function eatBalloons(g) {
+    const p = g.player;
+    g.balloons = g.balloons.filter(b => {
+      const reach = p.r + b.r * (b.type === 'lead' ? B.LEAD_SCALE : B.EAT_SCALE);
+      if (Math.hypot(b.x - p.x, b.y - p.y) >= reach) return true;
+      eat(g, b);
+      return false;
+    });
+  }
+
+  // ---- Birds ----
+
+  function addBird(g, type, x, y, vx, state) {
+    g.birds.push({
+      id: g.nextId++, type, state, x, y, vx, vy: 0,
+      r: type === 'hawk' ? R.RADIUS_HAWK : R.RADIUS_GULL,
+      phase: g.rng() * TAU, warnTimer: state === 'warn' ? R.HAWK_WARN : 0,
+      targetY: y, scored: false, angle: 0, gap: Infinity
+    });
+  }
+
+  function spawnBirds(g, dt) {
+    const count = type => g.birds.filter(b => b.type === type && b.state !== 'blasted').length;
+    if (g.distance >= R.GULL_FROM && (g.gullTimer -= dt) <= 0 && count('gull') < R.MAX_GULLS) {
+      const x = g.viewW + R.SPAWN_AHEAD;
+      const y = between(g, HEAT_LINE, GROUND_LINE - B.GROUND_MARGIN / 2);
+      const crowded = g.balloons.some(b => Math.abs(b.x - x) < R.CLEAR_X && Math.abs(b.y - y) < R.CLEAR_Y);
+      if (!crowded) { // otherwise retry next step with a fresh altitude
+        addBird(g, 'gull', x, y, -(g.scrollSpeed + R.GULL_SPEED), 'fly');
+        g.gullTimer = jitter(g, ramp(R.GULL_EVERY, g), R.INTERVAL_JITTER);
+      }
+    }
+    if (g.distance >= R.HAWK_FROM && (g.hawkTimer -= dt) <= 0 && count('hawk') < R.MAX_HAWKS) {
+      const x = g.viewW - R.HAWK_WARN_INSET;
+      addBird(g, 'hawk', x, g.player.y, 0, 'warn');
+      emit(g, 'birdWarn', x, g.player.y);
+      g.hawkTimer = jitter(g, ramp(R.HAWK_EVERY, g), R.INTERVAL_JITTER);
+    }
+  }
+
+  function moveBird(g, b, dt, speedScale) {
+    b.phase += R.GULL_BOB_RATE * dt;
+    if (b.state === 'warn') {
+      b.warnTimer -= dt;
+      // It commits to a height before launching, so moving late still counts as a dodge.
+      if (b.warnTimer > R.HAWK_LOCK) b.y = b.targetY = g.player.y;
+      if (b.warnTimer <= 0) {
+        b.state = 'fly';
+        b.x = g.viewW + b.r * 2; // from off screen, never on top of a player at the right edge
+        b.vx = -(g.scrollSpeed + R.HAWK_SPEED);
+      }
+      return;
+    }
+    if (b.state === 'blasted') {
+      b.vy += R.BLAST_GRAVITY * dt;
+      b.angle += R.BLAST_SPIN * dt;
+    } else if (b.type === 'gull') {
+      b.vy = Math.sin(b.phase) * R.GULL_BOB;
+    }
+    b.x += b.vx * speedScale * dt;
+    b.y += b.vy * speedScale * dt;
+  }
+
+  const onScreen = g => b => b.x > -b.r * 3 && b.x < g.viewW + R.SPAWN_AHEAD * 3 && b.y < W.HEIGHT + b.r * 3;
+
+  function updateBirds(g, dt) {
+    const p = g.player;
+    for (const b of g.birds) {
+      moveBird(g, b, dt, 1);
+      if (b.state !== 'fly') continue;
+      const d = Math.hypot(b.x - p.x, b.y - p.y);
+      if (p.burpTimer > 0 && d < p.r + P.BLAST_RANGE) {
+        b.state = 'blasted';
+        b.vx = (b.x >= p.x ? 1 : -1) * R.BLAST_VX;
+        b.vy = R.BLAST_VY;
+        g.bonus += S.BLAST;
+        emit(g, 'birdBlasted', b.x, b.y, { points: S.BLAST });
+        continue;
+      }
+      const gap = d - (p.r * P.BIRD_HIT_SCALE + b.r * R.HIT_SCALE);
+      b.gap = Math.min(b.gap, gap);
+      if (gap < 0 && p.invuln <= 0) {
+        p.invuln = P.INVULN_TIME;
+        p.vy = R.KNOCK;
+        p.buoyancy = Math.max(0, p.buoyancy - R.DRAIN);
+        b.scored = true; // a hit can never also count as a dodge
+        emit(g, 'birdHit', p.x, p.y);
+      } else if (!b.scored && b.x + b.r < p.x - p.r) {
+        b.scored = true;
+        if (b.gap >= 0 && b.gap < R.NEAR_MISS_GAP) {
+          g.bonus += S.NEAR_MISS;
+          emit(g, 'nearMiss', p.x, p.y, { points: S.NEAR_MISS });
+        }
+      }
+    }
+    g.birds = g.birds.filter(onScreen(g));
+  }
+
+  // ---- Player ----
+
+  function burp(g) {
+    const p = g.player;
+    if (p.burpCooldown > 0) return;
+    if (p.buoyancy < P.BURP_COST) {
+      emit(g, 'burpFail', p.x, p.y);
+      return;
+    }
+    p.buoyancy -= P.BURP_COST;
+    p.burpCooldown = P.BURP_COOLDOWN;
+    p.burpTimer = P.BURP_DASH_TIME;
+    emit(g, 'burp', p.x, p.y);
+  }
+
+  function keepOnScreen(g) {
+    const p = g.player;
+    const lo = p.r + P.MARGIN_X, hi = g.viewW - p.r - P.MARGIN_X;
+    if (p.x < lo || p.x > hi) { p.x = clamp(p.x, lo, hi); p.vx = 0; }
+    if (p.y < p.r) { p.y = p.r; p.vy = Math.max(0, p.vy); }
+  }
+
+  function movePlayer(g, input, dt) {
+    const p = g.player;
+    const ix = clamp(input.x || 0, -1, 1), iy = clamp(input.y || 0, -1, 1);
+    p.vx += (ix * P.THRUST_X - P.DRAG_X * p.vx) * dt;
+    if (p.burpTimer > 0) p.vx = Math.max(p.vx, P.BURP_DASH_SPEED);
+    p.vy += (P.GRAVITY - P.LIFT * p.buoyancy + iy * P.THRUST_Y - P.DRAG_Y * p.vy) * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.r += (radiusFor(p.buoyancy) - p.r) * Math.min(1, P.RADIUS_EASE * dt);
+    keepOnScreen(g);
+  }
+
+  function updateHeat(g, dt) {
+    const p = g.player;
+    const inside = p.y < HEAT_LINE;
+    if (inside && !g.inHeatZone) emit(g, 'heatEnter', p.x, p.y);
+    g.inHeatZone = inside;
+    if (!inside) g.heat = Math.max(0, g.heat - H.COOL * dt);
+    else if (g.iceTimer <= 0) {
+      const depth = clamp((HEAT_LINE - p.y) / (HEAT_LINE - p.r), 0, 1);
+      g.heat = Math.min(H.MAX, g.heat + lerp(H.RATE_LINE, H.RATE_TOP, depth) * dt);
+    }
+  }
+
+  function die(g, reason) {
+    g.deathReason = reason;
+    g.deathMessage = reason === 'sun' ? 'Flew too close to the sun!' : 'Grounded!';
+    g.birds = g.birds.filter(b => b.state !== 'warn');
+    g.chain = 0;
+  }
+
+  function finish(g) {
+    g.mode = 'over';
+    g.player.y = GROUND_LINE - g.player.r * P.GROUND_HIT_SCALE;
+    g.player.vx = g.player.vy = 0;
+    emit(g, 'gameOver', g.player.x, g.player.y, { reason: g.deathReason });
+  }
+
+  const touchingGround = p => p.y + p.r * P.GROUND_HIT_SCALE >= GROUND_LINE;
+
+  // ---- Modes ----
+
+  function updatePlaying(g, input, dt) {
+    const p = g.player;
+    g.difficulty = clamp(g.distance / D.FULL_AT, 0, 1);
+    const across = clamp(p.x / g.viewW, 0, 1);
+    g.scrollSpeed = ramp(D.SCROLL, g) * lerp(D.JET.left, D.JET.right, across);
+    g.scrollX += g.scrollSpeed * dt;
+    g.distance = g.scrollX / W.PX_PER_METRE;
+
+    p.invuln = Math.max(0, p.invuln - dt);
+    p.burpCooldown = Math.max(0, p.burpCooldown - dt);
+    p.burpTimer = Math.max(0, p.burpTimer - dt);
+    p.eatTimer += dt;
+    g.iceTimer = Math.max(0, g.iceTimer - dt);
+    g.chainTimer = Math.max(0, g.chainTimer - dt);
+    if (g.chainTimer === 0) g.chain = 0;
+    p.buoyancy = Math.max(0, p.buoyancy - ramp(P.LEAK, g) * dt);
+    if (input.burp) burp(g);
+
+    movePlayer(g, input, dt);
+    moveBalloons(g, dt, g.scrollSpeed);
+    if (g.scrollX >= g.nextSpawnAt) spawnPattern(g);
+    mercy(g, dt);
+    eatBalloons(g);
+    spawnBirds(g, dt);
+    updateBirds(g, dt);
+    updateHeat(g, dt);
+    g.score = Math.floor(g.distance) + g.bonus;
+
+    if (touchingGround(p)) {
+      die(g, 'ground');
+      emit(g, 'grounded', p.x, p.y);
+      finish(g);
+    } else if (g.heat >= H.MAX) {
+      die(g, 'sun');
+      g.mode = 'dying';
+      g.dyingTimer = 0;
+      p.popped = true;
+      p.burpTimer = p.invuln = 0;
+      emit(g, 'pop', p.x, p.y);
+    }
+  }
+
+  function updateDying(g, dt) {
+    const p = g.player;
+    g.dyingTimer += dt;
+    p.angle += P.POP_SPIN * dt;
+    if (g.dyingTimer < P.POP_WHIZ_TIME) {
+      const heading = Math.atan2(p.vy, p.vx) + between(g, -1, 1) * P.POP_TURN_RATE * dt;
+      p.vx = Math.cos(heading) * P.POP_WHIZ_SPEED;
+      p.vy = Math.sin(heading) * P.POP_WHIZ_SPEED;
+    } else {
+      p.vx -= p.vx * P.DRAG_X * dt;
+      p.vy += P.POP_FALL_GRAVITY * dt;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    // Bounce off the sides and top so the whole death stays visible.
+    const lo = p.r + P.MARGIN_X, hi = g.viewW - p.r - P.MARGIN_X;
+    if (p.x < lo || p.x > hi) p.vx = -p.vx;
+    if (p.y < p.r) p.vy = Math.abs(p.vy);
+    p.x = clamp(p.x, lo, hi);
+    p.y = clamp(p.y, p.r, GROUND_LINE - p.r * P.GROUND_HIT_SCALE);
+    drift(g, dt);
+    if (g.dyingTimer >= P.POP_WHIZ_TIME && touchingGround(p)) finish(g);
+  }
+
+  // The world stops scrolling after death, but should not look frozen.
+  function drift(g, dt) {
+    moveBalloons(g, dt, 0);
+    for (const b of g.birds) moveBird(g, b, dt, b.state === 'blasted' ? 1 : 0.3);
+    g.birds = g.birds.filter(onScreen(g));
+  }
+
+  function update(g, input, dt) {
+    const step = clamp(dt, 0, W.MAX_STEP);
+    g.time += step;
+    if (g.mode === 'playing') updatePlaying(g, input, step);
+    else if (g.mode === 'dying') updateDying(g, step);
+    else if (g.mode === 'over') drift(g, step);
+    else {
+      g.scrollX += P.IDLE_SCROLL * step;
+      g.player.y = W.HEIGHT * P.START_Y_FRACTION + Math.sin(g.time * P.IDLE_BOB_RATE) * P.IDLE_BOB;
+    }
+  }
+
+  return { create, start, update };
+})();
+
+/*
+ * Scenery: the paper-cut backdrop and ground.
+ *
+ * Everything with any detail is painted once into offscreen "sprites" (at the
+ * canvas's device resolution) and then only blitted. A frame is therefore a
+ * couple of gradient fills plus a handful of drawImage calls, which keeps a
+ * 1600x720 DPR 2 canvas comfortably at 60 fps.
+ */
+const Scenery = (() => {
+  const H = 720;
+  const HEAT_Y = 108;
+  const GROUND_Y = 660;
+  const TAU = Math.PI * 2;
+
+  const PARALLAX = { cloudFar: 0.05, cloudNear: 0.12, landmark: 0.25, farHill: 0.4, nearHill: 0.6 };
+  const LANDMARK_SPACING = 900;
+  const LANDMARK_FIRST_X = 520; // so that one is already on screen at the start
+
+  // Hills repeat every *_PERIOD px; each wave fits a whole number of times so the seam is invisible.
+  const FAR_PERIOD = 1800;
+  const NEAR_PERIOD = 1440;
+  const GROUND_PERIOD = 960;
+
+  let cache = null;
+  let cacheScale = 0;
+
+  const mod = (v, m) => ((v % m) + m) % m;
+
+  /* ---------- helpers ---------- */
+
+  // A prerendered layer in logical units; `draw` receives a context already scaled.
+  function sprite(w, h, scale, draw) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(w * scale);
+    canvas.height = Math.ceil(h * scale);
+    const c = canvas.getContext('2d');
+    c.scale(canvas.width / w, canvas.height / h);
+    draw(c);
+    return { canvas, w, h };
+  }
+
+  function blit(ctx, s, x, y) {
+    ctx.drawImage(s.canvas, x, y, s.w, s.h);
+  }
+
+  function poly(c, pts, fill) {
+    c.beginPath();
+    c.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
+    c.closePath();
+    c.fillStyle = fill;
+    c.fill();
+  }
+
+  function path(c, d, fill) {
+    c.fillStyle = fill;
+    c.fill(new Path2D(d));
+  }
+
+  function rect(c, x, y, w, h, fill) {
+    c.fillStyle = fill;
+    c.fillRect(x, y, w, h);
+  }
+
+  function disc(c, x, y, r, fill) {
+    c.beginPath();
+    c.arc(x, y, r, 0, TAU);
+    c.fillStyle = fill;
+    c.fill();
+  }
+
+  /* ---------- landmarks ----------
+   * Each is drawn with its base centred on (0, 0), building upwards (negative y).
+   * `p` holds body / lit side / shade, all pale so that balloons and birds pop.
+   */
+
+  const P = { body: '#7f9fae', lit: '#99b5bf', dark: '#6b8c9d', snow: '#eef3ee', gap: '#c5d6d2' };
+
+  function bigBen(c, p) {
+    // Parliament roofline at the foot gives the tower its context.
+    rect(c, -40, -58, 150, 58, p.body);
+    for (let x = -30; x <= 100; x += 18) {
+      poly(c, [x, -58, x + 5, -78, x + 10, -58], p.body);
+      rect(c, x + 3, -44, 4, 28, p.gap);
+    }
+    rect(c, 100, -92, 18, 92, p.body);
+    poly(c, [98, -92, 109, -122, 120, -92], p.body);
+    // Shaft.
+    rect(c, -62, -228, 48, 228, p.body);
+    rect(c, -30, -228, 16, 228, p.lit);
+    for (let x = -55; x <= -24; x += 10) rect(c, x, -212, 3, 190, p.dark);
+    // Clock stage overhangs the shaft.
+    rect(c, -68, -290, 60, 62, p.body);
+    rect(c, -22, -290, 14, 62, p.lit);
+    rect(c, -71, -230, 66, 6, p.dark);
+    rect(c, -71, -294, 66, 7, p.dark);
+    disc(c, -38, -259, 23, p.dark);
+    disc(c, -38, -259, 19, p.snow);
+    c.strokeStyle = p.dark;
+    c.lineWidth = 3;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(-38, -274);
+    c.lineTo(-38, -259);
+    c.lineTo(-28, -254);
+    c.stroke();
+    // Belfry, two-tier roof and spire.
+    rect(c, -63, -316, 50, 23, p.body);
+    for (let x = -58; x <= -22; x += 9) rect(c, x, -312, 4, 17, p.gap);
+    poly(c, [-68, -316, -54, -342, -22, -342, -8, -316], p.body);
+    poly(c, [-30, -316, -30, -342, -22, -342, -8, -316], p.lit);
+    rect(c, -50, -354, 24, 13, p.body);
+    poly(c, [-52, -354, -38, -394, -24, -354], p.body);
+    rect(c, -39.5, -406, 3, 16, p.dark);
+    // Corner pinnacles.
+    poly(c, [-68, -316, -64, -334, -60, -316], p.body);
+    poly(c, [-16, -316, -12, -334, -8, -316], p.body);
+  }
+
+  function eiffel(c, p) {
+    // Outline with the four splayed legs sweeping into one needle, then the great arch cut out.
+    path(c, 'M-112 0 Q-62 -55 -46 -112 L-40 -124 Q-24 -165 -20 -206 L-17 -214 Q-9 -270 -6 -340 ' +
+            'L6 -340 Q9 -270 17 -214 L20 -206 Q24 -165 40 -124 L46 -112 Q62 -55 112 0 L68 0 ' +
+            'C62 -88 -62 -88 -68 0 Z', p.body);
+    path(c, 'M112 0 Q62 -55 46 -112 L40 -124 Q24 -165 20 -206 L17 -214 Q9 -270 6 -340 L1 -340 ' +
+            'Q3 -270 7 -214 L9 -206 Q11 -165 20 -124 L24 -112 Q38 -55 84 0 Z', p.lit);
+    // Lattice openings.
+    poly(c, [-27, -126, -12, -198, 12, -198, 27, -126], p.gap);
+    c.strokeStyle = p.body;
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(-26, -128);
+    c.lineTo(17, -178);
+    c.lineTo(-12, -198);
+    c.moveTo(26, -128);
+    c.lineTo(-17, -178);
+    c.lineTo(12, -198);
+    c.stroke();
+    // The three viewing decks are the signature.
+    rect(c, -58, -126, 116, 14, p.dark);
+    rect(c, -30, -214, 60, 10, p.dark);
+    rect(c, -12, -342, 24, 9, p.dark);
+    rect(c, -6, -356, 12, 15, p.body);
+    rect(c, -1.5, -380, 3, 26, p.dark);
+  }
+
+  function pyramids(c, p) {
+    const pyramid = (x, half, h) => {
+      poly(c, [x - half, 0, x, -h, x + half, 0], p.body);
+      poly(c, [x + half * 0.22, 0, x, -h, x + half, 0], p.lit);
+    };
+    pyramid(105, 112, 165);
+    pyramid(-35, 150, 225);
+    pyramid(200, 66, 92);
+    // Plinth lifts the sphinx clear of the hill crests.
+    rect(c, -314, -34, 210, 34, p.body);
+    c.save();
+    c.translate(0, -34);
+    // Sphinx in profile, facing left, standing clear of the pyramids: long paws, upright
+    // chest, flaring headcloth, flat back and rounded haunch.
+    path(c, 'M-312 0 L-312 -18 Q-310 -24 -300 -24 L-258 -26 L-254 -62 L-262 -68 L-249 -100 ' +
+            'Q-236 -114 -218 -106 Q-204 -96 -190 -60 L-204 -50 L-156 -50 Q-118 -62 -108 -30 L-106 0 Z', p.dark);
+    // Face and the stripes of the headcloth.
+    path(c, 'M-249 -96 Q-240 -103 -232 -98 L-233 -72 L-246 -68 L-254 -70 L-250 -78 Z', p.lit);
+    c.strokeStyle = p.body;
+    c.lineWidth = 3;
+    c.beginPath();
+    for (const y of [-92, -82, -72]) {
+      c.moveTo(-226, y);
+      c.lineTo(-206, y + 6);
+    }
+    // Forepaw and haunch creases.
+    c.moveTo(-300, -12);
+    c.lineTo(-240, -12);
+    c.moveTo(-160, 0);
+    c.quadraticCurveTo(-168, -40, -132, -40);
+    c.stroke();
+    c.restore();
+  }
+
+  function fuji(c, p) {
+    const outline = 'M-300 0 Q-150 -55 -52 -250 L-38 -262 L-20 -255 L-4 -265 L16 -256 L36 -263 L52 -250 Q150 -55 300 0 Z';
+    path(c, outline, p.body);
+    c.save();
+    c.clip(new Path2D(outline));
+    // Lit flank, then the ragged snow cap on top of it.
+    poly(c, [6, -270, 310, -270, 310, 0, 70, 0], p.lit);
+    path(c, 'M-120 -270 L120 -270 L120 -168 L82 -182 L66 -150 L44 -188 L22 -162 L4 -196 ' +
+            'L-18 -156 L-38 -190 L-60 -163 L-80 -184 L-120 -166 Z', p.snow);
+    c.restore();
+  }
+
+  function liberty(c, p) {
+    // Star-fort wall and stepped pedestal.
+    poly(c, [-92, 0, -72, -28, 72, -28, 92, 0], p.dark);
+    poly(c, [-52, -28, -40, -112, 40, -112, 52, -28], p.body);
+    poly(c, [12, -28, 12, -112, 40, -112, 52, -28], p.lit);
+    rect(c, -48, -124, 96, 12, p.dark);
+    rect(c, -34, -140, 68, 16, p.body);
+    for (let x = -24; x <= 16; x += 20) rect(c, x, -96, 9, 40, p.gap);
+    // Flowing robe.
+    path(c, 'M-37 -140 Q-24 -190 -25 -232 Q-24 -256 -7 -262 L13 -262 Q30 -254 28 -232 L27 -196 L36 -140 Z', p.body);
+    path(c, 'M8 -262 Q30 -254 28 -232 L27 -196 L36 -140 L14 -140 Q18 -200 8 -262 Z', p.lit);
+    // Tablet cradled in the left arm (viewer's right).
+    poly(c, [17, -232, 38, -238, 45, -196, 24, -190], p.dark);
+    // Raised right arm, torch and flame.
+    poly(c, [-25, -238, -52, -322, -40, -327, -5, -258], p.body);
+    poly(c, [-59, -322, -35, -328, -37, -334, -57, -329], p.dark);
+    poly(c, [-52, -329, -44, -331, -46, -342, -51, -341], p.body);
+    path(c, 'M-55 -340 Q-66 -356 -52 -376 Q-52 -362 -43 -358 Q-36 -348 -44 -340 Z', p.dark);
+    // Head and seven-rayed crown.
+    disc(c, 4, -275, 14, p.body);
+    for (let i = 0; i < 7; i++) {
+      const a = -Math.PI + 0.22 + i * (Math.PI - 0.44) / 6;
+      const bx = 4 + Math.cos(a) * 12;
+      const by = -281 + Math.sin(a) * 9;
+      poly(c, [bx - Math.sin(a) * 4, by + Math.cos(a) * 4,
+        4 + Math.cos(a) * 35, -281 + Math.sin(a) * 31,
+        bx + Math.sin(a) * 4, by - Math.cos(a) * 4], p.body);
+    }
+    rect(c, -9, -286, 26, 6, p.dark);
+  }
+
+  function tajMahal(c, p) {
+    const onion = (x, y, hw, h, fill) => {
+      // Bulges wider than its drum, then draws to a point.
+      path(c, `M${x - hw * 0.8} ${y} C${x - hw * 1.3} ${y - h * 0.45} ${x - hw * 0.35} ${y - h * 0.7} ${x} ${y - h} ` +
+              `C${x + hw * 0.35} ${y - h * 0.7} ${x + hw * 1.3} ${y - h * 0.45} ${x + hw * 0.8} ${y} Z`, fill);
+      rect(c, x - 1.5, y - h - 18, 3, 20, p.dark);
+      disc(c, x, y - h - 8, 3.5, p.dark);
+    };
+    const arch = (x, y, w, h) => {
+      path(c, `M${x - w / 2} ${y} L${x - w / 2} ${y - h * 0.6} Q${x - w / 2} ${y - h * 0.85} ${x} ${y - h} ` +
+              `Q${x + w / 2} ${y - h * 0.85} ${x + w / 2} ${y - h * 0.6} L${x + w / 2} ${y} Z`, p.gap);
+    };
+    const minaret = (x, h) => {
+      poly(c, [x - 9, -26, x - 6, -h, x + 6, -h, x + 9, -26], p.body);
+      poly(c, [x + 1, -26, x + 1, -h, x + 6, -h, x + 9, -26], p.lit);
+      for (const y of [-h * 0.42, -h * 0.7, -h]) rect(c, x - 11, y, 22, 6, p.dark);
+      rect(c, x - 6, -h - 14, 12, 14, p.body);
+      onion(x, -h - 14, 10, 20, p.body);
+    };
+    rect(c, -196, -26, 392, 26, p.dark);
+    minaret(-176, 214);
+    minaret(176, 214);
+    // Main hall with its tall central portal.
+    rect(c, -110, -138, 220, 112, p.body);
+    rect(c, 46, -138, 64, 112, p.lit);
+    rect(c, -48, -164, 96, 138, p.body);
+    rect(c, -52, -168, 104, 6, p.dark);
+    arch(0, -26, 62, 120);
+    for (const x of [-80, 80]) {
+      arch(x, -88, 32, 42);
+      arch(x, -34, 32, 42);
+    }
+    // Kiosks, drum and the great dome.
+    for (const x of [-82, 82]) {
+      rect(c, x - 17, -160, 34, 22, p.body);
+      arch(x, -138, 14, 19);
+      onion(x, -160, 21, 34, p.body);
+    }
+    rect(c, -44, -196, 88, 30, p.body);
+    onion(0, -194, 58, 112, p.body);
+    path(c, 'M4 -304 C24 -272 74 -244 46 -195 L22 -195 C48 -240 24 -272 4 -304 Z', p.lit);
+  }
+
+  // Loop order. w/h are the sprite bounds around the base centre.
+  const LANDMARKS = [
+    { draw: bigBen, w: 280, h: 390, size: 0.93 },
+    { draw: eiffel, w: 250, h: 390 },
+    { draw: pyramids, w: 640, h: 250 },
+    { draw: fuji, w: 620, h: 280 },
+    { draw: liberty, w: 210, h: 390 },
+    { draw: tajMahal, w: 420, h: 360 },
+  ];
+  const LOOP = LANDMARK_SPACING * LANDMARKS.length;
+  const LANDMARK_BASE = 608; // below the lowest dip of the far hills, so no base ever floats
+
+  /* ---------- hills, clouds, ground ---------- */
+
+  // Sum of whole-cycle sines, so that height(0) === height(period).
+  function ridge(x, period, base, waves) {
+    let y = base;
+    for (const [cycles, amp, phase] of waves) y -= amp * Math.sin((x / period) * TAU * cycles + phase);
+    return y;
+  }
+  const farY = x => ridge(x, FAR_PERIOD, 588, [[3, 14, 0.6], [7, 5, 2.1]]);
+  const nearY = x => ridge(x, NEAR_PERIOD, 634, [[2, 17, 2.4], [5, 8, 0.3]]);
+
+  function hillSprite(scale, period, top, yAt, fill, edge, decorate) {
+    return sprite(period, GROUND_Y + 8 - top, scale, c => {
+      c.translate(0, -top);
+      c.beginPath();
+      c.moveTo(0, GROUND_Y + 8);
+      for (let x = 0; x <= period; x += 8) c.lineTo(x, yAt(x));
+      c.lineTo(period, GROUND_Y + 8);
+      c.closePath();
+      c.fillStyle = fill;
+      c.fill();
+      // Pale cut edge, as if the layer were torn from card.
+      c.beginPath();
+      for (let x = -8; x <= period + 8; x += 8) c.lineTo(x, yAt(x) + 2);
+      c.strokeStyle = edge;
+      c.lineWidth = 4;
+      c.stroke();
+      if (decorate) decorate(c);
+    });
+  }
+
+  function trees(c) {
+    for (let x = 40; x < NEAR_PERIOD - 30; x += 130) {
+      const tx = x + 37 * Math.sin(x);
+      for (let i = 0; i < 2 + (x % 3 === 0 ? 1 : 0); i++) {
+        const px = tx + i * 17;
+        const y = nearY(px) + 9;
+        const h = 24 + 9 * Math.abs(Math.sin(px));
+        rect(c, px - 1.5, y - 8, 3, 10, '#5f8f7c');
+        c.beginPath();
+        c.ellipse(px, y - h / 2 - 5, 8, h / 2, 0, 0, TAU);
+        c.fillStyle = i % 2 ? '#74a68a' : '#689b84';
+        c.fill();
+      }
+    }
+  }
+
+  function cloudSprite(scale, lumps) {
+    return sprite(240, 104, scale, c => {
+      const shape = (dy, fill) => {
+        c.beginPath();
+        for (const [x, r] of lumps) {
+          c.moveTo(x + r, 76 - r * 0.45 + dy);
+          c.arc(x, 76 - r * 0.45 + dy, r, 0, TAU);
+        }
+        c.roundRect(24, 64 + dy, 192, 26, 13);
+        c.fillStyle = fill;
+        c.fill();
+      };
+      shape(6, '#d9e6dd');
+      shape(0, '#fbf6ea');
+    });
+  }
+
+  function groundSprite(scale) {
+    const top = 14; // headroom for tufts and bushes above the surface line
+    const s = sprite(GROUND_PERIOD, H - GROUND_Y + top, scale, c => {
+      c.translate(0, -GROUND_Y + top);
+      // Bushes sit behind the turf edge; kept low so they never pass for hazards.
+      for (let x = 70; x < GROUND_PERIOD - 40; x += 213) {
+        disc(c, x, GROUND_Y + 3, 11, '#4e8d62');
+        disc(c, x + 15, GROUND_Y + 1, 14, '#589a68');
+        disc(c, x + 31, GROUND_Y + 4, 10, '#4e8d62');
+      }
+      rect(c, 0, GROUND_Y, GROUND_PERIOD, 60, '#a8744f');
+      rect(c, 0, GROUND_Y + 34, GROUND_PERIOD, 26, '#93603f');
+      // Grass with a scalloped lower edge.
+      c.beginPath();
+      c.moveTo(0, GROUND_Y);
+      c.lineTo(GROUND_PERIOD, GROUND_Y);
+      c.lineTo(GROUND_PERIOD, GROUND_Y + 16);
+      for (let x = GROUND_PERIOD; x > 0; x -= 32) c.quadraticCurveTo(x - 16, GROUND_Y + 28, x - 32, GROUND_Y + 16);
+      c.closePath();
+      c.fillStyle = '#6cab63';
+      c.fill();
+      // A crisp pale lip marks exactly where the crash happens.
+      rect(c, 0, GROUND_Y, GROUND_PERIOD, 4, '#b8d97c');
+      for (let x = 12; x < GROUND_PERIOD - 12; x += 48) {
+        poly(c, [x, GROUND_Y + 1, x + 3, GROUND_Y - 9, x + 6, GROUND_Y - 2, x + 10, GROUND_Y - 11, x + 13, GROUND_Y + 1], '#7db85f');
+      }
+      // Pebbles make the 1:1 scroll speed readable.
+      for (let i = 0; i < 26; i++) {
+        const x = 20 + (i * 367) % (GROUND_PERIOD - 40);
+        const y = GROUND_Y + 34 + (i * 53) % 20;
+        c.beginPath();
+        c.ellipse(x, y, 4 + (i % 4), 2.5 + (i % 2), 0, 0, TAU);
+        c.fillStyle = i % 3 ? '#b98a62' : '#7f5236';
+        c.fill();
+      }
+    });
+    s.top = GROUND_Y - top;
+    return s;
+  }
+
+  function sunSprite(scale) {
+    return sprite(460, 460, scale, c => {
+      c.translate(230, 230);
+      const halo = c.createRadialGradient(0, 0, 80, 0, 0, 230);
+      halo.addColorStop(0, 'rgba(255,214,120,0.75)');
+      halo.addColorStop(1, 'rgba(255,214,120,0)');
+      disc(c, 0, 0, 230, halo);
+      // Cut-paper rays.
+      for (let i = 0; i < 18; i++) {
+        const a = i * TAU / 18;
+        const r = i % 2 ? 148 : 172;
+        poly(c, [Math.cos(a - 0.09) * 100, Math.sin(a - 0.09) * 100, Math.cos(a) * r, Math.sin(a) * r,
+          Math.cos(a + 0.09) * 100, Math.sin(a + 0.09) * 100], 'rgba(255,206,92,0.8)');
+      }
+      disc(c, 0, 0, 104, '#ffc75a');
+      disc(c, 0, 0, 86, '#ffdb7a');
+    });
+  }
+
+  // A wavy bright line along the heat limit; drifting it sideways is the shimmer.
+  function shimmerSprite(scale, wavelength, amp, width, colour) {
+    const w = 1920;
+    return sprite(w + wavelength, amp * 2 + width + 4, scale, c => {
+      c.beginPath();
+      for (let x = 0; x <= w + wavelength; x += 6) c.lineTo(x, amp + width / 2 + 2 + amp * Math.sin((x / wavelength) * TAU));
+      c.strokeStyle = colour;
+      c.lineWidth = width;
+      c.stroke();
+    });
+  }
+
+  function build(scale) {
+    return {
+      sun: sunSprite(scale),
+      edge: shimmerSprite(scale, 96, 2.5, 3, '#ffb23e'),
+      waveA: shimmerSprite(scale, 160, 6, 5, 'rgba(255,240,190,0.42)'),
+      waveB: shimmerSprite(scale, 240, 9, 9, 'rgba(255,230,150,0.2)'),
+      clouds: [
+        cloudSprite(scale, [[62, 26], [108, 40], [158, 30], [188, 18]]),
+        cloudSprite(scale, [[55, 18], [94, 30], [140, 42], [180, 24]]),
+      ],
+      landmarks: LANDMARKS.map(l => {
+        const s = sprite(l.w, l.h, scale, c => {
+          c.translate(l.w / 2, l.h);
+          c.scale(l.size || 1, l.size || 1);
+          l.draw(c, P);
+        });
+        s.baseline = l.h;
+        return s;
+      }),
+      far: hillSprite(scale, FAR_PERIOD, 540, farY, '#a9c9b4', '#bdd7c0'),
+      near: hillSprite(scale, NEAR_PERIOD, 560, nearY, '#86b592', '#9fc6a0', trees),
+      ground: groundSprite(scale),
+      sky: null,
+      heat: null,
+      hot: null,
+    };
+  }
+
+  // Rebuild only when the device scale changes, so sprites stay crisp without per-frame cost.
+  function prepare(ctx) {
+    const m = ctx.getTransform();
+    const scale = Math.min(3, Math.max(1, Math.round(Math.hypot(m.a, m.b) * 4) / 4));
+    if (cache && scale === cacheScale) return cache;
+    cacheScale = scale;
+    cache = build(scale);
+    return cache;
+  }
+
+  function sky(ctx, s) {
+    if (!s.sky) {
+      const g = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      g.addColorStop(0, '#79c3c6');
+      g.addColorStop(0.45, '#a9dbcf');
+      g.addColorStop(0.75, '#e6e6cc');
+      g.addColorStop(1, '#fbd3ae');
+      s.sky = g;
+    }
+    return s.sky;
+  }
+
+  // The heat band fades out quickly below HEAT_Y: a soft edge, with the line marking the limit.
+  // A gradient fill is used because it is cheaper than stretching an image across the view.
+  function heatGradient(ctx, inner, outer) {
+    const g = ctx.createLinearGradient(0, 0, 0, HEAT_Y + 24);
+    g.addColorStop(0, `rgba(${inner},0.92)`);
+    g.addColorStop(HEAT_Y / (HEAT_Y + 24), `rgba(${outer},0.74)`);
+    g.addColorStop(1, `rgba(${outer},0)`);
+    return g;
+  }
+
+  // Repeats a periodic strip across the view. Edges overlap by half a pixel to hide hairline seams.
+  function tile(ctx, s, offset, y, viewW) {
+    for (let x = -mod(offset, s.w); x < viewW; x += s.w) ctx.drawImage(s.canvas, x, y, s.w + 0.5, s.h);
+  }
+
+  /* ---------- per-frame drawing ---------- */
+
+  function drawSunAndHeat(ctx, s, game, t) {
+    const w = game.viewW;
+    const heat = Math.min(1, Math.max(0, (game.heat || 0) / 100));
+    const sunX = w * 0.74;
+    const pulse = 1 + 0.015 * Math.sin(t * 1.3) + heat * 0.1;
+    const size = 460 * pulse;
+    ctx.drawImage(s.sun.canvas, sunX - size / 2, 30 - size / 2, size, size);
+
+    const alpha = ctx.globalAlpha;
+    const breathe = 0.04 * Math.sin(t * 2.2);
+    ctx.globalAlpha = alpha * (0.86 + breathe + heat * 0.14);
+    s.heat = s.heat || heatGradient(ctx, '255,158,44', '255,190,66');
+    ctx.fillStyle = s.heat;
+    ctx.fillRect(0, 0, w, HEAT_Y + 24);
+    if (heat > 0.01) {
+      ctx.globalAlpha = alpha * heat * (0.68 + 0.14 * Math.sin(t * (4 + heat * 8)));
+      s.hot = s.hot || heatGradient(ctx, '255,92,40', '255,128,44');
+      ctx.fillStyle = s.hot;
+      ctx.fillRect(0, 0, w, HEAT_Y + 24);
+    }
+    ctx.globalAlpha = alpha * (0.8 + heat * 0.2);
+    blit(ctx, s.waveB, -mod(t * 22, 240), 34);
+    blit(ctx, s.waveA, -160 + mod(t * 30, 160), 70);
+    ctx.globalAlpha = alpha;
+    // The limit itself: always clearly visible.
+    blit(ctx, s.edge, -mod(t * 18, 96), HEAT_Y - s.edge.h / 2);
+  }
+
+  function drawClouds(ctx, s, viewW, scroll, factor, spacing, y, size, alphaScale) {
+    const offset = scroll * factor;
+    const first = Math.floor((offset - 240) / spacing);
+    const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha * alphaScale;
+    for (let i = first; i * spacing - offset < viewW; i++) {
+      // Variation is keyed to the cloud's index so it never changes while on screen.
+      const k = mod(i, 7);
+      const cloud = s.clouds[k % 2];
+      const scale = size * (0.8 + ((k * 3) % 5) * 0.1);
+      ctx.drawImage(cloud.canvas, i * spacing - offset, y + ((k * 5) % 7) * 17, cloud.w * scale, cloud.h * scale);
+    }
+    ctx.globalAlpha = alpha;
+  }
+
+  function drawLandmarks(ctx, s, viewW, scroll) {
+    const offset = scroll * PARALLAX.landmark;
+    for (let i = 0; i < s.landmarks.length; i++) {
+      const sp = s.landmarks[i];
+      // Wrap on a range extended by half the widest sprite, so entry and exit happen off screen.
+      const x = mod(LANDMARK_FIRST_X + i * LANDMARK_SPACING - offset + 320, LOOP) - 320;
+      if (x - sp.w / 2 < viewW && x + sp.w / 2 > 0) blit(ctx, sp, x - sp.w / 2, LANDMARK_BASE - sp.baseline);
+    }
+  }
+
+  function drawBackground(ctx, game, t) {
+    const s = prepare(ctx);
+    const w = game.viewW;
+    const scroll = game.scrollX || 0;
+    ctx.fillStyle = sky(ctx, s);
+    ctx.fillRect(0, 0, w, H);
+    drawSunAndHeat(ctx, s, game, t);
+    drawClouds(ctx, s, w, scroll + t * 40, PARALLAX.cloudFar, 370, 128, 0.6, 0.65);
+    drawClouds(ctx, s, w, scroll + t * 30, PARALLAX.cloudNear, 560, 190, 0.95, 0.85);
+    drawLandmarks(ctx, s, w, scroll);
+    tile(ctx, s.far, scroll * PARALLAX.farHill, 540, w);
+    tile(ctx, s.near, scroll * PARALLAX.nearHill, 560, w);
+  }
+
+  function drawForeground(ctx, game) {
+    const s = prepare(ctx);
+    tile(ctx, s.ground, game.scrollX || 0, s.ground.top, game.viewW);
+  }
+
+  return { drawBackground, drawForeground };
+})();
+
+// ---------------------------------------------------------------------------
+// Actors: Puff, balloons and birds. Everything is drawn from shapes relative to
+// a body radius, so the art follows whatever sizes the sim chooses.
+// ---------------------------------------------------------------------------
+const Actors = (() => {
+  const TAU = Math.PI * 2;
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, k) => a + (b - a) * k;
+
+  const C = {
+    body: "#ff5c8a",
+    bodyShade: "#e23d78",
+    bodyLight: "#ff9ab5",
+    line: "#7d1747",
+    fin: "#f0348a",
+    belly: "#fff0cf",
+    cheek: "#ff2f6d",
+    ink: "#2b1030",
+    mouth: "#6b0f35",
+    tongue: "#ff8a9d",
+    shadow: "rgba(60,20,60,0.16)"
+  };
+
+  function disc(ctx, x, y, r, fill) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  function oval(ctx, x, y, rx, ry, rot, fill) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  function fillStroke(ctx, fill, stroke, width) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+
+  function line(ctx, pts, stroke, width) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0], pts[1]);
+    if (pts.length === 6) ctx.quadraticCurveTo(pts[2], pts[3], pts[4], pts[5]);
+    else ctx.lineTo(pts[2], pts[3]);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+
+  // ----- Puff ---------------------------------------------------------------
+
+  // Outline of the body. `sag` pulls the round balloon into a droopy pear.
+  function bodyPoint(a, r, sag) {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const width = s > 0 ? 1 + 0.34 * sag * Math.sin(s * Math.PI * 0.8) : 1 - 0.42 * sag * -s;
+    const height = s > 0 ? 1 - 0.14 * sag : 1 - 0.02 * sag;
+    return [c * r * width, s * r * height + 0.08 * sag * r];
+  }
+
+  function bodyPath(ctx, r, sag) {
+    ctx.beginPath();
+    for (let i = 0; i < 48; i++) {
+      const p = bodyPoint((i / 48) * TAU, r, sag);
+      if (i) ctx.lineTo(p[0], p[1]);
+      else ctx.moveTo(p[0], p[1]);
+    }
+    ctx.closePath();
+  }
+
+  // Spikes keep to the top, back and underside so they never crowd the face.
+  const SPIKES = [-2.95, -2.5, -2.05, -1.6, -1.15, -0.72, 2.95, 2.45, 1.95, 1.45, 0.95];
+
+  function spikes(ctx, r, sag, taut) {
+    const len = r * (lerp(0.11, 0.25, taut) - 0.02 * sag);
+    ctx.lineJoin = "round";
+    for (const a of SPIKES) {
+      const base1 = bodyPoint(a - 0.14, r * 0.96, sag);
+      const base2 = bodyPoint(a + 0.14, r * 0.96, sag);
+      const tip = bodyPoint(a, r, sag);
+      const tx = tip[0] + Math.cos(a) * len;
+      // Limp spikes flop downwards as the skin slackens.
+      const ty = tip[1] + Math.sin(a) * len + sag * len * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(base1[0], base1[1]);
+      ctx.quadraticCurveTo(tx, ty, tx, ty);
+      ctx.lineTo(base2[0], base2[1]);
+      ctx.closePath();
+      fillStroke(ctx, C.bodyLight, C.line, Math.max(1.2, r * 0.055));
+    }
+  }
+
+  function fin(ctx, x, y, r, angle, fill) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.12);
+    ctx.bezierCurveTo(-r * 0.3, -r * 0.42, -r * 0.62, -r * 0.3, -r * 0.54, -r * 0.08);
+    ctx.quadraticCurveTo(-r * 0.66, r * 0.08, -r * 0.48, r * 0.14);
+    ctx.quadraticCurveTo(-r * 0.5, r * 0.32, -r * 0.3, r * 0.26);
+    ctx.quadraticCurveTo(-r * 0.12, r * 0.22, 0, r * 0.12);
+    ctx.closePath();
+    fillStroke(ctx, fill, C.line, Math.max(1.2, r * 0.06));
+    line(ctx, [-r * 0.1, 0, -r * 0.38, -r * 0.1], C.line, Math.max(0.8, r * 0.035));
+    ctx.restore();
+  }
+
+  function crossEye(ctx, x, y, s, width) {
+    ctx.lineCap = "round";
+    line(ctx, [x - s, y - s, x + s, y + s], C.ink, width);
+    line(ctx, [x + s, y - s, x - s, y + s], C.ink, width);
+  }
+
+  function eye(ctx, x, y, er, look, mood, r, side) {
+    const { taut, sag, hot } = mood;
+    disc(ctx, x, y, er, "#fff");
+    ctx.strokeStyle = C.line;
+    ctx.lineWidth = Math.max(1.2, r * 0.05);
+    ctx.stroke();
+
+    // Small pupils read as alarm; large ones as contentment.
+    const pr = er * (0.58 - 0.2 * taut - 0.04 * sag);
+    const reach = er - pr - er * 0.08;
+    const px = x + look.x * reach;
+    const py = y + look.y * reach;
+    disc(ctx, px, py, pr, C.ink);
+    disc(ctx, px - pr * 0.3, py - pr * 0.35, pr * 0.36, "#fff");
+
+    // Heavy lids when flagging or overheating.
+    const droop = Math.max(sag * 0.75, hot * 0.6);
+    if (droop > 0.08) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(x, y, er, 0, TAU);
+      ctx.clip();
+      const edge = y - er + er * 0.85 * droop;
+      const slant = er * 0.3 * side * (sag > hot ? -1 : 0.4);
+      ctx.beginPath();
+      ctx.moveTo(x - er * 1.2, y - er * 1.4);
+      ctx.lineTo(x + er * 1.2, y - er * 1.4);
+      ctx.lineTo(x + er * 1.2, edge + slant);
+      ctx.lineTo(x - er * 1.2, edge - slant);
+      ctx.closePath();
+      fillStroke(ctx, C.body, C.line, Math.max(1, r * 0.045));
+      ctx.restore();
+    }
+
+    // Brows: inner ends lift when worried.
+    const worry = Math.max(taut, sag);
+    if (worry > 0.2) {
+      const by = y - er * (1.28 + 0.1 * taut);
+      const lift = er * 0.36 * worry * side;
+      ctx.lineCap = "round";
+      line(ctx, [x - er * 0.65, by + lift, x + er * 0.65, by - lift], C.line, Math.max(1.4, r * 0.075));
+    }
+  }
+
+  function mouth(ctx, r, mood, open, burping, chomping) {
+    const x = r * 0.47;
+    const y = r * 0.3 + mood.sag * r * 0.08;
+    const lw = Math.max(1.3, r * 0.065);
+    ctx.lineCap = "round";
+    if (burping) {
+      disc(ctx, x + r * 0.08, y + r * 0.02, r * 0.19, C.mouth);
+      ctx.strokeStyle = C.bodyLight;
+      ctx.lineWidth = r * 0.1;
+      ctx.stroke();
+    } else if (chomping) {
+      // Full-mouthed grin straight after a bite.
+      line(ctx, [x - r * 0.22, y - r * 0.02, x, y + r * 0.2, x + r * 0.24, y - r * 0.06], C.mouth, lw * 1.3);
+    } else if (open > 0.05) {
+      const w = r * (0.15 + 0.12 * open);
+      const h = r * (0.04 + 0.27 * open);
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(x, y + h * 0.25, w, h, -0.12, 0, TAU);
+      fillStroke(ctx, C.mouth, C.line, lw * 0.8);
+      ctx.clip();
+      oval(ctx, x, y + h * 1.05, w * 0.75, h * 0.6, 0, C.tongue);
+      ctx.restore();
+    } else if (mood.sag > 0.45 || mood.hot > 0.6) {
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.17, y + r * 0.06);
+      ctx.quadraticCurveTo(x - r * 0.08, y - r * 0.04, x, y + r * 0.03);
+      ctx.quadraticCurveTo(x + r * 0.08, y + r * 0.1, x + r * 0.16, y + r * 0.01);
+      ctx.strokeStyle = C.mouth;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+    } else if (mood.taut > 0.6) {
+      oval(ctx, x, y, r * 0.09, r * 0.065, 0, C.mouth);
+    } else {
+      line(ctx, [x - r * 0.14, y, x, y + r * 0.13, x + r * 0.14, y - r * 0.02], C.mouth, lw);
+    }
+  }
+
+  // What Puff is looking at, and how wide the mouth should be for it.
+  function lookAndAppetite(game) {
+    const p = game.player;
+    let best = Infinity;
+    let dx = 1;
+    let dy = 0;
+    let gap = Infinity;
+    for (const b of game.balloons) {
+      const ox = b.x - p.x;
+      const oy = b.y - p.y;
+      if (ox < -p.r * 0.4) continue;
+      const d = Math.hypot(ox, oy);
+      if (d < best) {
+        best = d;
+        dx = ox / (d || 1);
+        dy = oy / (d || 1);
+      }
+      if (b.type !== "lead") gap = Math.min(gap, d - p.r - b.r);
+    }
+    return { look: { x: dx, y: dy }, open: clamp(1 - gap / 90, 0, 1) };
+  }
+
+  function deflated(ctx, p, t) {
+    const r = Math.max(p.r, 22);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.angle || 0);
+    const flap = (k) => Math.sin(t * 17 + k) * r * 0.08;
+
+    // Limp skin: an uneven, scalloped rag with a torn lower edge.
+    ctx.beginPath();
+    ctx.moveTo(-r * 1.15, -r * 0.1 + flap(0));
+    ctx.quadraticCurveTo(-r * 0.8, -r * 0.55, -r * 0.3, -r * 0.45);
+    ctx.quadraticCurveTo(r * 0.3, -r * 0.85, r * 0.8, -r * 0.4);
+    ctx.quadraticCurveTo(r * 1.25, -r * 0.15, r * 1.05, r * 0.25 + flap(2));
+    ctx.lineTo(r * 1.2, r * 0.75 + flap(3));
+    ctx.lineTo(r * 0.65, r * 0.42);
+    ctx.lineTo(r * 0.45, r * 0.95 + flap(4));
+    ctx.lineTo(r * 0.1, r * 0.45);
+    ctx.lineTo(-r * 0.3, r * 0.7 + flap(5));
+    ctx.lineTo(-r * 0.5, r * 0.3);
+    ctx.lineTo(-r * 1.0, r * 0.55 + flap(1));
+    ctx.quadraticCurveTo(-r * 0.85, r * 0.15, -r * 1.15, -r * 0.1 + flap(0));
+    ctx.closePath();
+    ctx.lineJoin = "round";
+    fillStroke(ctx, C.body, C.line, r * 0.09);
+    oval(ctx, -r * 0.1, r * 0.2, r * 0.45, r * 0.16, 0.15, C.belly);
+
+    ctx.lineCap = "round";
+    line(ctx, [-r * 0.85, 0, -r * 0.65, -r * 0.2, -r * 0.45, -r * 0.05], C.line, r * 0.05);
+    line(ctx, [-r * 0.6, r * 0.18, -r * 0.45, r * 0.02, -r * 0.3, r * 0.1], C.line, r * 0.05);
+    fin(ctx, -r * 0.55, -r * 0.2, r, 0.7 + Math.sin(t * 20) * 0.4, C.fin);
+
+    for (const [ex, ey] of [[r * 0.15, -r * 0.2], [r * 0.7, -r * 0.14]]) {
+      disc(ctx, ex, ey, r * 0.22, "#fff");
+      crossEye(ctx, ex, ey, r * 0.11, r * 0.085);
+    }
+    line(ctx, [r * 0.25, r * 0.2, r * 0.5, r * 0.08, r * 0.75, r * 0.2], C.mouth, r * 0.07);
+    oval(ctx, r * 0.6, r * 0.24, r * 0.09, r * 0.13, -0.3, C.tongue);
+    ctx.restore();
+  }
+
+  function drawPlayer(ctx, game, t) {
+    const p = game.player;
+    ctx.save();
+    if (p.popped) {
+      deflated(ctx, p, t);
+      ctx.restore();
+      return;
+    }
+    const r = p.r;
+    const b = clamp(p.buoyancy, 0, 1);
+    const crashed = game.deathReason === "ground";
+    const mood = {
+      taut: clamp((b - 0.65) / 0.35, 0, 1),
+      sag: clamp((0.55 - b) / 0.35, 0, 1),
+      hot: clamp((game.heat - 30) / 70, 0, 1)
+    };
+    const { taut, sag, hot } = mood;
+    const eaten = p.eatTimer;
+    const chomping = eaten >= 0 && eaten < 0.28;
+    const burping = p.burpTimer > 0;
+
+    if (p.invuln > 0) ctx.globalAlpha = 0.65 + 0.35 * Math.cos(t * TAU * 8);
+    ctx.translate(p.x, p.y);
+    ctx.rotate(clamp((p.vx || 0) * 0.0006 + (p.vy || 0) * 0.0007, -0.3, 0.3));
+    if (chomping) {
+      const k = eaten / 0.28;
+      const squash = Math.sin(k * TAU) * (1 - k) * 0.28;
+      ctx.scale(1 + squash, 1 - squash);
+    }
+    if (burping) ctx.scale(1.08, 0.93);
+    if (crashed) ctx.scale(1.25, 0.72);
+
+    const lw = Math.max(1.6, r * 0.075);
+    const flapRate = sag > 0.3 ? 16 : 10;
+    const flap = Math.sin(t * flapRate);
+
+    // Far fin and tail sit behind the body.
+    fin(ctx, -r * (0.15 + 0.3 * sag), -r * (0.62 - 0.42 * sag), r * 0.85, 0.75 + flap * 0.35, C.bodyShade);
+    ctx.save();
+    ctx.translate(-r * (0.93 - 0.04 * sag), r * 0.12);
+    ctx.rotate(Math.sin(t * 7) * 0.22 + sag * -0.45);
+    ctx.beginPath();
+    ctx.moveTo(r * 0.08, 0);
+    ctx.quadraticCurveTo(-r * 0.22, -r * 0.34, -r * 0.46, -r * 0.3);
+    ctx.quadraticCurveTo(-r * 0.3, 0, -r * 0.46, r * 0.3);
+    ctx.quadraticCurveTo(-r * 0.22, r * 0.32, r * 0.08, 0);
+    fillStroke(ctx, C.fin, C.line, lw * 0.8);
+    ctx.restore();
+
+    spikes(ctx, r, sag, taut);
+
+    // Paper-cut drop shadow, then the body and its layers.
+    ctx.save();
+    ctx.translate(r * 0.08, r * 0.12);
+    bodyPath(ctx, r, sag);
+    ctx.fillStyle = C.shadow;
+    ctx.fill();
+    ctx.restore();
+
+    bodyPath(ctx, r, sag);
+    ctx.fillStyle = C.bodyShade;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    oval(ctx, r * 0.1, -r * 0.14, r * 1.05, r * 0.98, 0, C.body);
+    oval(ctx, r * 0.18, r * (0.72 + 0.06 * sag), r * (0.74 + 0.1 * sag), r * 0.48, -0.06, C.belly);
+    if (hot > 0) {
+      ctx.fillStyle = `rgba(226,20,10,${0.62 * hot})`;
+      ctx.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 3.2);
+    }
+    oval(ctx, -r * 0.42, -r * 0.55, r * 0.26, r * 0.15, -0.7, "rgba(255,255,255,0.55)");
+    disc(ctx, -r * 0.62, -r * 0.24, r * 0.06, "rgba(255,255,255,0.55)");
+    ctx.restore();
+    bodyPath(ctx, r, sag);
+    ctx.strokeStyle = C.line;
+    ctx.lineWidth = lw;
+    ctx.stroke();
+
+    // Slack skin creases.
+    if (sag > 0.3) {
+      ctx.lineCap = "round";
+      ctx.globalAlpha *= clamp((sag - 0.3) * 2.5, 0, 1);
+      const w = Math.max(1, r * 0.05);
+      line(ctx, [-r * 0.82, r * 0.24, -r * 0.55, r * 0.12, -r * 0.34, r * 0.3], C.line, w);
+      line(ctx, [-r * 0.9, r * 0.52, -r * 0.62, r * 0.42, -r * 0.45, r * 0.6], C.line, w);
+      line(ctx, [-r * 0.5, -r * 0.5, -r * 0.3, -r * 0.38, -r * 0.08, -r * 0.62], C.line, w);
+      ctx.globalAlpha = p.invuln > 0 ? 0.65 + 0.35 * Math.cos(t * TAU * 8) : 1;
+    }
+
+    // Cheeks bulge past the outline when full to bursting.
+    if (taut > 0.2) {
+      const cr = r * (0.12 + 0.13 * taut);
+      ctx.beginPath();
+      ctx.arc(r * 0.86, r * 0.27, cr, -1.3, 1.9);
+      fillStroke(ctx, C.bodyLight, C.line, lw * 0.75);
+    }
+    oval(ctx, r * 0.02, r * 0.24, r * 0.16, r * 0.1, 0, C.cheek);
+    oval(ctx, r * 0.84, r * 0.2, r * 0.1, r * 0.08, 0, C.cheek);
+
+    const { look, open } = lookAndAppetite(game);
+    const eyeY = -r * 0.2 + sag * r * 0.06;
+    const er = r * (0.27 + 0.05 * taut - 0.015 * sag);
+    if (crashed) {
+      for (const ex of [r * 0.13, r * 0.68]) {
+        disc(ctx, ex, eyeY, er, "#fff");
+        crossEye(ctx, ex, eyeY, er * 0.55, r * 0.085);
+      }
+    } else {
+      eye(ctx, r * 0.1, eyeY, er, look, mood, r, 1);
+      eye(ctx, r * 0.68, eyeY + r * 0.01, er * 0.9, look, mood, r, -1);
+    }
+    mouth(ctx, r, crashed ? { taut: 0, sag: 1, hot: 0 } : mood, crashed ? 0 : open, burping, chomping);
+
+    // Near fin.
+    fin(ctx, -r * 0.34, r * (0.14 + 0.1 * sag), r * 0.95, flap * 0.5 - sag * 0.3, C.fin);
+
+    // Sweat beads fling off behind as the heat climbs.
+    if (game.heat > 45) {
+      const n = game.heat > 75 ? 3 : 2;
+      for (let i = 0; i < n; i++) {
+        const k = (t * 1.6 + i / n) % 1;
+        ctx.save();
+        ctx.globalAlpha *= 1 - k * k;
+        ctx.translate(-r * (0.45 + k * 0.8) + i * r * 0.3, -r * (0.95 + 0.35 * Math.sin(k * 2.4)) + k * r * 0.5);
+        ctx.rotate(-0.8);
+        const s = r * 0.16;
+        ctx.beginPath();
+        ctx.moveTo(0, -s * 1.6);
+        ctx.quadraticCurveTo(s * 1.2, s * 0.2, 0, s);
+        ctx.quadraticCurveTo(-s * 1.2, s * 0.2, 0, -s * 1.6);
+        fillStroke(ctx, "#9fe4ff", "#1d6f9c", Math.max(1, r * 0.04));
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  // ----- Balloons -----------------------------------------------------------
+
+  // Knot plus a swaying string; returns the string's loose end.
+  function tether(ctx, r, knotY, sway, fill, stroke) {
+    ctx.beginPath();
+    ctx.moveTo(0, knotY - r * 0.06);
+    ctx.lineTo(r * 0.18, knotY + r * 0.2);
+    ctx.lineTo(-r * 0.18, knotY + r * 0.2);
+    ctx.closePath();
+    ctx.lineJoin = "round";
+    fillStroke(ctx, fill, stroke, 1.4);
+    const endX = sway * r * 0.35;
+    const endY = knotY + r * 1.25;
+    ctx.beginPath();
+    ctx.moveTo(0, knotY + r * 0.2);
+    ctx.bezierCurveTo(-sway * r * 0.4, knotY + r * 0.55, sway * r * 0.5, knotY + r * 0.85, endX, endY);
+    ctx.strokeStyle = "rgba(70,45,80,0.75)";
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    return [endX, endY];
+  }
+
+  function teardrop(ctx, r) {
+    ctx.beginPath();
+    ctx.moveTo(0, r * 1.18);
+    ctx.bezierCurveTo(-r * 0.45, r * 1.02, -r * 1.02, r * 0.55, -r * 1.02, -r * 0.12);
+    ctx.bezierCurveTo(-r * 1.02, -r * 0.75, -r * 0.56, -r * 1.15, 0, -r * 1.15);
+    ctx.bezierCurveTo(r * 0.56, -r * 1.15, r * 1.02, -r * 0.75, r * 1.02, -r * 0.12);
+    ctx.bezierCurveTo(r * 1.02, r * 0.55, r * 0.45, r * 1.02, 0, r * 1.18);
+    ctx.closePath();
+  }
+
+  function shine(ctx, r) {
+    oval(ctx, -r * 0.45, -r * 0.55, r * 0.2, r * 0.34, 0.65, "rgba(255,255,255,0.8)");
+    disc(ctx, -r * 0.62, -r * 0.08, r * 0.09, "rgba(255,255,255,0.8)");
+  }
+
+  function sparkle(ctx, x, y, s) {
+    if (s <= 0.3) return;
+    ctx.beginPath();
+    ctx.moveTo(x, y - s);
+    ctx.quadraticCurveTo(x, y, x + s, y);
+    ctx.quadraticCurveTo(x, y, x, y + s);
+    ctx.quadraticCurveTo(x, y, x - s, y);
+    ctx.quadraticCurveTo(x, y, x, y - s);
+    fillStroke(ctx, "#fffdf0", "#d98a00", 1);
+  }
+
+  const balloonKinds = {
+    normal(ctx, b, t, sway) {
+      const h = b.hue || 0;
+      const main = `hsl(${h},88%,54%)`;
+      const dark = `hsl(${h},80%,32%)`;
+      tether(ctx, b.r, b.r * 1.18, sway, main, dark);
+      teardrop(ctx, b.r);
+      ctx.fillStyle = `hsl(${h},82%,44%)`;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      oval(ctx, -b.r * 0.14, -b.r * 0.18, b.r, b.r * 1.08, 0, main);
+      ctx.restore();
+      teardrop(ctx, b.r);
+      ctx.strokeStyle = dark;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      shine(ctx, b.r);
+    },
+
+    // A foil star: the only pointed balloon, so it reads without colour.
+    gold(ctx, b, t, sway) {
+      const r = b.r;
+      tether(ctx, r, r * 0.82, sway, "#ffc400", "#8a5300");
+      const star = (outer, inner) => {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + (i * Math.PI) / 5;
+          const d = i % 2 ? inner : outer;
+          ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+        }
+        ctx.closePath();
+      };
+      ctx.lineJoin = "round";
+      star(r * 1.3, r * 0.76);
+      ctx.strokeStyle = "#8a5300";
+      ctx.lineWidth = r * 0.3;
+      ctx.stroke();
+      ctx.strokeStyle = "#ffc400";
+      ctx.lineWidth = r * 0.3 - 3.6;
+      ctx.stroke();
+      ctx.fillStyle = "#ffc400";
+      ctx.fill();
+      star(r * 0.8, r * 0.48);
+      ctx.fillStyle = "#ffe566";
+      ctx.fill();
+      oval(ctx, -r * 0.24, -r * 0.3, r * 0.12, r * 0.24, 0.65, "#fff");
+      for (let i = 0; i < 3; i++) {
+        const a = i * 2.1 + 0.5;
+        const pulse = Math.sin(t * 4 + i * 2.1 + b.phase);
+        sparkle(ctx, Math.cos(a) * r * 1.4, Math.sin(a) * r * 1.2, r * 0.42 * pulse);
+      }
+    },
+
+    // Faceted crystal with a snow cap of icicles underneath.
+    ice(ctx, b, t, sway) {
+      const r = b.r;
+      tether(ctx, r, r * 1.1, sway, "#bfeaff", "#2b6f9e");
+      const pts = [[0, -1.18], [0.92, -0.66], [1.05, 0.3], [0.55, 0.92], [0, 1.1], [-0.55, 0.92], [-1.05, 0.3], [-0.92, -0.66]];
+      // Icicles first so the body overlaps their roots.
+      ctx.lineJoin = "round";
+      for (const [x, y, len] of [[-0.82, 0.55, 0.55], [-0.45, 0.88, 0.8], [0.45, 0.88, 0.65], [0.82, 0.55, 0.9]]) {
+        ctx.beginPath();
+        ctx.moveTo((x - 0.16) * r, (y - 0.1) * r);
+        ctx.lineTo((x + 0.16) * r, (y - 0.1) * r);
+        ctx.lineTo(x * r, (y + len) * r);
+        ctx.closePath();
+        fillStroke(ctx, "#eafaff", "#2b6f9e", 1.3);
+      }
+      ctx.beginPath();
+      for (const [x, y] of pts) ctx.lineTo(x * r, y * r);
+      ctx.closePath();
+      fillStroke(ctx, "#bfeaff", "#2b6f9e", 2);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.18);
+      ctx.lineTo(-r * 0.92, -r * 0.66);
+      ctx.lineTo(-r * 0.4, -r * 0.3);
+      ctx.lineTo(r * 0.3, -r * 0.55);
+      ctx.closePath();
+      ctx.fillStyle = "#f4fdff";
+      ctx.fill();
+      // Snowflake emblem.
+      ctx.lineCap = "round";
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI) / 3 + Math.PI / 2;
+        const x = Math.cos(a) * r * 0.55;
+        const y = Math.sin(a) * r * 0.55;
+        line(ctx, [-x, r * 0.1 - y, x, r * 0.1 + y], "#2f86bd", Math.max(1.4, r * 0.1));
+        disc(ctx, x, r * 0.1 + y, r * 0.09, "#2f86bd");
+        disc(ctx, -x, r * 0.1 - y, r * 0.09, "#2f86bd");
+      }
+      sparkle(ctx, r * 0.75, -r * 0.85, r * 0.3 * Math.sin(t * 3 + b.phase));
+    },
+
+    // Riveted, dented and dragged down by a weight on a taut chain.
+    lead(ctx, b, t, sway) {
+      const r = b.r;
+      const wx = sway * r * 0.18;
+      ctx.setLineDash([3.5, 2]);
+      line(ctx, [0, r * 0.95, wx, r * 1.55], "#25272d", 2.6);
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(wx - r * 0.3, r * 1.5);
+      ctx.lineTo(wx + r * 0.3, r * 1.5);
+      ctx.lineTo(wx + r * 0.58, r * 2.15);
+      ctx.lineTo(wx - r * 0.58, r * 2.15);
+      ctx.closePath();
+      ctx.lineJoin = "round";
+      fillStroke(ctx, "#33363d", "#101115", 2);
+      line(ctx, [wx - r * 0.2, r * 1.67, wx + r * 0.2, r * 1.67], "#8b909b", 1.6);
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      ctx.fillStyle = "#454952";
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      disc(ctx, -r * 0.14, -r * 0.18, r * 0.95, "#656a75");
+      ctx.fillStyle = "#3c3f47";
+      ctx.fillRect(-r, -r * 0.14, r * 2, r * 0.36);
+      ctx.restore();
+      ctx.strokeStyle = "#1d1f24";
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      for (let i = -2; i <= 2; i++) disc(ctx, i * r * 0.38, r * 0.04, r * 0.08, "#b3b8c2");
+      ctx.lineCap = "round";
+      line(ctx, [r * 0.15, -r * 0.7, r * 0.5, -r * 0.45], "#2b2d33", 1.8);
+      line(ctx, [r * 0.3, -r * 0.62, r * 0.22, -r * 0.38], "#2b2d33", 1.8);
+      line(ctx, [-r * 0.55, r * 0.55, -r * 0.2, r * 0.72, r * 0.1, r * 0.62], "#2b2d33", 1.8);
+    }
+  };
+
+  function drawBalloon(ctx, b, t) {
+    const sway = Math.sin(t * 2.6 + b.phase);
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(sway * 0.07);
+    (balloonKinds[b.type] || balloonKinds.normal)(ctx, b, t, sway);
+    ctx.restore();
+  }
+
+  // ----- Birds --------------------------------------------------------------
+
+  // Gull wing: a long, bent, black-tipped blade. `lift` is -1 (down) to 1 (up).
+  function gullWing(ctx, r, lift, fill) {
+    const tipX = r * 1.25;
+    const tipY = -lift * r * 1.45;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.45, -r * 0.1);
+    ctx.quadraticCurveTo(r * 0.05, -lift * r * 1.45 - r * 0.25, tipX, tipY);
+    ctx.quadraticCurveTo(r * 0.4, -lift * r * 0.55 + r * 0.15, r * 0.55, r * 0.05);
+    ctx.closePath();
+    ctx.lineJoin = "round";
+    fillStroke(ctx, fill, "#3f4a5c", 1.6);
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX - r * 0.5, tipY - lift * r * 0.02);
+    ctx.lineTo(tipX - r * 0.42, tipY + lift * r * 0.35 + r * 0.08);
+    ctx.closePath();
+    ctx.fillStyle = "#2c3340";
+    ctx.fill();
+  }
+
+  function gull(ctx, r, phase, t) {
+    const lift = Math.sin(t * 8 + phase);
+    gullWing(ctx, r, lift * 0.8 + 0.15, "#8d99ad");
+    // Tail, body and head.
+    ctx.beginPath();
+    ctx.moveTo(r * 0.6, -r * 0.2);
+    ctx.lineTo(r * 1.55, -r * 0.25);
+    ctx.lineTo(r * 1.35, r * 0.2);
+    ctx.closePath();
+    fillStroke(ctx, "#dfe5ee", "#3f4a5c", 1.6);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.05, r * 0.58, 0, 0, TAU);
+    fillStroke(ctx, "#fff", "#3f4a5c", 1.8);
+    ctx.beginPath();
+    ctx.arc(-r * 0.82, -r * 0.3, r * 0.5, 0, TAU);
+    fillStroke(ctx, "#fff", "#3f4a5c", 1.8);
+    ctx.beginPath();
+    ctx.moveTo(-r * 1.22, -r * 0.45);
+    ctx.lineTo(-r * 1.95, -r * 0.16);
+    ctx.lineTo(-r * 1.2, -r * 0.08);
+    ctx.closePath();
+    fillStroke(ctx, "#ffae1f", "#8a4b00", 1.4);
+    disc(ctx, -r * 0.98, -r * 0.4, r * 0.12, "#1c2230");
+    gullWing(ctx, r, lift, "#b4c0d2");
+  }
+
+  // Hawk wing with splayed primaries; `sweep` folds it back for the dive.
+  function hawkWing(ctx, r, lift, sweep, fill) {
+    const tx = r * lerp(0.95, 2.1, sweep);
+    const ty = lerp(-lift * r * 1.7, -r * 0.75, sweep);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.55, -r * 0.12);
+    ctx.quadraticCurveTo(lerp(-r * 0.2, r * 0.35, sweep), ty * 1.08 - r * 0.2, tx, ty);
+    // Ragged trailing edge gives the raptor outline.
+    ctx.lineTo(lerp(tx - r * 0.1, r * 1.45, sweep), lerp(ty * 0.6, ty * 0.6, sweep));
+    ctx.lineTo(r * 1.15, ty * 0.62 + r * 0.04);
+    ctx.lineTo(r * 1.18, ty * 0.35);
+    ctx.lineTo(r * 0.8, ty * 0.34 + r * 0.06);
+    ctx.lineTo(r * 0.7, r * 0.08);
+    ctx.closePath();
+    ctx.lineJoin = "miter";
+    fillStroke(ctx, fill, "#35180a", 1.7);
+    line(ctx, [-r * 0.1, -r * 0.2, lerp(r * 0.35, r * 1.2, sweep), ty * 0.62], "#d99a55", 1.8);
+  }
+
+  function hawk(ctx, r, phase, t, diving) {
+    const sweep = diving ? 1 : 0;
+    const lift = Math.sin(t * 6 + phase);
+    hawkWing(ctx, r, lift * 0.7 + 0.2, sweep, "#6b3315");
+    // Forked, banded tail.
+    ctx.beginPath();
+    ctx.moveTo(r * 0.55, -r * 0.25);
+    ctx.lineTo(r * 1.85, -r * 0.45);
+    ctx.lineTo(r * 1.5, 0);
+    ctx.lineTo(r * 1.85, r * 0.4);
+    ctx.lineTo(r * 0.55, r * 0.25);
+    ctx.closePath();
+    ctx.lineJoin = "miter";
+    fillStroke(ctx, "#a4501f", "#35180a", 1.7);
+    line(ctx, [r * 1.35, -r * 0.33, r * 1.35, r * 0.28], "#35180a", 2.2);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.08, r * 0.56, 0, 0, TAU);
+    fillStroke(ctx, "#8d4319", "#35180a", 1.8);
+    oval(ctx, -r * 0.25, r * 0.22, r * 0.62, r * 0.26, 0, "#f0cf9a");
+    for (const x of [-0.5, -0.2, 0.1]) disc(ctx, x * r, r * 0.24, r * 0.06, "#8d4319");
+    // Flat-browed head with a hooked beak.
+    ctx.beginPath();
+    ctx.arc(-r * 0.88, -r * 0.22, r * 0.48, 0, TAU);
+    fillStroke(ctx, "#7a3813", "#35180a", 1.8);
+    ctx.beginPath();
+    ctx.moveTo(-r * 1.22, -r * 0.5);
+    ctx.quadraticCurveTo(-r * 1.95, -r * 0.5, -r * 1.82, r * 0.22);
+    ctx.quadraticCurveTo(-r * 1.64, -r * 0.1, -r * 1.24, -r * 0.02);
+    ctx.closePath();
+    fillStroke(ctx, "#ffc21c", "#35180a", 1.5);
+    disc(ctx, -r * 1.03, -r * 0.25, r * 0.19, "#ffe23a");
+    disc(ctx, -r * 1.07, -r * 0.24, r * 0.1, "#1a0c04");
+    ctx.lineCap = "round";
+    line(ctx, [-r * 1.36, -r * 0.56, -r * 0.7, -r * 0.34], "#35180a", r * 0.17);
+    hawkWing(ctx, r, lift, sweep, "#8a4218");
+  }
+
+  function warning(ctx, bird, t, game) {
+    const x = game.viewW - 40;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 14);
+    const s = 1 + 0.18 * pulse;
+    ctx.save();
+    ctx.setLineDash([14, 12]);
+    ctx.lineDashOffset = (t * 60) % 26;
+    line(ctx, [0, bird.y, x - 26, bird.y], `rgba(200,20,20,${0.22 + 0.2 * pulse})`, 2.5);
+    ctx.setLineDash([]);
+    ctx.translate(x, bird.y);
+    ctx.scale(s, s);
+    disc(ctx, 0, 0, 25, `rgba(230,30,30,${0.3 * (1 - pulse)})`);
+    ctx.beginPath();
+    ctx.moveTo(0, -23);
+    ctx.lineTo(22, 16);
+    ctx.lineTo(-22, 16);
+    ctx.closePath();
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 9;
+    ctx.stroke();
+    fillStroke(ctx, "#e1141f", "#e1141f", 5);
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.moveTo(-3.8, -12);
+    ctx.lineTo(3.8, -12);
+    ctx.lineTo(1.8, 5);
+    ctx.lineTo(-1.8, 5);
+    ctx.closePath();
+    ctx.fill();
+    disc(ctx, 0, 11, 3.2, "#fff");
+    ctx.restore();
+  }
+
+  function drawBird(ctx, bird, t, game) {
+    if (bird.state === "warn") {
+      warning(ctx, bird, t, game);
+      return;
+    }
+    const r = bird.r;
+    const blasted = bird.state === "blasted";
+    const diving = !blasted && bird.type === "hawk" && bird.vy > 45;
+    ctx.save();
+    ctx.translate(bird.x, bird.y);
+    if (blasted) ctx.rotate(bird.angle || t * 11);
+    else if (bird.type === "hawk") {
+      // Point the beak along the flight path (birds face left).
+      ctx.rotate(clamp(-Math.atan2(bird.vy, Math.abs(bird.vx) || 1), -0.6, 0.6));
+    }
+    if (bird.type === "hawk") hawk(ctx, r, bird.phase, t, diving);
+    else gull(ctx, r, bird.phase, t);
+    ctx.restore();
+
+    if (blasted) {
+      const colour = bird.type === "hawk" ? "#a4501f" : "#fff";
+      for (let i = 0; i < 4; i++) {
+        const k = (t * 1.8 + i * 0.25) % 1;
+        const a = i * 1.7 + 0.4;
+        ctx.save();
+        ctx.translate(bird.x + Math.cos(a) * r * (1.4 + k * 1.6), bird.y + Math.sin(a) * r * (1.4 + k * 1.6));
+        ctx.rotate(a + k * 5);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, r * 0.38, r * 0.13, 0, 0, TAU);
+        fillStroke(ctx, colour, "#4a3a3a", 1);
+        ctx.restore();
+      }
+    }
+  }
+
+  return { drawPlayer, drawBalloon, drawBird };
+})();
+
+// ---------------------------------------------------------------------------
+// Effects: pooled particles, floating score text and camera shake.
+// ---------------------------------------------------------------------------
+const Effects = (() => {
+  const TAU = Math.PI * 2;
+  const CAP = 250;
+  const MAX_SHAKE = 10;
+
+  // Allocated once so that a busy moment never triggers garbage collection.
+  const pool = Array.from({ length: CAP }, () => ({
+    on: false, kind: "", x: 0, y: 0, vx: 0, vy: 0, g: 0, drag: 0,
+    life: 0, max: 1, size: 1, rot: 0, spin: 0, colour: "", text: ""
+  }));
+  const shake = { x: 0, y: 0 };
+  let cursor = 0;
+  let amp = 0;
+  let steamDue = 0;
+  const calm = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
+
+  const rand = (lo, hi) => lo + Math.random() * (hi - lo);
+
+  // Takes a free slot, or recycles one in turn when the pool is full.
+  function spawn(kind, x, y, props) {
+    let p = null;
+    for (let i = 0; i < CAP; i++) {
+      const c = pool[(cursor + i) % CAP];
+      if (!c.on) {
+        p = c;
+        cursor = (cursor + i + 1) % CAP;
+        break;
+      }
+    }
+    if (!p) {
+      p = pool[cursor];
+      cursor = (cursor + 1) % CAP;
+    }
+    p.on = true;
+    p.kind = kind;
+    p.x = x;
+    p.y = y;
+    p.vx = 0;
+    p.vy = 0;
+    p.g = 0;
+    p.drag = 0;
+    p.max = 0.6;
+    p.size = 5;
+    p.rot = rand(0, TAU);
+    p.spin = 0;
+    p.colour = "#fff";
+    p.text = "";
+    Object.assign(p, props);
+    p.life = p.max;
+  }
+
+  function burst(kind, x, y, n, speed, props) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + rand(-0.3, 0.3);
+      const v = speed * rand(0.45, 1);
+      const q = props(i);
+      spawn(kind, x, y, Object.assign({ vx: Math.cos(a) * v, vy: Math.sin(a) * v, spin: rand(-9, 9) }, q));
+    }
+  }
+
+  function say(x, y, text, size, colour, life) {
+    spawn("text", x, y, { text, size, colour, vy: -62, drag: 1.6, max: life });
+  }
+
+  function kick(px) {
+    amp = Math.min(MAX_SHAKE, amp + px);
+  }
+
+  function reset() {
+    for (const p of pool) p.on = false;
+    cursor = 0;
+    amp = 0;
+    steamDue = 0;
+    shake.x = 0;
+    shake.y = 0;
+  }
+
+  function eat(e) {
+    const chain = Math.max(1, e.chain || 1);
+    const boost = Math.min(chain, 6);
+    const colour = e.kind === "gold" ? "#ffc400"
+      : e.kind === "ice" ? "#bfeaff"
+      : e.kind === "lead" ? "#656a75"
+      : `hsl(${e.hue || 0},88%,54%)`;
+
+    if (e.kind === "lead") {
+      burst("chunk", e.x, e.y, 9, 190, () => ({ colour, g: 900, max: 0.7, size: rand(4, 8) }));
+      spawn("ring", e.x, e.y, { colour: "#33363d", size: 46, max: 0.25 });
+      say(e.x, e.y - 30, "CLUNK!", 26, "#3c3f47", 0.8);
+      kick(5);
+      return;
+    }
+    burst("scrap", e.x, e.y, 10 + boost * 2, 210 + boost * 20, () => ({ colour, g: 420, drag: 1.4, max: rand(0.45, 0.75), size: rand(4, 7) }));
+    if (e.kind === "gold") {
+      burst("star", e.x, e.y, 10, 260, () => ({ colour: "#fff3a0", drag: 3, max: 0.7, size: rand(6, 10) }));
+    }
+    if (e.kind === "ice") {
+      burst("snow", e.x, e.y, 14, 180, () => ({ colour: "#fff", g: 80, drag: 2, max: rand(0.7, 1.1), size: rand(4, 8) }));
+    }
+    const ink = e.kind === "gold" ? "#b36b00" : e.kind === "ice" ? "#1f6f9f" : "#5a1650";
+    if (e.points) say(e.x, e.y - 26, "+" + e.points, 22 + boost * 2.5, ink, 0.9);
+    if (chain > 1) say(e.x, e.y - 52 - boost * 2, "x" + chain, 20 + boost * 3, "#d6006c", 0.9);
+  }
+
+  const handlers = {
+    eat,
+    burp(e, game) {
+      const r = game.player.r;
+      for (let i = 0; i < 9; i++) {
+        spawn("puff", e.x - r, e.y + rand(-r, r) * 0.5, { vx: rand(-260, -80), vy: rand(-55, 55), drag: 3, max: rand(0.35, 0.65), size: rand(6, 12) });
+      }
+      spawn("ring", e.x, e.y, { colour: "#fff", size: r * 3, max: 0.3 });
+    },
+    burpFail(e, game) {
+      spawn("puff", e.x - game.player.r, e.y, { vx: -60, drag: 3, max: 0.3, size: 5 });
+    },
+    birdHit(e) {
+      burst("feather", e.x, e.y, 14, 250, (i) => ({ colour: i % 3 ? "#fff" : "#a4501f", g: 120, drag: 2.4, max: rand(0.8, 1.3), size: rand(6, 10) }));
+      spawn("ring", e.x, e.y, { colour: "#ff5340", size: 55, max: 0.22 });
+      kick(8);
+    },
+    birdBlasted(e) {
+      burst("feather", e.x, e.y, 9, 220, () => ({ colour: "#fff", g: 120, drag: 2.4, max: 0.9, size: rand(5, 9) }));
+      if (e.points) say(e.x, e.y - 24, "+" + e.points, 26, "#5a1650", 0.9);
+      kick(3);
+    },
+    nearMiss(e) {
+      say(e.x, e.y - 34, "Close!", 24, "#d6006c", 0.8);
+      if (e.points) say(e.x, e.y - 10, "+" + e.points, 17, "#5a1650", 0.8);
+    },
+    pop(e) {
+      burst("scrap", e.x, e.y, 36, 420, (i) => ({ colour: i % 3 ? "#ff5c8a" : "#fff0cf", g: 380, drag: 1.6, max: rand(0.7, 1.3), size: rand(6, 12) }));
+      burst("puff", e.x, e.y, 10, 160, () => ({ drag: 3, max: 0.6, size: rand(10, 18) }));
+      spawn("ring", e.x, e.y, { colour: "#fff", size: 120, max: 0.4 });
+      say(e.x, e.y - 40, "POP!", 40, "#c4103f", 1);
+      kick(10);
+    },
+    grounded(e) {
+      for (let i = 0; i < 22; i++) {
+        const side = i % 2 ? 1 : -1;
+        spawn("dust", e.x + side * rand(0, 24), Math.min(e.y + 20, 660), { vx: side * rand(30, 250), vy: rand(-110, -15), g: 160, drag: 2.5, max: rand(0.5, 1), size: rand(7, 15), colour: "#c9a06f" });
+      }
+      kick(10);
+    }
+  };
+
+  function handle(event, game) {
+    const fn = handlers[event.type];
+    if (fn) fn(event, game);
+  }
+
+  function update(dt, game) {
+    const p = game.player;
+    if (game.heat > 60 && game.mode === "playing" && !p.popped) {
+      steamDue += dt * (4 + (game.heat - 60) * 0.25);
+      while (steamDue >= 1) {
+        steamDue -= 1;
+        spawn("steam", p.x + rand(-p.r, p.r) * 0.7, p.y - p.r, { vx: rand(-60, -20), vy: rand(-70, -35), max: rand(0.4, 0.7), size: rand(3, 6) });
+      }
+    } else {
+      steamDue = 0;
+    }
+
+    // Debris drifts back with the world so it feels attached to the air.
+    const wind = (game.scrollSpeed || 0) * 0.35;
+    for (const q of pool) {
+      if (!q.on) continue;
+      q.life -= dt;
+      if (q.life <= 0) {
+        q.on = false;
+        continue;
+      }
+      const damp = Math.exp(-q.drag * dt);
+      q.vx *= damp;
+      q.vy = q.vy * damp + q.g * dt;
+      q.x += (q.vx - (q.kind === "text" || q.kind === "ring" ? 0 : wind)) * dt;
+      q.y += q.vy * dt;
+      q.rot += q.spin * dt;
+    }
+
+    amp *= Math.exp(-9 * dt);
+    if (amp < 0.3 || (calm && calm.matches)) amp = 0;
+    shake.x = amp ? rand(-amp, amp) : 0;
+    shake.y = amp ? rand(-amp, amp) : 0;
+  }
+
+  function drawParticle(ctx, p) {
+    const k = p.life / p.max;
+    const age = 1 - k;
+    const s = p.size;
+    ctx.globalAlpha = Math.min(1, k * 2.2);
+    ctx.translate(p.x, p.y);
+    switch (p.kind) {
+      case "text": {
+        const pop = 1 + Math.max(0, 0.45 - age * 3);
+        ctx.font = `900 ${Math.round(p.size * pop)}px "Trebuchet MS", "Segoe UI", sans-serif`;
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 5;
+        ctx.strokeText(p.text, 0, 0);
+        ctx.fillStyle = p.colour;
+        ctx.fillText(p.text, 0, 0);
+        break;
+      }
+      case "ring":
+        ctx.beginPath();
+        ctx.arc(0, 0, s * (0.25 + 0.75 * Math.sqrt(age)), 0, TAU);
+        ctx.strokeStyle = p.colour;
+        ctx.lineWidth = 1 + 6 * k;
+        ctx.stroke();
+        break;
+      case "puff":
+      case "steam":
+      case "dust":
+        ctx.globalAlpha = k * (p.kind === "steam" ? 0.75 : 0.9);
+        ctx.beginPath();
+        ctx.arc(0, 0, s * (0.7 + age), 0, TAU);
+        ctx.fillStyle = p.colour;
+        ctx.fill();
+        break;
+      case "snow":
+        ctx.rotate(p.rot);
+        ctx.beginPath();
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI) / 3;
+          ctx.moveTo(-Math.cos(a) * s, -Math.sin(a) * s);
+          ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
+        }
+        ctx.strokeStyle = "#3f8fc0";
+        ctx.lineWidth = 3.4;
+        ctx.stroke();
+        ctx.strokeStyle = p.colour;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        break;
+      case "star":
+        ctx.rotate(p.rot);
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.quadraticCurveTo(0, 0, s, 0);
+        ctx.quadraticCurveTo(0, 0, 0, s);
+        ctx.quadraticCurveTo(0, 0, -s, 0);
+        ctx.quadraticCurveTo(0, 0, 0, -s);
+        ctx.fillStyle = p.colour;
+        ctx.fill();
+        ctx.strokeStyle = "#d98a00";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        break;
+      case "feather":
+        // Feathers rock rather than spin as they fall.
+        ctx.rotate(Math.sin(p.rot) * 0.9);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, s, s * 0.34, 0, 0, TAU);
+        ctx.fillStyle = p.colour;
+        ctx.fill();
+        ctx.strokeStyle = "rgba(60,40,40,0.55)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-s * 1.3, 0);
+        ctx.lineTo(s * 0.8, 0);
+        ctx.stroke();
+        break;
+      default:
+        // Scraps and chunks: torn paper tumbling end over end.
+        ctx.rotate(p.rot);
+        if (p.kind === "scrap") ctx.scale(1, 0.35 + 0.65 * Math.abs(Math.sin(p.rot * 1.7)));
+        ctx.beginPath();
+        ctx.moveTo(-s, -s * 0.5);
+        ctx.lineTo(s * 0.8, -s * 0.7);
+        ctx.lineTo(s * 0.3, s * 0.8);
+        ctx.closePath();
+        ctx.fillStyle = p.colour;
+        ctx.fill();
+    }
+  }
+
+  function draw(ctx) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    // Text goes last so debris never hides the score.
+    for (let pass = 0; pass < 2; pass++) {
+      for (const p of pool) {
+        if (!p.on || (p.kind === "text") !== (pass === 1)) continue;
+        ctx.save();
+        drawParticle(ctx, p);
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  return {
+    reset,
+    handle,
+    update,
+    draw,
+    get shake() {
+      return shake;
+    }
+  };
+})();
+
+/*
+ * Sound and Input for Helium High.
+ *
+ * Sound is all Web Audio synthesis, so the game stays one openable file with no
+ * sample downloads. Every public method is a no-op until unlock() succeeds, and
+ * in browsers without AudioContext: the game must never fail because audio is absent.
+ *
+ * Input turns keyboard, mouse and touch into held state that the simulation reads
+ * once per step, plus one-off actions for the shell.
+ */
+
+const Sound = (function () {
+  // Well below full scale. The compressor catches peaks, and chained eats can
+  // overlap several voices without clipping.
+  const MASTER_LEVEL = 0.35;
+  const MUTE_KEY = 'heliumhigh.muted';
+
+  // Pentatonic degrees (semitones above the tonic) so any chain stays consonant.
+  const PENTATONIC = [0, 2, 4, 7, 9];
+  const CHAIN_STEP_CAP = 10;
+  const CHAIN_BASE_HZ = 523.25; // C5
+
+  // Heat at which the warning beep starts. Below it Puff is safe and quiet.
+  const WARN_HEAT = 0.6;
+
+  // Exponential ramps cannot reach zero, so "silent" is a very small value.
+  const SILENT = 0.0001;
+
+  let ctx = null;
+  let master = null;
+  let bus = null;          // every one-shot voice feeds this, which feeds master
+  let noiseBuffer = null;  // one shared loop of white noise
+  let sizzleGain = null;
+  let nextBeepAt = 0;
+  // Set by silence(). The shell keeps calling setHeat on the game-over screen, and
+  // without this flag the sizzle would come back at once. Cleared by setHeat(0).
+  let heatQuiet = false;
+  let muted = readMuted();
+
+  function readMuted() {
+    try {
+      return globalThis.localStorage.getItem(MUTE_KEY) === '1';
+    } catch (_err) {
+      // Storage can be disabled or throw in private modes. Mute then lasts only this page.
+      return false;
+    }
+  }
+
+  function writeMuted() {
+    try {
+      globalThis.localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
+    } catch (_err) {
+      // Mute still applies for this session, so losing the save is harmless.
+    }
+  }
+
+  function clamp(v, lo, hi) {
+    return Math.min(hi, Math.max(lo, v));
+  }
+
+  // ---- Node helpers -------------------------------------------------------
+
+  // Output stage for one sound. Its envelope shapes the whole voice.
+  function stage() {
+    const g = ctx.createGain();
+    g.connect(bus);
+    return g;
+  }
+
+  // Quick exponential attack to `peak`, then a decay that ends at t0 + length.
+  function envelope(g, t0, peak, attack, length) {
+    g.gain.setValueAtTime(SILENT, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + attack);
+    g.gain.exponentialRampToValueAtTime(SILENT, t0 + length);
+  }
+
+  function ramp(param, from, to, t0, t1) {
+    param.setValueAtTime(from, t0);
+    param.exponentialRampToValueAtTime(to, t1);
+  }
+
+  function osc(type, hz, t0, stopAt) {
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(hz, t0);
+    o.start(t0);
+    o.stop(stopAt);
+    return o;
+  }
+
+  // Looped, so a burst of any length works. The start offset varies each time
+  // so repeated hisses do not sound identical.
+  function noise(t0, stopAt) {
+    const s = ctx.createBufferSource();
+    s.buffer = noiseBuffer;
+    s.loop = true;
+    s.start(t0, Math.random() * noiseBuffer.duration);
+    s.stop(stopAt);
+    return s;
+  }
+
+  function filter(type, hz, q) {
+    const f = ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = hz;
+    f.Q.value = q;
+    return f;
+  }
+
+  function level(amount) {
+    const g = ctx.createGain();
+    g.gain.value = amount;
+    return g;
+  }
+
+  // A sine LFO wobbling a parameter. Returned nodes are freed with the voice.
+  function wobble(param, rateHz, depth, t0, stopAt) {
+    const lfo = osc('sine', rateHz, t0, stopAt);
+    const amount = level(depth);
+    lfo.connect(amount);
+    amount.connect(param);
+    return { sources: [lfo], nodes: [amount] };
+  }
+
+  // Once a voice's sources have stopped, disconnect its nodes so finished sounds
+  // leave the graph rather than piling up during a long chain.
+  function release(sources, nodes) {
+    const all = sources.concat(nodes);
+    for (const s of sources) {
+      s.onended = function () {
+        for (const n of all) n.disconnect();
+      };
+    }
+  }
+
+  // ---- Voices -------------------------------------------------------------
+
+  // Rubbery pop, then a squeak that climbs. The pitch follows the chain so a
+  // run of eats walks up the scale.
+  function eatNormal(chain) {
+    const t0 = ctx.currentTime;
+    // Chain 1 is the bottom note; the cap stops the top of the scale getting shrill.
+    const step = clamp((chain | 0) - 1, 0, CHAIN_STEP_CAP);
+    const semitones = 12 * Math.floor(step / 5) + PENTATONIC[step % 5];
+    const hz = CHAIN_BASE_HZ * Math.pow(2, semitones / 12);
+
+    const popOut = stage();
+    envelope(popOut, t0, 0.5, 0.004, 0.09);
+    const pop = osc('sine', 420, t0, t0 + 0.1);
+    ramp(pop.frequency, 420, 140, t0, t0 + 0.08);
+    pop.connect(popOut);
+    release([pop], [popOut]);
+
+    const s0 = t0 + 0.03;
+    const sqOut = stage();
+    envelope(sqOut, s0, 0.16, 0.01, 0.14);
+    const sq = osc('triangle', hz * 0.9, s0, s0 + 0.14);
+    ramp(sq.frequency, hz * 0.9, hz * 1.4, s0, s0 + 0.14);
+    const vib = wobble(sq.frequency, 32, 18, s0, s0 + 0.14);
+    sq.connect(sqOut);
+    release([sq].concat(vib.sources), [sqOut].concat(vib.nodes));
+  }
+
+  // Four sparkling notes, each a sine with an octave shimmer above it.
+  function eatGold() {
+    const t0 = ctx.currentTime;
+    const notes = [1046.5, 1318.5, 1567.98, 2093.0]; // C6 E6 G6 C7
+    notes.forEach(function (hz, i) {
+      const start = t0 + i * 0.06;
+      const stop = start + 0.35;
+      const out = stage();
+      envelope(out, start, 0.2, 0.005, 0.35);
+      const body = osc('triangle', hz, start, stop);
+      const shimmer = osc('sine', hz * 2, start, stop);
+      const shimmerLevel = level(0.3);
+      body.connect(out);
+      shimmer.connect(shimmerLevel);
+      shimmerLevel.connect(out);
+      release([body, shimmer], [out, shimmerLevel]);
+    });
+  }
+
+  // One glassy strike: a pure tone plus an inharmonic partial, which gives the ring.
+  function chime(t0, hz, peak, length) {
+    const out = stage();
+    envelope(out, t0, peak, 0.003, length);
+    const tone = osc('sine', hz, t0, t0 + length + 0.05);
+    const partial = osc('sine', hz * 2.76, t0, t0 + length);
+    const partialLevel = level(0.25);
+    tone.connect(out);
+    partial.connect(partialLevel);
+    partialLevel.connect(out);
+    release([tone, partial], [out, partialLevel]);
+  }
+
+  function eatIce() {
+    const t0 = ctx.currentTime;
+    chime(t0, 1760, 0.22, 0.9);
+    chime(t0 + 0.07, 2637, 0.14, 0.7);
+  }
+
+  // Low clonk: a short falling triangle through a lowpass so it stays dull.
+  function eatLead() {
+    const t0 = ctx.currentTime;
+    const out = stage();
+    envelope(out, t0, 0.6, 0.002, 0.22);
+    const body = filter('lowpass', 700, 1);
+    const thud = osc('triangle', 150, t0, t0 + 0.22);
+    ramp(thud.frequency, 150, 60, t0, t0 + 0.2);
+    thud.connect(body);
+    body.connect(out);
+    release([thud], [body, out]);
+  }
+
+  // Comic raspberry: a buzzy sawtooth with a wobbling pitch, under breathy noise.
+  function burp() {
+    const t0 = ctx.currentTime;
+    const length = 0.3;
+    const stop = t0 + length;
+    const out = stage();
+    envelope(out, t0, 0.45, 0.01, length);
+
+    const buzz = osc('sawtooth', 180, t0, stop);
+    ramp(buzz.frequency, 180, 60, t0, stop);
+    const wob = wobble(buzz.frequency, 26, 45, t0, stop);
+    const mouth = filter('lowpass', 1400, 2);
+    ramp(mouth.frequency, 1400, 500, t0, stop);
+    buzz.connect(mouth);
+    mouth.connect(out);
+
+    const breath = noise(t0, stop);
+    const breathBand = filter('bandpass', 700, 0.8);
+    const breathLevel = level(0.25);
+    breath.connect(breathBand);
+    breathBand.connect(breathLevel);
+    breathLevel.connect(out);
+
+    release(
+      [buzz, breath].concat(wob.sources),
+      [mouth, breathBand, breathLevel, out].concat(wob.nodes)
+    );
+  }
+
+  // Tiny dry wheeze for a burp with nothing to vent.
+  function burpFail() {
+    const t0 = ctx.currentTime;
+    const length = 0.14;
+    const stop = t0 + length;
+    const out = stage();
+    envelope(out, t0, 0.3, 0.005, length);
+
+    const puff = noise(t0, stop);
+    const dry = filter('bandpass', 1200, 2);
+    puff.connect(dry);
+    dry.connect(out);
+
+    const sigh = osc('sine', 300, t0, stop);
+    ramp(sigh.frequency, 300, 200, t0, stop);
+    const sighLevel = level(0.25);
+    sigh.connect(sighLevel);
+    sighLevel.connect(out);
+
+    release([puff, sigh], [dry, sighLevel, out]);
+  }
+
+  // Hawk shriek: a sawtooth sliding down, with noise sweeping down under it.
+  function birdWarn() {
+    const t0 = ctx.currentTime;
+    const length = 0.6;
+    const stop = t0 + length;
+    const out = stage();
+    envelope(out, t0, 0.32, 0.03, length);
+
+    const cry = osc('sawtooth', 1400, t0, stop);
+    ramp(cry.frequency, 1400, 700, t0, stop);
+    const wob = wobble(cry.frequency, 9, 50, t0, stop);
+    const throat = filter('lowpass', 2200, 1);
+    cry.connect(throat);
+    throat.connect(out);
+
+    const hiss = noise(t0, stop);
+    const hissBand = filter('bandpass', 3200, 3);
+    ramp(hissBand.frequency, 3200, 1400, t0, stop);
+    hiss.connect(hissBand);
+    hissBand.connect(out);
+
+    release([cry, hiss].concat(wob.sources), [throat, hissBand, out].concat(wob.nodes));
+  }
+
+  // A thud for the body, then a squawk a moment later.
+  function birdHit() {
+    const t0 = ctx.currentTime;
+
+    const thudOut = stage();
+    envelope(thudOut, t0, 0.9, 0.002, 0.22);
+    const thud = osc('sine', 140, t0, t0 + 0.22);
+    ramp(thud.frequency, 140, 45, t0, t0 + 0.2);
+    thud.connect(thudOut);
+    release([thud], [thudOut]);
+
+    const s0 = t0 + 0.02;
+    const s1 = s0 + 0.25;
+    const squawkOut = stage();
+    envelope(squawkOut, s0, 0.3, 0.005, 0.25);
+    const squawk = osc('sawtooth', 620, s0, s1);
+    ramp(squawk.frequency, 620, 380, s0, s1);
+    const wob = wobble(squawk.frequency, 40, 40, s0, s1);
+    const honk = filter('bandpass', 1200, 2);
+    squawk.connect(honk);
+    honk.connect(squawkOut);
+    release([squawk].concat(wob.sources), [honk, squawkOut].concat(wob.nodes));
+  }
+
+  // A whistle falling away, as the bird is knocked out of the sky.
+  function birdBlasted() {
+    const t0 = ctx.currentTime;
+    const length = 0.5;
+    const stop = t0 + length;
+    const out = stage();
+    envelope(out, t0, 0.28, 0.01, length);
+    const whistle = osc('sine', 1900, t0, stop);
+    ramp(whistle.frequency, 1900, 350, t0, stop);
+    const wob = wobble(whistle.frequency, 7, 30, t0, stop);
+    whistle.connect(out);
+    release([whistle].concat(wob.sources), [out].concat(wob.nodes));
+  }
+
+  // A quick whoosh of filtered air, rising as the bird passes.
+  function nearMiss() {
+    const t0 = ctx.currentTime;
+    const length = 0.25;
+    const stop = t0 + length;
+    const out = stage();
+    envelope(out, t0, 0.35, 0.08, length);
+    const air = noise(t0, stop);
+    const band = filter('bandpass', 500, 1.2);
+    ramp(band.frequency, 500, 2200, t0, t0 + 0.22);
+    air.connect(band);
+    band.connect(out);
+    release([air], [band, out]);
+  }
+
+  // Overheat: a loud bang, then the air whizzing out of Puff as it deflates.
+  function pop() {
+    const t0 = ctx.currentTime;
+
+    const bangOut = stage();
+    envelope(bangOut, t0, 0.8, 0.002, 0.12);
+    const crack = noise(t0, t0 + 0.07);
+    const crackLow = filter('lowpass', 2500, 0.7);
+    crack.connect(crackLow);
+    crackLow.connect(bangOut);
+    const boom = osc('sine', 260, t0, t0 + 0.12);
+    ramp(boom.frequency, 260, 60, t0, t0 + 0.1);
+    boom.connect(bangOut);
+    release([crack, boom], [crackLow, bangOut]);
+
+    // The deflation starts just after the bang and falls for 0.9 s.
+    const w0 = t0 + 0.06;
+    const w1 = w0 + 0.9;
+    const whizOut = stage();
+    envelope(whizOut, w0, 0.3, 0.02, 0.9);
+    const air = noise(w0, w1);
+    const airBand = filter('bandpass', 1800, 2);
+    ramp(airBand.frequency, 1800, 150, w0, w1);
+    air.connect(airBand);
+    airBand.connect(whizOut);
+    const reed = osc('sawtooth', 900, w0, w1);
+    ramp(reed.frequency, 900, 90, w0, w1);
+    const reedLevel = level(0.06);
+    reed.connect(reedLevel);
+    reedLevel.connect(whizOut);
+    release([air, reed], [airBand, reedLevel, whizOut]);
+  }
+
+  // Soft splat: a damp burst of low noise with a falling thump under it.
+  function grounded() {
+    const t0 = ctx.currentTime;
+    const stop = t0 + 0.18;
+    const out = stage();
+    envelope(out, t0, 0.5, 0.004, 0.18);
+    const smack = noise(t0, stop);
+    const damp = filter('lowpass', 900, 0.7);
+    smack.connect(damp);
+    damp.connect(out);
+    const body = osc('sine', 180, t0, t0 + 0.15);
+    ramp(body.frequency, 180, 70, t0, t0 + 0.15);
+    const bodyLevel = level(0.6);
+    body.connect(bodyLevel);
+    bodyLevel.connect(out);
+    release([smack, body], [damp, bodyLevel, out]);
+  }
+
+  // Three falling notes in a minor key. Starts 0.4 s late, so it follows the splat.
+  function gameOver() {
+    const t0 = ctx.currentTime + 0.4;
+    const phrase = [
+      { hz: 392.0, at: 0.0, len: 0.3 },
+      { hz: 349.23, at: 0.3, len: 0.3 },
+      { hz: 293.66, at: 0.6, len: 0.6 }
+    ];
+    phrase.forEach(function (note) {
+      const s = t0 + note.at;
+      const out = stage();
+      envelope(out, s, 0.25, 0.01, note.len);
+      const voice = osc('triangle', note.hz, s, s + note.len);
+      ramp(voice.frequency, note.hz, note.hz * 0.97, s, s + note.len);
+      voice.connect(out);
+      release([voice], [out]);
+    });
+  }
+
+  // Soft tick for menu buttons.
+  function softClick() {
+    const t0 = ctx.currentTime;
+    const out = stage();
+    envelope(out, t0, 0.12, 0.002, 0.03);
+    const tick = osc('sine', 1400, t0, t0 + 0.03);
+    tick.connect(out);
+    release([tick], [out]);
+  }
+
+  // The warning beep is a short, quiet pip.
+  function warnBeep(t0) {
+    const out = stage();
+    envelope(out, t0, 0.16, 0.005, 0.07);
+    const beep = osc('sine', 960, t0, t0 + 0.07);
+    beep.connect(out);
+    release([beep], [out]);
+  }
+
+  // Speeds up from 0.9 s apart at the warning line to 0.2 s at full heat.
+  function beepInterval(h) {
+    return clamp(0.9 - ((h - WARN_HEAT) / (1 - WARN_HEAT)) * 0.7, 0.2, 0.9);
+  }
+
+  // ---- Public API ---------------------------------------------------------
+
+  function unlock() {
+    if (ctx) {
+      // Browsers can suspend a context again, so a later gesture resumes it.
+      if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+      return;
+    }
+    const Ctor = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!Ctor) return;
+    try {
+      ctx = new Ctor();
+    } catch (_err) {
+      ctx = null;
+      return;
+    }
+
+    // Compressor glues the mix together and stops a chain of pops clipping the output.
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.knee.value = 12;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.25;
+
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : MASTER_LEVEL;
+    master.connect(comp);
+    comp.connect(ctx.destination);
+
+    bus = ctx.createGain();
+    bus.connect(master);
+
+    // Two seconds of white noise, shared by every noise voice and the sizzle.
+    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+    // One looping hiss whose level setHeat() moves. It stays at zero until heat rises.
+    const hiss = ctx.createBufferSource();
+    hiss.buffer = noiseBuffer;
+    hiss.loop = true;
+    const hissBand = filter('bandpass', 4000, 0.9);
+    sizzleGain = level(0);
+    hiss.connect(hissBand);
+    hissBand.connect(sizzleGain);
+    sizzleGain.connect(master);
+    hiss.start();
+
+    if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+  }
+
+  function handle(event) {
+    if (!ctx || !event || ctx.state === 'closed') return;
+    switch (event.type) {
+      case 'eat':
+        if (event.kind === 'normal') eatNormal(event.chain);
+        else if (event.kind === 'gold') eatGold();
+        else if (event.kind === 'ice') eatIce();
+        else if (event.kind === 'lead') eatLead();
+        break;
+      case 'burp': burp(); break;
+      case 'burpFail': burpFail(); break;
+      case 'birdWarn': birdWarn(); break;
+      case 'birdHit': birdHit(); break;
+      case 'birdBlasted': birdBlasted(); break;
+      case 'nearMiss': nearMiss(); break;
+      case 'pop': pop(); break;
+      case 'grounded': grounded(); break;
+      case 'gameOver': gameOver(); break;
+      // 'heatEnter' has no sound of its own; the sizzle already rises with heat.
+      default: break;
+    }
+  }
+
+  // Called every frame. The sizzle uses setTargetAtTime so level changes never click.
+  function setHeat(heat01, inZone) {
+    if (!ctx || !sizzleGain) return;
+    const h = clamp(heat01, 0, 1);
+    if (h <= 0) heatQuiet = false; // a fresh run starts at zero heat
+    if (heatQuiet) return;
+
+    const target = h * 0.12 + (inZone ? 0.02 : 0);
+    sizzleGain.gain.setTargetAtTime(target, ctx.currentTime, 0.08);
+
+    if (h > WARN_HEAT) {
+      const t = ctx.currentTime;
+      if (t >= nextBeepAt) {
+        warnBeep(t);
+        nextBeepAt = t + beepInterval(h);
+      }
+    } else {
+      // Start the next beep immediately on crossing the line, not after an old timer.
+      nextBeepAt = 0;
+    }
+  }
+
+  // Stops the continuous sounds (sizzle and beep). One-shot sounds already
+  // playing are left to finish.
+  function silence() {
+    heatQuiet = true;
+    nextBeepAt = 0;
+    if (ctx && sizzleGain) sizzleGain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    writeMuted();
+    if (ctx && master) master.gain.setTargetAtTime(muted ? 0 : MASTER_LEVEL, ctx.currentTime, 0.02);
+    return muted;
+  }
+
+  return {
+    get muted() { return muted; },
+    unlock: unlock,
+    handle: handle,
+    setHeat: setHeat,
+    silence: silence,
+    toggleMute: toggleMute,
+    ui: function () { if (ctx) softClick(); }
+  };
+})();
+
+const Input = (function () {
+  // Drag distances in CSS px. The dead zone stops a resting thumb drifting Puff.
+  const STICK_FULL_PX = 60;
+  const STICK_DEAD_PX = 8;
+
+  // Both layouts steer. Keys are matched by physical position (event.code) so
+  // non-QWERTY layouts keep WASD where the thumb expects it.
+  const LEFT = ['ArrowLeft', 'KeyA'];
+  const RIGHT = ['ArrowRight', 'KeyD'];
+  const UP = ['ArrowUp', 'KeyW'];
+  const DOWN = ['ArrowDown', 'KeyS'];
+  const MOVE_CODES = new Set([].concat(LEFT, RIGHT, UP, DOWN));
+
+  const held = new Set();   // event.code of each key currently down
+  let stick = null;         // the one finger steering: {id, originX, originY, x, y}
+  let burpPending = false;  // edge-triggered: set by a press, cleared by read()
+  let usedTouch = false;
+  let canvas = null;
+  let handlers = {};
+  let attached = false;
+
+  function emit(name) {
+    const fn = handlers[name];
+    if (typeof fn === 'function') fn();
+  }
+
+  // A focused button handles its own Space and Enter, so the game must not also act.
+  function buttonFocused() {
+    const el = document.activeElement;
+    return !!el && el.tagName === 'BUTTON';
+  }
+
+  function heldAny(codes) {
+    return codes.some(function (c) { return held.has(c); });
+  }
+
+  // Opposite keys cancel to zero. Diagonals are not normalised: the sim accepts them.
+  function keyAxes() {
+    const left = heldAny(LEFT);
+    const right = heldAny(RIGHT);
+    const up = heldAny(UP);
+    const down = heldAny(DOWN);
+    return {
+      x: (right ? 1 : 0) - (left ? 1 : 0),
+      y: (down ? 1 : 0) - (up ? 1 : 0)
+    };
+  }
+
+  // Maps the drag onto the unit circle: dead zone first, then full deflection at 60 px.
+  function stickVector(s) {
+    const dx = s.x - s.originX;
+    const dy = s.y - s.originY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < STICK_DEAD_PX) return { x: 0, y: 0 };
+    const amount = Math.min(1, (dist - STICK_DEAD_PX) / (STICK_FULL_PX - STICK_DEAD_PX));
+    return { x: (dx / dist) * amount, y: (dy / dist) * amount };
+  }
+
+  function clamp(v, lo, hi) {
+    return Math.min(hi, Math.max(lo, v));
+  }
+
+  function onKeyDown(e) {
+    // Ctrl, Cmd and Alt belong to the browser, so the game ignores them.
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const code = e.code;
+
+    if (MOVE_CODES.has(code)) {
+      held.add(code);
+      // Stop arrows scrolling the page. WASD is left alone so it can still be typed.
+      if (code.indexOf('Arrow') === 0) e.preventDefault();
+      return;
+    }
+
+    if (code === 'Space' || code === 'Enter') {
+      if (buttonFocused()) return;
+      if (code === 'Space') e.preventDefault();
+      if (e.repeat) return;
+      if (code === 'Space') burpPending = true;
+      emit('onAction');
+      return;
+    }
+
+    // Holding a key down must not repeat a pause, mute or burp.
+    if (e.repeat) return;
+    if (code === 'KeyP' || code === 'Escape') emit('onPause');
+    else if (code === 'KeyM') emit('onMute');
+  }
+
+  function onKeyUp(e) {
+    held.delete(e.code);
+  }
+
+  function onWindowBlur() {
+    resetState();
+  }
+
+  // A hidden tab never gets the keyup for a key released there, so forget every key.
+  function onVisibilityChange() {
+    resetState();
+  }
+
+  function localPoint(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: e.clientX - r.left,
+      y: e.clientY - r.top,
+      leftHalf: e.clientX < r.left + r.width / 2
+    };
+  }
+
+  function onPointerDown(e) {
+    const p = localPoint(e);
+    const fingerOrPen = e.pointerType !== 'mouse';
+    if (fingerOrPen) usedTouch = true;
+
+    // Capture keeps the drag alive when the finger leaves the canvas. Synthetic
+    // pointers cannot be captured, so the call can throw. That is not an error here.
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch (_err) {
+      // Not an active pointer: movement still works while it stays on the canvas.
+    }
+
+    if (fingerOrPen && p.leftHalf) {
+      // One thumb steers. A second finger on the left half is ignored, not stolen.
+      if (stick === null) {
+        stick = { id: e.pointerId, originX: p.x, originY: p.y, x: p.x, y: p.y };
+      }
+    } else {
+      // Touches on the right half burp, and so does every mouse click.
+      burpPending = true;
+    }
+    emit('onAction');
+  }
+
+  function onPointerMove(e) {
+    if (!stick || e.pointerId !== stick.id) return;
+    const p = localPoint(e);
+    stick.x = p.x;
+    stick.y = p.y;
+  }
+
+  function onPointerEnd(e) {
+    if (stick && e.pointerId === stick.id) stick = null;
+  }
+
+  function resetState() {
+    held.clear();
+    stick = null;
+    burpPending = false;
+  }
+
+  return {
+    attach: function (el, h) {
+      // Listeners are added once: a second attach would double every action.
+      if (attached) return;
+      attached = true;
+      canvas = el;
+      handlers = h || {};
+      // Stops the browser claiming the drag for scrolling or zoom.
+      el.style.touchAction = 'none';
+      el.addEventListener('pointerdown', onPointerDown);
+      el.addEventListener('pointermove', onPointerMove);
+      el.addEventListener('pointerup', onPointerEnd);
+      el.addEventListener('pointercancel', onPointerEnd);
+      el.addEventListener('lostpointercapture', onPointerEnd);
+      window.addEventListener('keydown', onKeyDown);
+      window.addEventListener('keyup', onKeyUp);
+      window.addEventListener('blur', onWindowBlur);
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    },
+
+    // Steering from keys and the joystick, plus a burp edge. Read once per sim step.
+    read: function () {
+      const k = keyAxes();
+      const s = stick ? stickVector(stick) : { x: 0, y: 0 };
+      const out = {
+        x: clamp(k.x + s.x, -1, 1),
+        y: clamp(k.y + s.y, -1, 1),
+        burp: burpPending
+      };
+      burpPending = false;
+      return out;
+    },
+
+    reset: resetState,
+
+    get touch() {
+      if (!stick) return null;
+      return { originX: stick.originX, originY: stick.originY, x: stick.x, y: stick.y };
+    },
+
+    get usedTouch() { return usedTouch; }
+  };
+})();
+
+/* ======================================================================
+   SHELL: canvas sizing, HUD, screens and the main loop.
+   ====================================================================== */
+
+(() => {
+  const STEP = 1 / 60;           // fixed simulation step, s
+  const MAX_FRAME = 0.1;         // longest frame to simulate, s; stops a stall turning into a jump
+  const RESTART_GUARD = 0.35;    // s; ignores inputs still in flight at the moment of death
+  const MIN_VIEW_W = 720, MAX_VIEW_W = 1700;
+  const BEST_KEY = "heliumhigh.best";
+  const HUD_FONT = 'ui-rounded, "Arial Rounded MT Bold", Nunito, system-ui, sans-serif';
+
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("game");
+  const ctx = canvas.getContext("2d");
+  const panels = { start: $("startPanel"), pause: $("pausePanel"), over: $("overPanel") };
+
+  const view = { scale: 1, width: MIN_VIEW_W, dpr: 1 };
+  let game;
+  let paused = false;
+  let clock = 0;                 // always runs, drives idle animation
+  let overAt = 0;
+  let best = loadBest();
+
+  /* ---- Best score: storage can be blocked, e.g. in private windows ---- */
+  function loadBest() {
+    try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; }
+  }
+  function saveBest(value) {
+    try { localStorage.setItem(BEST_KEY, String(value)); } catch { /* play on without it */ }
+  }
+
+  /* ---- Sizing: height is always 720 units, width follows the window ---- */
+  function resize() {
+    const cssW = window.innerWidth, cssH = window.innerHeight;
+    const H = CONFIG.WORLD.HEIGHT;
+    view.width = Math.min(MAX_VIEW_W, Math.max(MIN_VIEW_W, H * cssW / cssH));
+    view.scale = Math.min(cssW / view.width, cssH / H);
+    view.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = `${view.width * view.scale}px`;
+    canvas.style.height = `${H * view.scale}px`;
+    canvas.width = Math.round(view.width * view.scale * view.dpr);
+    canvas.height = Math.round(H * view.scale * view.dpr);
+    if (game) game.viewW = view.width;
+  }
+
+  /* ---- Screens ---- */
+  function show(name) {
+    for (const key in panels) panels[key].hidden = key !== name;
+    $("pause").hidden = name !== null || game.mode !== "playing";
+  }
+
+  function startRun() {
+    Sound.unlock();
+    paused = false;
+    Input.reset();
+    Effects.reset();
+    Sim.start(game);
+    show(null);
+    // Otherwise Space would press the now hidden button instead of burping.
+    if (document.activeElement) document.activeElement.blur();
+  }
+
+  function endRun() {
+    overAt = clock;
+    Sound.silence();
+    const isBest = game.score > best;
+    if (isBest) { best = game.score; saveBest(best); }
+    $("overTitle").textContent = game.deathMessage;
+    $("overNote").textContent = isBest ? "New best score!" : tipFor(game.deathReason);
+    $("overScore").textContent = game.score;
+    $("overDistance").textContent = `${Math.floor(game.distance)} m`;
+    $("overBest").textContent = best;
+    show("over");
+  }
+
+  function tipFor(reason) {
+    return reason === "sun"
+      ? "Burp to dump helium before you drift too high."
+      : "Eat before you sag. A smaller Puff sinks faster.";
+  }
+
+  function setPaused(value) {
+    if (game.mode !== "playing" || paused === value) return;
+    paused = value;
+    Input.reset();
+    if (paused) Sound.silence();
+    show(paused ? "pause" : null);
+  }
+
+  /** Space, Enter or a tap: means whatever the current screen needs. */
+  function onAction() {
+    Sound.unlock();
+    if (paused) setPaused(false);
+    else if (game.mode === "start") startRun();
+    else if (game.mode === "over" && clock - overAt > RESTART_GUARD) startRun();
+  }
+
+  function refreshMute() {
+    $("mute").setAttribute("aria-pressed", String(!Sound.muted));
+    $("mute").querySelector(".on").style.display = Sound.muted ? "none" : "";
+    $("mute").querySelector(".off").style.display = Sound.muted ? "" : "none";
+  }
+  function toggleMute() { Sound.unlock(); Sound.toggleMute(); refreshMute(); }
+
+  /* ---- HUD ---- */
+  function text(str, x, y, size, align = "left") {
+    ctx.font = `800 ${size}px ${HUD_FONT}`;
+    ctx.textAlign = align;
+    ctx.lineWidth = size * 0.2;
+    ctx.strokeStyle = "rgba(255,248,234,.9)";
+    ctx.strokeText(str, x, y);
+    ctx.fillStyle = "#17363b";
+    ctx.fillText(str, x, y);
+  }
+
+  function drawHud() {
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.textBaseline = "alphabetic";
+    text(String(game.score), 24, 52, 40);
+    text(`${Math.floor(game.distance)} m`, 24, 82, 22);
+
+    // The heat bar sits in the middle, near the zone it warns about.
+    const w = 260, h = 18, x = (view.width - w) / 2, y = 24;
+    const heat = game.heat / 100;
+    const alarm = heat > 0.6 && Math.sin(clock * 16) > 0;
+    ctx.fillStyle = "rgba(23,54,59,.75)";
+    ctx.beginPath(); ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 13); ctx.fill();
+    if (heat > 0.01) {
+      ctx.fillStyle = game.iceTimer > 0 ? "#7fd4f5" : alarm ? "#fff1c2" : `hsl(${45 - heat * 42} 95% 56%)`;
+      ctx.beginPath(); ctx.roundRect(x, y, Math.max(h, w * heat), h, 9); ctx.fill();
+    }
+    text(game.iceTimer > 0 ? "Chilled" : heat > 0.6 ? "Too hot!" : "Heat", view.width / 2, y + h + 26, 18, "center");
+    ctx.restore();
+  }
+
+  function drawTouchStick() {
+    const s = Input.touch;
+    if (!s) return;
+    const at = (x, y) => [x / view.scale, y / view.scale];
+    const radius = 60 / view.scale;
+    ctx.fillStyle = "rgba(255,248,234,.3)";
+    ctx.beginPath(); ctx.arc(...at(s.originX, s.originY), radius, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,248,234,.8)";
+    ctx.beginPath(); ctx.arc(...at(s.x, s.y), radius * 0.4, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /* ---- Main loop ---- */
+  function step() {
+    Sim.update(game, Input.read(), STEP);
+    for (const event of game.events) {
+      Effects.handle(event, game);
+      Sound.handle(event);
+      if (event.type === "gameOver") endRun();
+      if (event.type === "pop") show(null);      // too late to pause
+    }
+    game.events.length = 0;
+    Effects.update(STEP, game);
+  }
+
+  function draw() {
+    const k = view.scale * view.dpr;
+    ctx.setTransform(k, 0, 0, k, 0, 0);
+    Scenery.drawBackground(ctx, game, clock);
+
+    const shake = Effects.shake;
+    ctx.save();
+    ctx.translate(shake.x, shake.y);
+    for (const balloon of game.balloons) Actors.drawBalloon(ctx, balloon, clock);
+    for (const bird of game.birds) Actors.drawBird(ctx, bird, clock, game);
+    Actors.drawPlayer(ctx, game, clock);
+    Scenery.drawForeground(ctx, game, clock);
+    Effects.draw(ctx);
+    ctx.restore();
+
+    if (game.mode === "playing" || game.mode === "dying") drawHud();
+    drawTouchStick();
+  }
+
+  let last = performance.now();
+  let owed = 0;                  // real time not yet simulated, s
+  function frame(now) {
+    const elapsed = Math.min(MAX_FRAME, Math.max(0, (now - last) / 1000));
+    last = now;
+    if (!paused) {
+      clock += elapsed;
+      owed += elapsed;
+      while (owed >= STEP) { step(); owed -= STEP; }
+    }
+    Sound.setHeat(!paused && game.mode === "playing" ? game.heat / 100 : 0, game.inHeatZone);
+    draw();
+    requestAnimationFrame(frame);
+  }
+
+  /* ---- Wiring ---- */
+  resize();
+  game = Sim.create(view.width);
+  window.addEventListener("resize", resize);
+  window.addEventListener("blur", () => setPaused(true));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
+  Input.attach(canvas, { onAction, onPause: () => setPaused(!paused), onMute: toggleMute });
+  $("startBtn").addEventListener("click", startRun);
+  $("restartBtn").addEventListener("click", startRun);
+  $("resumeBtn").addEventListener("click", () => setPaused(false));
+  $("pause").addEventListener("click", () => setPaused(true));
+  $("mute").addEventListener("click", (e) => { toggleMute(); e.currentTarget.blur(); });
+  refreshMute();
+  show("start");
+  requestAnimationFrame(frame);
+})();
+
+</script>
+</body>
+</html>
