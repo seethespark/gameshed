@@ -25,10 +25,10 @@ import (
 	"time"
 )
 
-// builtIn holds every game's page, so a deployed binary needs no other files.
-// A game that adds separate images or scripts must be added to this pattern.
+// builtIn holds every game's page and shelf drawing, so a deployed binary needs
+// no other files. A game that adds separate images or scripts must be added here.
 //
-//go:embed */index.html
+//go:embed */index.html */shed.svg
 var builtIn embed.FS
 
 const (
@@ -42,6 +42,7 @@ const (
 type game struct {
 	Folder string
 	Title  string
+	HasArt bool // has a shed.svg to stand on the shelf in place of a plain box
 }
 
 var titleTag = regexp.MustCompile(`(?is)<title>(.*?)</title>`)
@@ -67,7 +68,8 @@ func findGames(root fs.FS) ([]game, error) {
 				title = t
 			}
 		}
-		games = append(games, game{Folder: e.Name(), Title: title})
+		_, err = fs.Stat(root, path.Join(e.Name(), "shed.svg"))
+		games = append(games, game{Folder: e.Name(), Title: title, HasArt: err == nil})
 	}
 	return games, nil
 }
@@ -125,31 +127,12 @@ func servable(urlPath string, games []game) bool {
 	return false
 }
 
-var landing = template.Must(template.New("landing").Parse(`<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gameshed</title>
-<style>
-  body { margin: 0; min-height: 100vh; font: 18px/1.5 system-ui, sans-serif; color: #17363b; background: #d5ece8; }
-  main { max-width: 36rem; margin: 0 auto; padding: 4rem 1.5rem; }
-  h1 { margin: 0 0 1.5rem; font-size: 2.5rem; }
-  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .75rem; }
-  a { display: block; padding: 1rem 1.25rem; border-radius: .75rem; background: #fff; color: inherit; font-weight: 600; text-decoration: none; }
-  a:hover, a:focus-visible { background: #17363b; color: #fff; }
-</style>
-</head>
-<body>
-<main>
-<h1>Gameshed</h1>
-{{if .}}<ul>
-{{range .}}<li><a href="/{{.Folder}}/">{{.Title}}</a></li>
-{{end}}</ul>{{else}}<p>No games yet. Add a folder with an index.html and refresh.</p>{{end}}
-</main>
-</body>
-</html>
-`))
+// homePage is the shed: a template given the list of games to put on its shelves.
+//
+//go:embed home.html
+var homePage string
+
+var landing = template.Must(template.New("home").Parse(homePage))
 
 func main() {
 	addr := flag.String("addr", "localhost:8080", "address to listen on")

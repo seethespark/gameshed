@@ -17,6 +17,8 @@ func TestHandler(t *testing.T) {
 		".git/config":          "secret",
 		"balloons/index.html":  "<title>Up &amp; Away</title>game",
 		"balloons/.env":        "secret",
+		"balloons/shed.svg":    "<svg/>",
+		"plain/index.html":     "<title>Plain</title>",
 		"unfinished/PROMPT.md": "idea",
 	} {
 		p := filepath.Join(root, filepath.FromSlash(name))
@@ -34,7 +36,10 @@ func TestHandler(t *testing.T) {
 		status   int
 		contains string
 	}{
-		{"/", http.StatusOK, `<a href="/balloons/">Up &amp; Away</a>`},
+		{"/", http.StatusOK, `<img src="/balloons/shed.svg"`},
+		{"/", http.StatusOK, `<span>Up &amp; Away</span>`},
+		{"/", http.StatusOK, `<a href="/plain/">Plain</a>`},
+		{"/balloons/shed.svg", http.StatusOK, "<svg/>"},
 		{"/balloons/", http.StatusOK, "game"},
 		{"/balloons", http.StatusMovedPermanently, ""},
 		{"/balloons/.env", http.StatusNotFound, ""},
@@ -51,7 +56,7 @@ func TestHandler(t *testing.T) {
 				t.Errorf("status = %d, want %d", rec.Code, tt.status)
 			}
 			if !strings.Contains(rec.Body.String(), tt.contains) {
-				t.Errorf("body %q does not contain %q", rec.Body.String(), tt.contains)
+				t.Errorf("body (%d bytes) does not contain %q", rec.Body.Len(), tt.contains)
 			}
 		})
 	}
