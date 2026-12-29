@@ -20,6 +20,10 @@ Then open <http://localhost:8080>. To play on a phone on the same network, run `
 | `make lint` | `go vet`, `gofmt` and, if installed, `gitleaks` |
 | `make generate` | Rebuilds `duckface/index.html` |
 
+## Collecting information
+
+The site collects nothing about anyone. It accepts no data, sets no cookies and tells browsers to block anything a page tries to send. Setting the environment variable `COLLECT_DATA` to exactly `on` lifts that; any other value, or none, keeps it. Leave it off until the privacy work (GS4) is signed off and any ICO fee is paid.
+
 ## Games
 
 - [Helium High](heliumhigh/): eat balloons, stay airborne, don't fly too close to the sun. [Spec](heliumhigh/SPEC.md)

@@ -12,5 +12,5 @@ Nothing yet. Planned (`spec.md`):
 | What | Where | For |
 |---|---|---|
 | Vercel | hosting | Running the Go server |
-| Neon (planned) | hosted PostgreSQL | Accounts and statistics |
+| PostgreSQL 18 (planned) | local Docker for now, host not chosen | Accounts and statistics |
 | [`seethespark/standards`](https://github.com/seethespark/standards) | repo | `standards.md` and `scripts/standards.sh`, copied in |

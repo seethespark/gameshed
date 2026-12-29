@@ -21,7 +21,7 @@ The shed and five games are built. No accounts and no database yet.
 
 ## Connected systems
 - Vercel (hosting)
-- Planned: Neon PostgreSQL, Google sign-in, an email provider, and a multiplayer service on a VM
+- Planned: PostgreSQL 18 (host not chosen), Google sign-in, an email provider, and a multiplayer service on a VM
 
 ## Intended audience
 The public, including children, who use the site.
@@ -44,7 +44,7 @@ sign-in are coming.
 | Plugin            | Subagent           | Paths | Additional |
 | ----------------- | ------------------ | ----- | ---------- |
 | voltagent-qa-sec  | code-reviewer      |  | hold the change to AGENTS.md's rules: games are self-contained, run from disk and make no requests to other hosts; `duckface/index.html` matches its sources; user-facing words are plain British English |
-| voltagent-qa-sec  | security-auditor   | `!*_test.go` | the repo is public, so no secrets or personal data; only game folders are served; no third-party scripts, tracking or extra cookies; nothing that lets strangers reach a child |
+| voltagent-qa-sec  | security-auditor   | `!*_test.go` | the repo is public, so no secrets or personal data; only game folders are served; no third-party scripts, tracking or extra cookies; nothing that lets strangers reach a child; nothing about a person is stored or received unless `collecting` allows it |
 | voltagent-qa-sec  | architect-reviewer | `spec.md`, `**/*.go` | decisions are pure functions apart from I/O; games still play with no database and open from disk |
 
 ## Excluded Paths

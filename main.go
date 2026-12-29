@@ -8,6 +8,8 @@
 //
 // Hosts such as Vercel set PORT. The server then listens on that port and
 // serves the copies of the games built into the binary, not the disk.
+//
+// No information about anyone is collected unless COLLECT_DATA is "on".
 package main
 
 import (
@@ -74,7 +76,7 @@ func findGames(root fs.FS) ([]game, error) {
 	return games, nil
 }
 
-// newHandler serves the landing page at /, its icons, and each game at /<folder>/.
+// newHandler serves the landing page at /, its icons, /privacy, and each game at /<folder>/.
 // Nothing else is reachable: not the repository root, and not dotfiles.
 func newHandler(root fs.FS, cacheControl string) http.Handler {
 	files := http.FileServerFS(root)
@@ -105,6 +107,13 @@ func newHandler(root fs.FS, cacheControl string) http.Handler {
 		if r.URL.Path == "/favicon.ico" || r.URL.Path == "/favicon.svg" {
 			w.Header().Set("Cache-Control", cacheControl)
 			http.ServeFileFS(w, r, icons, path.Base(r.URL.Path))
+			return
+		}
+
+		if r.URL.Path == "/privacy" {
+			w.Header().Set("Cache-Control", cacheControl)
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write(privacyPage)
 			return
 		}
 
@@ -155,6 +164,13 @@ func main() {
 	if port := os.Getenv("PORT"); port != "" {
 		*addr = ":" + port
 		handler = newHandler(builtIn, cacheHosted)
+	}
+
+	if collecting(os.Getenv("COLLECT_DATA")) {
+		log.Print("COLLECT_DATA is on, but nothing collects anything yet")
+	} else {
+		handler = collectNothing(handler)
+		log.Print("Collecting nothing about anyone (COLLECT_DATA is not on)")
 	}
 
 	srv := &http.Server{
