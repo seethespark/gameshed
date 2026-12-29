@@ -39,3 +39,8 @@ go.work.sum
 # Duck Face training leftovers
 duckface/scratch/
 duckface/training/*.so
+
+# Playwright journeys
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
