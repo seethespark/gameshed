@@ -10,6 +10,16 @@ go run .
 
 Then open <http://localhost:8080>. To play on a phone on the same network, run `go run . -addr :8080` and open `http://<this machine's IP>:8080`.
 
+## Work on it
+
+| Command | Does |
+|---|---|
+| `make dev` | Runs the server |
+| `make test` | Go tests and the game tests, a few minutes (needs Node) |
+| `make test-e2e` | Playwright, from the shed into every game. First time: `cd e2e && npm ci && npx playwright install chromium` |
+| `make lint` | `go vet`, `gofmt` and, if installed, `gitleaks` |
+| `make generate` | Rebuilds `duckface/index.html` |
+
 ## Games
 
 - [Helium High](heliumhigh/): eat balloons, stay airborne, don't fly too close to the sun. [Spec](heliumhigh/SPEC.md)
@@ -26,7 +36,7 @@ The home page is `home.html`, a Go template built into the server, so restart af
 
 ## Add a game
 
-Create a folder with an `index.html`. It appears on the shelf in the shed on the next refresh, named after its `<title>`.
+Create a folder with an `index.html` that needs nothing from anywhere else. It appears on the shelf in the shed on the next refresh, named after its `<title>`.
 
 To give it an object of its own instead of a plain box, add a `shed.svg` beside it: a drawing about 200 × 170, transparent, standing on its bottom edge.
 

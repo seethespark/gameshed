@@ -3,23 +3,15 @@
 What isn't built yet, in the order I propose. Ids are `GS` and a number, never reused. Sizes: S under a day, M a few days,
 L a week or more of agent and review time.
 
-### GS1 Phase 2 specification
-**Status:** in review · **Size:** M · **Plan:** stage 0 · **Branch:** `spec/gs1-phase-2` · **For:** person
-
-`spec.md`, `docs/data-design.md`, this backlog and the plan. **Done when** Nick has approved them, with the proposed decisions in `PROGRESS.md`.
-
-### GS2 Adopt the standard
-**Status:** todo · **Size:** M · **Plan:** stage 1 · **Waiting:** GS1 · **For:** agent.claude.sonnet
-
-`AGENTS.md`, `CLAUDE.md`, `Makefile`, `PR-REVIEW.md`, `graph.md`, and CI running lint, Go tests, `gitleaks` and a Playwright journey through the shed into each game. Bring the existing game tests (golf, moth, duck) into `make test`. `standards.md` is already here.
-
 ### GS3 Spike: Neon and password hashing on Vercel
-**Status:** todo · **Size:** S · **Plan:** stage 1 · **Waiting:** GS1 · **For:** agent.claude.opus
+**Status:** blocked · **Size:** S · **Plan:** stage 1 · **Waiting:** a Neon database in London, connected to the Vercel project · **For:** person · **Branch:** `spike/gs3-vercel-neon`
 
 Answer in `spikes/vercel-neon/RESULT.md`: how long is a cold start with a database connection; does slow password hashing (64 MiB each) fit in a function, and how do settings refresh there; where do migrations run. Then throw the code away.
 
+Password hashing is answered in the result. The database half is what remains.
+
 ### GS4 Privacy: impact assessment and privacy pages
-**Status:** todo · **Size:** M · **Plan:** stage 1 · **Waiting:** GS1 · **For:** person
+**Status:** in progress · **Size:** M · **Plan:** stage 1 · **For:** person · **Branch:** `docs/gs4-privacy`
 
 Agent drafts the assessment against the Children's code, a child's privacy page and an adult's one. Nick reviews, decides on the ICO fee, and signs off. **Blocks any public account.**
 
@@ -89,7 +81,7 @@ Stars and ordering, and the shed's inside redrawn so that 1 to 30 games fit in a
 `standards.md` §6. Groups under five are suppressed and every call is audited.
 
 ### GS18 Multiplayer: move and revise the spec
-**Status:** todo · **Size:** S · **Plan:** stage 5 · **Waiting:** GS1 · **For:** agent.claude.opus
+**Status:** todo · **Size:** S · **Plan:** stage 5 · **For:** agent.claude.opus
 
 `roomservice/` becomes `multiplayer/`. Bring its spec into line with `spec.md` §10: accounts, family rooms and the binary format, byte by byte.
 
