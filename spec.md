@@ -21,7 +21,7 @@ games are good. It must stay what it is now: open the door, pick a game, play wi
 ## 2. How it fits together
 
 ```
- Browser ──── pages, /api ────▶ Go web server (Vercel) ────▶ Postgres (Neon)
+ Browser ──── pages, /api ────▶ Go web server (Vercel) ────▶ Postgres 18
     │                                    │
     │                                    └─ signs multiplayer tickets
     └──────── WebSocket + ticket ──▶ Multiplayer service (Go, one always-on VM)
@@ -36,6 +36,8 @@ games are good. It must stay what it is now: open the door, pick a game, play wi
 - **The multiplayer service** keeps its own Go module and deploys separately. It never touches the database.
 - **Addresses:** the site is `gameshed.fun` and the multiplayer service `play.gameshed.fun`. The sign-in cookie belongs to
   the site alone and is never sent to the service.
+- **The database** is PostgreSQL 18 in Docker on the developer's machine for now. Where it runs in production isn't decided,
+  so nothing may rely on one provider: an ordinary connection address is all the server needs.
 - **Environment variables:** `APP_ENV`, `DATABASE_URL`, `ENCRYPTION_KEY`, plus `PORT` from the host. All else is a
   setting in the database.
 
@@ -44,6 +46,24 @@ work on a game.
 
 **If the database is down,** free games must still play. The server uses its last known gates and order; a fresh
 instance uses each game's declared default. Sign-in and anything behind a tier or group stay closed.
+
+### Collecting nothing
+
+**The `collect_data` setting is off by default.** While it is off, nothing about any person is stored or received: no
+sign-up, sign-in, statistics, error reports, feedback, votes or multiplayer, and no cookies. The server refuses anything
+but plain page requests, and tells browsers to block anything a page tries to send. The shed and every free game work as
+usual, and `/privacy` says that we collect nothing.
+
+- **It is a setting in the database, like every other.** No database, no such row, or any error reading it all mean off, so
+  a fault can only ever make us collect less.
+- **Turning it on takes a command** run with deployment credentials, like the one that makes the first administrator. It
+  can't be done from the site, as nobody can sign in while it is off.
+- **An administrator can turn it off** from the Settings page. That signs everyone out, administrators included. Nothing
+  new is collected, and what is already held stays until it is deleted.
+- **A change takes up to a minute** to reach every running copy of the server.
+
+It goes on only when Nick has registered with the ICO, if he needs to, and signed off GS4. New features are tested with it
+both on and off. On a developer's machine it may be on, with made-up people only.
 
 ### What a game is
 
@@ -76,18 +96,25 @@ A game must work when `Shed` is missing.
 | **Player, 13 or over** | Email and password, or Google | Themselves |
 | **Child, under 13** | A username and passphrase. No email address | Their parent |
 
-- **Sessions last 30 days and slide,** so anyone who plays at least once a month stays signed in.
+- **Sessions last 90 days from the last visit,** so anyone who plays at least once in three months stays signed in.
+- **An account nobody uses is deleted after a year,** with a warning by email first. Playing while signed in counts as use,
+  not only signing in. A family's accounts are used if any one of them is, so a child who plays keeps the whole family.
 - **Sign-up** asks for an email, a password and a nickname, and asks plainly whether you are 13 or over. If not, it
   explains how a parent can set you up. No birthday is asked for or stored.
 - **Passwords** are at least 15 characters, with no other rules, checked against known breached passwords.
-- **Nicknames** are the only name anyone else sees. They needn't be unique, and we say not to use a full name. Everyone
+- **A line beside each question** says why we ask it.
+- **Nicknames** are the only name anyone else sees. A blocked-word list applies, and administrators can reset one. They needn't be unique, and we say not to use a full name. Everyone
   chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it.
-- **Email** is used for verifying an address and resetting a password. Nothing else, unless someone asks for it.
+- **Email** goes through Postmark, and only to verify an address, reset a password or warn that an unused account will be
+  deleted. Postmark's open and click tracking stay off. Its token is a setting; with none, links are written to the log on a
+  developer's machine and nothing is sent anywhere else.
 
 ### Children
 
 A parent is any adult with a verified email who says they are 18 or over and hold parental responsibility.
 
+- **The check** is the verified email and that statement. Nick has judged it enough, given how little is held and that there
+  is no chat. The age, 13, is a setting, because the government can now raise it.
 - **Creating:** the parent picks a nickname and a username. We generate a passphrase of four plain words
   (`otter-lantern-biscuit-moss`), shown once, which the parent can replace at any time.
 - **The parent can** rename, reset the passphrase, sign the child out everywhere, allow or stop playing with friends
@@ -106,7 +133,10 @@ guess ages, one set of rules covers everybody:
 - No chat, no free text between players, no public profiles, no friend search.
 - No streaks, countdowns or messages designed to pull people back.
 - No advertising, no third-party scripts, no location, no selling or sharing of data.
-- Only one cookie: the one that keeps you signed in. Play statistics store nothing on the device.
+- One lasting cookie, which keeps you signed in, and one that lives only while you sign in with Google. Play statistics
+  store nothing on the device.
+- **Statistics can be turned off** on the privacy page, by anyone, signed in or not. The choice is remembered on that
+  device and used for nothing else.
 - A short privacy page a ten-year-old can follow, and a fuller one for adults.
 
 **Before any account goes live** there must be a data protection impact assessment, both privacy pages and a check of
@@ -126,6 +156,7 @@ Permissions: `accounts.manage`, `roles.assign`, `roles.manage`, `gates.manage`, 
 
 - Every route declares its permission. Anything you may not see is "not found", never "forbidden".
 - **Administrators must use a passkey** as well as signing in. The admin area doesn't go live without it (GS9).
+- **The passkey is asked for again after 12 hours** before any admin page opens. The administrator stays signed in for playing.
 - The first administrator is made by a command run with deployment credentials.
 - Administrators can't sign in as someone else.
 
@@ -172,8 +203,11 @@ Anything worth paying for must be a whole game, a separate file or something the
 
 ## 7. Usage
 
-For administrators only. For each game, by day, week and month:
+For administrators only. For each game, by day, week and month. Figures for a week or month count each player once, and
+aren't sums of days:
 
+- **Ongoing use:** how many players come back week after week, and month after month. Visits by players of 13 and over are
+  linked to their account so that this can be counted.
 - **Players:** distinct signed-in accounts, and visits by children and signed-out visitors. We can't count those as people
   without tracking them, so we don't.
 - **Time played:** mean and median per visit.
@@ -184,8 +218,8 @@ For administrators only. For each game, by day, week and month:
 **Measuring play time.** The clock runs only while the page is visible and there has been input in the last two minutes.
 The browser sends a running total every 30 seconds and when the page is hidden, so a lost message costs little.
 
-**Children** are counted as a total and never linked to an account. **Visit records are deleted after 90 days;** daily
-totals are kept.
+**Children** are counted as a total and never linked to an account. **Visit records are deleted after 90 days;** daily,
+weekly and monthly totals are kept.
 
 **Errors** record the game, message, position in the file, build and browser family, grouped so that one fault is one
 line. Never page contents or anything typed.
@@ -195,6 +229,12 @@ line. Never page contents or anything typed.
 A button on the shed page and in each game's menu: five faces, and a text box of up to 4,000 characters. Signed-in
 players only; a face or a comment is required; ten an hour. Children see the faces only, so they can't type personal
 details to a stranger. Administrators see it newest first, by game, with the average and the trend.
+
+### Something's wrong
+
+A second button, on the shed and in every multiplayer room, for everyone signed in, children included. Fixed choices and
+no typing: *a bad name*, *someone I don't know*, *something else*. It tells the administrator and, for a child under 13,
+their parent. The child is told that both will see it, and to tell a grown-up they trust.
 
 ## 9. Votes and the order of the shelf
 
@@ -210,6 +250,7 @@ The room service in `roomservice/SPEC.md` is renamed the **multiplayer service**
 stands, with these changes:
 
 - **Signed-in players only.** The web server records each room, so it knows who made it before issuing a ticket.
+- **The Online Safety Act probably applies** once this opens. Its risk assessments are done first (GS36).
 - **Friends only.** Rooms are never listed and there is no matching with strangers. You send friends a link, and **the
   person who made the room lets each one in** by nickname, so a link that gets passed on doesn't admit a stranger.
 - **Who can play with friends:** anyone 13 or over. A child under 13 can once their parent agrees; until then, only
@@ -291,4 +332,4 @@ Each gets its own spec before it is built.
 ## 14. Open questions
 
 None block approval. Nick answered the first four on 29 December 2026; see D13 to D16 in `PROGRESS.md`. Still to come, when
-their items start: a Google OAuth client (GS7), an email sender for `gameshed.fun` (GS6) and the VM itself (GS21).
+their items start: a Google OAuth client (GS7), `gameshed.fun` set up in Postmark (GS6) and the VM itself (GS21).

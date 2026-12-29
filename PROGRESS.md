@@ -7,11 +7,11 @@ The plan, and a log of decisions and departures from the standard or the spec.
 | Stage | What people get | Items | State |
 |---|---|---|---|
 | **0 Agree** | This spec and data design approved | GS1 | done, 2026-12-29 |
-| **1 Foundations** | Nothing visible: tests, CI, database, proof it runs on Vercel | GS2, GS3, GS4, GS5 | in progress |
+| **1 Foundations** | Nothing visible: tests, CI, database, proof it runs on Vercel | GS4, GS5, GS35, GS38 | in progress |
 | **2 Accounts** | Sign in, family logins, roles | GS6–GS9 | todo |
 | **3 Control** | Tiers, groups and gates. Staff can try games in production | GS10, GS11 | todo |
-| **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17 | todo |
-| **5 Together** | The multiplayer service, then each game | GS18–GS26 | todo |
+| **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17, GS37 | todo |
+| **5 Together** | The multiplayer service, then each game | GS18–GS26, GS36 | todo |
 | **6 Bigger games** | Theatres, characters, daily runs | GS27–GS34 | todo |
 
 Stages 1 to 3 are in order. Stage 6 needs none of the others except where marked, so it can run alongside. **Accounts
@@ -37,6 +37,15 @@ don't open to the public until GS4 is accepted.**
 | D15 | The site is `gameshed.fun`. The multiplayer service runs on an always-on VM | | Nick, 2026-12-29 |
 | D16 | 13 to 17-year-olds can play with friends. Under-13s can with their parent's agreement | | Nick, 2026-12-29 |
 | D17 | "Friends" means people sent a link and let in by whoever made the room. No friends list | Gives D16 real meaning without keeping a record of who children know | Nick, 2026-12-29 (approved) |
+| D18 | Nothing about anyone is collected unless the `collect_data` setting is on. Missing or unreadable means off | Nick has no ICO registration yet. A setting in the database, as `standards.md` §3 asks; an environment variable was tried first and dropped | Nick, 2026-12-29 |
+| D19 | PostgreSQL in local Docker for now. Neon unlikely; production host undecided. **Departs from the default stack** | | Nick, 2026-12-29 |
+| D20 | Visits stay linked to accounts of players 13 and over | To see ongoing use. A code that changed daily was proposed and turned down | Nick, 2026-12-29 |
+| D21 | A verified email and a declaration are enough of a check on a parent | Little is held, and there is no chat | Nick, 2026-12-29 |
+| D22 | From the privacy review: a way to turn statistics off, the "Something's wrong" button, nickname rules, one short-lived Google cookie, reasons beside questions, and limits on how long everything is kept | | Proposed; approved by merging PR 4 |
+| D23 | Sessions last 90 days from the last visit. **Departs from the 30 days in `features.md`** | Low-risk site; people shouldn't have to keep signing in | Nick, 2026-12-29 |
+| D24 | Accounts nobody uses are deleted after one year, not two | | Nick, 2026-12-29 |
+| D25 | Email goes through Postmark, with open and click tracking off | Nick already uses it, and `features.md` names it | Nick, 2026-12-29 |
+| D26 | Admin pages ask for the passkey again after 12 hours, though the session lasts 90 days | An administrator can see everyone's details | Nick, 2026-12-29 |
 
 ## Log
 
@@ -49,3 +58,5 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-29** Nick approved the spec, the data design and every proposed decision (PR 1). He also lets the lead agent review,
   accept and merge pull requests raised by its lower-cost sub-agents.
 - **2026-12-29** GS2 accepted and merged by the lead agent (PR 3), after rerunning lint, the Go tests and the browser tests.
+- **2026-12-29** GS3 closed. Password hashing works on Vercel. Its questions about Neon no longer apply; the same ones come back
+  when a production database is chosen (GS38).
