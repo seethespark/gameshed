@@ -1,0 +1,44 @@
+{
+  "error.unexpected": "Something went wrong.",
+  "site.method_not_allowed": "That isn't allowed here.",
+  "site.games_unavailable": "The games can't be listed just now.",
+  "site.not_found": "There's nothing here.",
+
+  "settings.collect_data.name": "Collect information",
+  "settings.collect_data.description": "Allows accounts, statistics, feedback, votes and playing together. While it is off, nothing about anyone is collected.",
+  "settings.collect_data.consequence": "Turning this off signs everyone out, you included. It can only be turned on again with a command.",
+
+  "setup.no_database": "DATABASE_URL isn't set, so there is no database.",
+  "setup.environment": "APP_ENV is \"{value}\". It must be development, preview or production.",
+
+  "admin.usage": "Usage: gameshed-admin migrate, or gameshed-admin collect status, on or off",
+  "admin.collect_not_ready": "Collecting can't be turned on in production yet. The privacy page still says that nothing is collected (GS4, GS6).",
+  "admin.manifest": "The list of tables in internal/migrations/manifest.go is wrong: {problem}.",
+  "admin.applied": "Applied {migration}",
+  "admin.up_to_date": "The database is up to date.",
+  "admin.collecting": "Collecting is ON: information about people may be stored.",
+  "admin.not_collecting": "Collecting is off: nothing about anyone is stored.",
+
+  "db.migration_name": "A migration has a name that isn't NNNN_description.sql: {file}.",
+  "db.migration_changed": "A migration that has already run was edited since. Add a new one instead.",
+  "db.migration_unknown": "The database has a migration this version of Game Shed doesn't know. The code is older than the database.",
+  "db.migration_pending": "The database is behind: {count} migrations to run, starting with {next}. Run make migrate.",
+  "db.migration_table_missing": "The database has never been set up. Run make migrate.",
+  "shadowlog.unsafe_role": "The database role {role} has more rights than the server may have: {problems}.",
+
+  "id_syntax": "That isn't a valid id.",
+  "id_kind": "That id is for something else.",
+
+  "settings.unknown_key": "There is no setting called {key}.",
+  "settings.not_found": "The setting {key} hasn't been stored yet. Run make migrate.",
+  "settings.not_bool": "{key} must be true or false.",
+  "settings.not_int": "{key} must be a whole number.",
+  "settings.not_duration": "{key} must be a length of time, such as 5m.",
+  "settings.not_url": "{key} must be a full web address.",
+  "settings.not_address": "{key} must be an email address.",
+  "settings.incoherent": "That change to {key} doesn't fit with the other settings.",
+  "settings.no_key": "ENCRYPTION_KEY isn't set. Make one with: openssl rand -base64 32",
+  "settings.key_length": "ENCRYPTION_KEY is {bytes} bytes long. It must be 32.",
+  "settings.key_encoding": "ENCRYPTION_KEY isn't valid base64.",
+  "settings.undecryptable": "The setting {key} was saved with a different ENCRYPTION_KEY."
+}

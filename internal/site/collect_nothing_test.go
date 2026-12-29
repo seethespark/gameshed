@@ -1,11 +1,12 @@
-package main
+package site
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 func TestCollectNothing(t *testing.T) {
@@ -40,12 +41,19 @@ func TestCollectNothing(t *testing.T) {
 	}
 }
 
-func TestPrivacyPage(t *testing.T) {
-	rec := httptest.NewRecorder()
-	newHandler(os.DirFS(t.TempDir()), cacheLocal).ServeHTTP(rec, httptest.NewRequest("GET", "/privacy", nil))
-	for _, want := range []string{"We collect nothing about you", "Nick Whiteley", "RG25 3EF"} {
-		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
-			t.Errorf("status %d, missing %q", rec.Code, want)
+// The lock-down follows the gate on every request, and is on when there is no gate.
+func TestTheGateDecides(t *testing.T) {
+	allowed := false
+	for name, o := range map[string]Options{"no gate": {}, "a gate": {Collecting: func(context.Context) bool { return allowed }}} {
+		o.Games, o.Privacy = fstest.MapFS{}, []byte("privacy")
+		h := New(o)
+		for _, allowed = range []bool{false, true, false} {
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, httptest.NewRequest("GET", "/privacy", nil))
+			locked := strings.Contains(rec.Header().Get("Content-Security-Policy"), "connect-src 'none'")
+			if want := o.Collecting == nil || !allowed; locked != want || rec.Body.String() != "privacy" {
+				t.Errorf("%s, allowed %v: locked down = %v, want %v", name, allowed, locked, want)
+			}
 		}
 	}
 }
