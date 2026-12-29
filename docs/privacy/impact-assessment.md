@@ -72,9 +72,9 @@ says no consent is needed where one applies. Those that matter here:
   outside it.
 
 **Play statistics store nothing on the device, but that doesn't take them outside the rules.** They use what the running
-page knows (time visible, recent input, load time, errors, browser family) and send it to us. Commentary on the 2025 Act
-says the rules now also cover information a device gives out by itself. [CHECK] the wording of
-[the amended regulation 6](https://www.legislation.gov.uk/uksi/2003/2426/regulation/6). **So plan as if they apply:** explain
+page knows (time visible, recent input, load time, errors, browser family) and send it to us. Since 5 February 2026
+[regulation 6](https://www.legislation.gov.uk/uksi/2003/2426/regulation/6) has also covered collecting information a device
+gives out by itself. **So plan as if the rules apply:** explain
 the statistics, and give everyone a free way to turn them off (section 9, proposal A).
 
 ## 3. Who sees it, and which companies process it
@@ -194,17 +194,16 @@ or contact with strangers, which supports a light check. It is still a judgement
 - [Section 3](https://www.legislation.gov.uk/ukpga/2023/50/section/3) covers any internet service where something one user
   generates or shares may be met by another. It doesn't matter how small a part of the service that is, or whether anyone
   has yet done it.
-- Ofcom has published guidance for games. Law firms report that it counts players interacting through profiles, avatars,
-  objects and the game world, as well as chat
-  ([Wiggin](https://wiggin.co.uk/insight/online-safety-act-ofcom-publishes-guidance-for-online-video-games-industry/),
-  [Bird & Bird](https://mediawrites.twobirds.com/post/102lrmy/patch-notes-ofcom-releases-new-guidance-on-the-impact-of-osa-on-gaming-industry)).
-  [CHECK] Ofcom's own page was not opened.
+- [Ofcom's page for games](https://www.ofcom.org.uk/online-safety/the-online-safety-act-and-gaming-know-the-risks-know-the-rules-know-how-to-comply)
+  counts players interacting through profiles, avatars, objects and the game world, and lobbies that connect people, as well
+  as chat. It doesn't directly cover our case: nicknames and moves among invited friends, with no chat. Ofcom has a tool for
+  checking.
 - The rules cover individuals and very small services too.
 - [Schedule 1, Part 1](https://www.legislation.gov.uk/ukpga/2023/50/schedule/1) exempts some services. The limited
   functionality exemption (paragraph 4) covers comments, reviews and reactions to the provider's own content. It does not
   mention games, moves or nicknames shown in a game. The others read do not fit.
-- Before multiplayer opens, expect to need: an illegal content risk assessment, a children's access assessment, a children's
-  risk assessment, a way to report and to complain, and clear terms. [CHECK] against Ofcom's guidance.
+- Ofcom's page lists an illegal content risk assessment, a children's access assessment, a children's risk assessment if that
+  one calls for it, protections to match, and records kept under review. Do these before multiplayer opens.
 - Today's site, with single-player games only, has nothing one user makes that another meets.
 
 ## 8. Conclusions
