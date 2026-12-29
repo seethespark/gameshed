@@ -6,10 +6,10 @@ import (
 	"testing"
 
 	"gameshed/internal/code"
-	"gameshed/internal/collect"
+	_ "gameshed/internal/members"
 	"gameshed/internal/messages"
 	"gameshed/internal/settings"
-	_ "gameshed/internal/setup"
+	"gameshed/internal/setup"
 	_ "gameshed/internal/site"
 )
 
@@ -23,9 +23,15 @@ func TestEveryCodeHasWords(t *testing.T) {
 			t.Errorf("en-GB.json has no words for %s", c)
 		}
 	}
-	for _, part := range []string{"name", "description", "consequence"} {
-		if id := collect.Declaration.MessageID(part); !messages.Has(id) {
-			t.Errorf("en-GB.json has no words for %s", id)
+	for _, d := range setup.Registry().Declared() {
+		parts := []string{"name", "description"}
+		if d.HasConsequence {
+			parts = append(parts, "consequence")
+		}
+		for _, part := range parts {
+			if id := d.MessageID(part); !messages.Has(id) {
+				t.Errorf("en-GB.json has no words for %s", id)
+			}
 		}
 	}
 }

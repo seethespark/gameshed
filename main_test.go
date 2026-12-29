@@ -38,9 +38,9 @@ func TestAFaultyDatabaseNeverStopsTheGames(t *testing.T) {
 		t.Setenv("APP_ENV", env[0])
 		t.Setenv("DATABASE_URL", env[1])
 		t.Setenv("ENCRYPTION_KEY", env[2])
-		gate, err := openGate(context.Background())
-		if err != nil || gate.Allowed(context.Background()) {
-			t.Errorf("%s: err = %v, allowed = %v", name, err, gate.Allowed(context.Background()))
+		d, err := connect(context.Background(), true)
+		if err != nil || d != nil && d.gate.Allowed(context.Background()) {
+			t.Errorf("%s: err = %v, and collecting is allowed", name, err)
 		}
 	}
 }

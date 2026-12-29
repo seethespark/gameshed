@@ -1,0 +1,37 @@
+{{define "content"}}
+<form method="post" action="/account/nickname">
+<label for="nickname">{{t "members.nickname"}}</label>
+<p class="why" id="nickname-why">{{t "members.nickname.why"}}</p>
+<input id="nickname" name="nickname" value="{{.Nickname}}" maxlength="{{.Max}}" autocomplete="nickname" required aria-describedby="nickname-why">
+<button class="plain">{{t "members.account.nickname.go"}}</button>
+</form>
+<section>
+<form method="post" action="/sign-out"><button>{{t "members.account.sign_out"}}</button></form>
+</section>
+<section>
+<details>
+<summary>{{t "members.account.password"}}</summary>
+<form method="post" action="/account/password">
+<label for="current">{{t "members.account.password.current"}}</label>
+<input id="current" name="current" type="password" autocomplete="current-password" required>
+{{template "new-password" .}}
+<p>{{t "members.account.password.effect"}}</p>
+<button class="plain">{{t "members.account.password.go"}}</button>
+</form>
+</details>
+<details>
+<summary>{{t "members.account.everywhere"}}</summary>
+<p>{{t "members.account.everywhere.why"}}</p>
+<form method="post" action="/account/sign-out-everywhere"><button class="plain">{{t "members.account.everywhere.go"}}</button></form>
+</details>
+<details>
+<summary>{{t "members.account.delete"}}</summary>
+<p>{{t "members.account.delete.why"}}</p>
+<form method="post" action="/account/delete">
+<label for="delete-password">{{t "members.password"}}</label>
+<input id="delete-password" name="password" type="password" autocomplete="current-password" required>
+<button class="grave">{{t "members.account.delete.go"}}</button>
+</form>
+</details>
+</section>
+{{end}}

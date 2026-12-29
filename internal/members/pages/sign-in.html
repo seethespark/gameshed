@@ -1,0 +1,10 @@
+{{define "content"}}
+<form method="post" action="/sign-in">
+<label for="email">{{t "members.email"}}</label>
+<input id="email" name="email" type="email" value="{{.Email}}" autocomplete="username" required>
+<label for="password">{{t "members.password"}}</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>
+<button>{{t "members.sign-in.go"}}</button>
+</form>
+<p class="also"><a href="/forgot">{{t "members.sign-in.forgot"}}</a><br><a href="/join">{{t "members.sign-in.join"}}</a></p>
+{{end}}

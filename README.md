@@ -39,6 +39,8 @@ The site collects nothing about anyone. It accepts no data, sets no cookies and 
 go run ./cmd/gameshed-admin collect status   # or on, or off
 ```
 
+To try accounts on your own machine: `make db`, `collect on`, then `go run .`. Emails are written to the log until there is a Postmark token, which `go run ./cmd/gameshed-admin set postmark_token` asks for.
+
 A change takes up to a minute to reach the site. It can't be turned on in production until the privacy work (GS4) is signed off.
 
 ## Games

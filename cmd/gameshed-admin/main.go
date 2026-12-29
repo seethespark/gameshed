@@ -3,6 +3,7 @@
 //	go run ./cmd/gameshed-admin migrate          # set up or update the database
 //	go run ./cmd/gameshed-admin collect status   # is anything about people collected?
 //	go run ./cmd/gameshed-admin collect on|off
+//	go run ./cmd/gameshed-admin set postmark_token   # asks for the value
 //
 // migrate needs a DATABASE_URL that may create roles and schemas. The site itself runs as
 // gameshed_app, which may not.
@@ -14,14 +15,17 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/term"
 
 	"gameshed/internal/code"
 	"gameshed/internal/collect"
 	"gameshed/internal/db"
 	"gameshed/internal/messages"
 	"gameshed/internal/migrations"
+	"gameshed/internal/settings"
 	"gameshed/internal/setup"
 )
 
@@ -36,7 +40,7 @@ var (
 func main() {
 	env, err := setup.FromEnviron()
 	if err == nil {
-		err = run(context.Background(), env, os.Stdout, os.Args[1:]...)
+		err = run(context.Background(), env, os.Stdin, os.Stdout, os.Args[1:]...)
 	}
 	if err != nil {
 		var coded *code.Error
@@ -49,7 +53,7 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, env setup.Env, out io.Writer, args ...string) error {
+func run(ctx context.Context, env setup.Env, in io.Reader, out io.Writer, args ...string) error {
 	say := func(id string, kv ...string) {
 		p := map[string]string{}
 		for i := 0; i+1 < len(kv); i += 2 {
@@ -62,6 +66,8 @@ func run(ctx context.Context, env setup.Env, out io.Writer, args ...string) erro
 		return migrate(ctx, env, say)
 	case len(args) == 2 && args[0] == "collect":
 		return setCollect(ctx, env, args[1], say)
+	case len(args) == 2 && args[0] == "set" && args[1] != collect.Key: // that one has its own checks
+		return set(ctx, env, args[1], in, say)
 	}
 	return errUsage
 }
@@ -95,6 +101,39 @@ func setCollect(ctx context.Context, env setup.Env, to string, say func(string, 
 		say("admin.collecting")
 	} else {
 		say("admin.not_collecting")
+	}
+	return nil
+}
+
+// set changes any other setting. The value is typed or piped in, never an argument: those are kept
+// in the shell's history and shown to everyone on the machine.
+func set(ctx context.Context, env setup.Env, key string, in io.Reader, say func(string, ...string)) error {
+	pool, live, err := env.Open(ctx)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if _, ok := setup.Registry().Lookup(key); !ok {
+		return settings.ErrUnknownKey.With("key", key)
+	}
+	var value []byte
+	if f, ok := in.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		say("admin.setting_prompt", "key", key)
+		value, err = term.ReadPassword(int(f.Fd()))
+	} else {
+		value, err = io.ReadAll(io.LimitReader(in, 64<<10))
+	}
+	if err != nil {
+		return err
+	}
+	v := strings.TrimSpace(string(value))
+	if _, err := live.Set(ctx, key, v); err != nil {
+		return err
+	}
+	if e := settings.Ending(v); e != "" {
+		say("admin.setting_saved_ending", "key", key, "ending", e)
+	} else {
+		say("admin.setting_saved", "key", key)
 	}
 	return nil
 }
@@ -153,7 +192,7 @@ func migrate(ctx context.Context, env setup.Env, say func(string, ...string)) er
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if err := db.Grant(ctx, tx, db.Roles{App: setup.App}, migrations.Tables); err != nil {
+	if err := db.Grant(ctx, tx, db.Roles{App: setup.App}, migrations.Tables, migrations.Functions); err != nil {
 		return err
 	}
 	problems, err := db.CheckManifest(ctx, tx, migrations.Tables)

@@ -159,7 +159,7 @@ func EnsureRoles(t testing.TB, d *DB, tables []db.Table) {
 	if _, err := tx.Exec(ctx, `REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA `+pgx.Identifier{d.Schema}.Sanitize()+`, `+pgx.Identifier{d.Schema + "_log"}.Sanitize()+` FROM PUBLIC`); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Grant(ctx, tx, Roles, tables); err != nil {
+	if err := db.Grant(ctx, tx, Roles, tables, migrations.Functions); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(ctx); err != nil {

@@ -88,6 +88,18 @@ jobs:
     name: e2e
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18.1-alpine
+        env:
+          POSTGRES_PASSWORD: gameshed
+          POSTGRES_DB: gameshed
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gameshed"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      E2E_DATABASE_URL: postgres://postgres:gameshed@localhost:5434/gameshed?sslmode=disable
     steps:
       - uses: actions/checkout@v5.0.0
         with:

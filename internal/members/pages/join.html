@@ -1,0 +1,20 @@
+{{define "content"}}
+<p>{{t "members.join.intro"}}</p>
+<form method="post" action="/join">
+<fieldset>
+<legend>{{t "members.join.age"}}</legend>
+<p class="why">{{t "members.join.age.why"}}</p>
+<label><input type="radio" name="age" value="over" required{{if .Over13}} checked{{end}}>{{t "members.join.age.over"}}</label>
+<label><input type="radio" name="age" value="under">{{t "members.join.age.under"}}</label>
+</fieldset>
+<label for="nickname">{{t "members.nickname"}}</label>
+<p class="why" id="nickname-why">{{t "members.nickname.why"}}</p>
+<input id="nickname" name="nickname" value="{{.Nickname}}" maxlength="{{.Max}}" autocomplete="nickname" required aria-describedby="nickname-why">
+<label for="email">{{t "members.email"}}</label>
+<p class="why" id="email-why">{{t "members.join.email.why"}}</p>
+<input id="email" name="email" type="email" value="{{.Email}}" autocomplete="email" required aria-describedby="email-why">
+{{template "new-password" .}}
+<button>{{t "members.join.go"}}</button>
+</form>
+<p class="also"><a href="/sign-in">{{t "members.join.have_one"}}</a><br><a href="/privacy">{{t "members.join.privacy"}}</a></p>
+{{end}}

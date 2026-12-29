@@ -1,0 +1,260 @@
+// Package mem is the in-memory account.Store, for tests.
+package mem
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"gameshed/internal/account"
+	"gameshed/internal/ids"
+)
+
+type link struct {
+	account.Link
+	used bool
+}
+
+// Event is one recorded event.
+type Event struct {
+	Kind    string
+	Account *ids.UUID
+}
+
+// Store is safe for concurrent use.
+type Store struct {
+	mu       sync.Mutex
+	accounts map[ids.UUID]account.Account
+	methods  map[ids.UUID]account.Method
+	sessions map[[32]byte]account.Session
+	links    map[[32]byte]link
+	events   []Event
+}
+
+func New() *Store {
+	return &Store{accounts: map[ids.UUID]account.Account{}, methods: map[ids.UUID]account.Method{},
+		sessions: map[[32]byte]account.Session{}, links: map[[32]byte]link{}}
+}
+
+var _ account.Store = (*Store)(nil)
+
+// Events are what was recorded, oldest first.
+func (s *Store) Events() []Event {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Event(nil), s.events...)
+}
+
+type inTx struct{}
+
+// InTx puts everything back if fn fails.
+func (s *Store) InTx(ctx context.Context, fn func(context.Context) error) error {
+	if ctx.Value(inTx{}) != nil {
+		return fn(ctx)
+	}
+	s.mu.Lock()
+	old := &Store{accounts: clone(s.accounts), methods: clone(s.methods), sessions: clone(s.sessions), links: clone(s.links), events: append([]Event(nil), s.events...)}
+	s.mu.Unlock()
+	err := fn(context.WithValue(ctx, inTx{}, true))
+	if err != nil {
+		s.mu.Lock()
+		s.accounts, s.methods, s.sessions, s.links, s.events = old.accounts, old.methods, old.sessions, old.links, old.events
+		s.mu.Unlock()
+	}
+	return err
+}
+
+func clone[K comparable, V any](m map[K]V) map[K]V {
+	c := make(map[K]V, len(m))
+	for k, v := range m {
+		c[k] = v
+	}
+	return c
+}
+
+func (s *Store) Create(_ context.Context, a account.Account, m account.Method) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, o := range s.methods {
+		if o.Email == m.Email {
+			return account.ErrTaken
+		}
+	}
+	s.accounts[a.ID], s.methods[m.ID] = a, m
+	return nil
+}
+
+func get[K comparable, V any](s *Store, m map[K]V, k K) (V, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, ok := m[k]
+	if !ok {
+		return v, account.ErrNotFound
+	}
+	return v, nil
+}
+
+func change[K comparable, V any](s *Store, m map[K]V, k K, fn func(*V)) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, ok := m[k]
+	if !ok {
+		return account.ErrNotFound
+	}
+	fn(&v)
+	m[k] = v
+	return nil
+}
+
+func (s *Store) Account(_ context.Context, id ids.UUID) (account.Account, error) {
+	return get(s, s.accounts, id)
+}
+func (s *Store) SetNickname(_ context.Context, id ids.UUID, n string) error {
+	return change(s, s.accounts, id, func(a *account.Account) { a.Nickname = n })
+}
+func (s *Store) SetUsed(_ context.Context, id ids.UUID, day time.Time) error {
+	return change(s, s.accounts, id, func(a *account.Account) { a.LastUsedOn = day })
+}
+
+// SetActive is for tests: the page that does this arrives with the admin area.
+func (s *Store) SetActive(id ids.UUID, active bool) {
+	_ = change(s, s.accounts, id, func(a *account.Account) { a.Active = active })
+}
+
+func (s *Store) Erase(ctx context.Context, id ids.UUID, _ time.Time) error {
+	if _, err := s.Account(ctx, id); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.accounts, id)
+	for k, m := range s.methods {
+		if m.AccountID == id {
+			delete(s.methods, k)
+			for h, l := range s.links {
+				if l.MethodID == k {
+					delete(s.links, h)
+				}
+			}
+		}
+	}
+	for h, ses := range s.sessions {
+		if ses.AccountID == id {
+			delete(s.sessions, h)
+		}
+	}
+	return nil
+}
+
+func (s *Store) find(ok func(account.Method) bool) (account.Method, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.methods {
+		if ok(m) {
+			return m, nil
+		}
+	}
+	return account.Method{}, account.ErrNotFound
+}
+func (s *Store) MethodByEmail(_ context.Context, email string) (account.Method, error) {
+	return s.find(func(m account.Method) bool { return m.Email == email })
+}
+func (s *Store) MethodOf(_ context.Context, id ids.UUID) (account.Method, error) {
+	return s.find(func(m account.Method) bool { return m.AccountID == id })
+}
+func (s *Store) Method(_ context.Context, id ids.UUID) (account.Method, error) {
+	return get(s, s.methods, id)
+}
+func (s *Store) SetSecret(_ context.Context, id ids.UUID, hash string) error {
+	return change(s, s.methods, id, func(m *account.Method) { m.SecretHash = hash })
+}
+func (s *Store) SetVerified(_ context.Context, id ids.UUID, at time.Time) error {
+	return change(s, s.methods, id, func(m *account.Method) { m.VerifiedAt = &at })
+}
+
+func (s *Store) AddSession(_ context.Context, ses account.Session) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sessions[ses.TokenHash] = ses
+	return nil
+}
+func (s *Store) Session(_ context.Context, h [32]byte) (account.Session, error) {
+	return get(s, s.sessions, h)
+}
+func (s *Store) TouchSession(_ context.Context, h [32]byte, seen, expires time.Time) error {
+	return change(s, s.sessions, h, func(x *account.Session) { x.LastSeenAt, x.ExpiresAt = seen, expires })
+}
+func (s *Store) EndSession(_ context.Context, h [32]byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.sessions, h)
+	return nil
+}
+func (s *Store) EndSessions(_ context.Context, id ids.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for h, ses := range s.sessions {
+		if ses.AccountID == id {
+			delete(s.sessions, h)
+		}
+	}
+	return nil
+}
+
+func (s *Store) AddLink(_ context.Context, l account.Link) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.links[l.TokenHash] = link{Link: l}
+	return nil
+}
+func (s *Store) Link(_ context.Context, h [32]byte, p account.Purpose, now time.Time) (account.Link, error) {
+	l, err := get(s, s.links, h)
+	if err != nil || l.used || l.Purpose != p || !now.Before(l.ExpiresAt) {
+		return account.Link{}, account.ErrNotFound
+	}
+	return l.Link, nil
+}
+func (s *Store) UseLink(_ context.Context, h [32]byte, _ time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l, ok := s.links[h]
+	if !ok || l.used {
+		return account.ErrNotFound
+	}
+	l.used = true
+	s.links[h] = l
+	return nil
+}
+func (s *Store) EndLinks(_ context.Context, m ids.UUID, p account.Purpose, _ time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for h, l := range s.links {
+		if l.MethodID == m && l.Purpose == p {
+			l.used = true
+			s.links[h] = l
+		}
+	}
+	return nil
+}
+
+func (s *Store) Record(_ context.Context, kind string, id *ids.UUID, _ time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.events = append(s.events, Event{kind, id})
+	return nil
+}
+func (s *Store) Tidy(_ context.Context, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for h, ses := range s.sessions {
+		if !now.Before(ses.ExpiresAt) {
+			delete(s.sessions, h)
+		}
+	}
+	for h, l := range s.links {
+		if now.Sub(l.ExpiresAt) > account.KeepLinks {
+			delete(s.links, h)
+		}
+	}
+	return nil
+}

@@ -8,20 +8,20 @@ L a week or more of agent and review time.
 
 Agent drafts the assessment against the Children's code, a child's privacy page and an adult's one. Nick reviews, decides on the ICO fee, and signs off. **Blocks any public account.**
 
-### GS5 Server structure and database
-**Status:** in review · **Size:** L · **Plan:** stage 1 · **For:** agent.claude.opus · **Branch:** `feat/gs5-foundations`
-
-`make db` starts PostgreSQL 18 in Docker. The `collect_data` setting and the command that turns it on, tested missing, unreadable and with no database: all mean off. Split `main.go` into packages, with decisions as pure functions apart from I/O. Migrations, shadow logs, database roles, encrypted settings, error codes and UUIDv7 ids, all copied from `plinth` with their tests; a message catalogue; and test suites run against both memory and Postgres. `go run .` with no database must behave exactly as today. **Needs the data design approved.**
-
 ### GS38 Choose where the production database runs
 **Status:** todo · **Size:** S · **Plan:** stage 1 · **For:** person
 
 Needed before accounts go live, not before they are built. The always-on VM is one choice, with backups to arrange. Then measure how long the first request takes, and settle who runs migrations.
 
 ### GS6 Sign up and sign in with email
-**Status:** todo · **Size:** L · **Plan:** stage 2 · **Waiting:** GS5 · **For:** agent.claude.opus
+**Status:** in review · **Size:** L · **Plan:** stage 2 · **For:** agent.claude.opus · **Branch:** `feat/gs6-sign-in`
 
 Accounts, sessions and password sign-in, starting from `plinth`'s `identity` and `account` (raising its 8-character minimum to 15): sign up, verify, sign in, reset, change password, sign out, delete account. Breached-password check, rate limits, origin checks, nickname rules, email sending from `gameshed.fun`. Email goes through Postmark, starting from `plinth`'s `email`, with tracking off. **Needs from Nick, before it goes live:** a Postmark server for Game Shed, `gameshed.fun` verified as a sending domain, and its data processing agreement signed. Drawn as part of the shed, not as a bolted-on form.
+
+### GS39 Delete what has had its time
+**Status:** todo · **Size:** S · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.sonnet
+
+A daily job for the limits in `docs/data-design.md` that signing in doesn't already see to: sign-in events and email records at 90 days, accounts never confirmed at 7 days, and accounts unused for a year, after a warning by email. Proved with a clock that can be moved. Must run before accounts go live.
 
 ### GS7 Google sign-in
 **Status:** todo · **Size:** S · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.sonnet
@@ -51,7 +51,7 @@ Family and staff groups, invitations, a group's tier, opening a gate to a group.
 ### GS12 The shared script and play time
 **Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS5 · **For:** agent.claude.sonnet
 
-`/lib/shed.js`, added to pages as they are served; visits, active time and ready time; the switch to turn statistics off; daily, weekly and monthly totals; deletion after 90 days. Games must still work without it.
+`/lib/shed.js`, added to pages as they are served; visits, active time and ready time; the switch to turn statistics off; daily, weekly and monthly totals; noting a signed-in player's visit, as cached pages don't reach the server and their session would otherwise run out; deletion after 90 days. Games must still work without it.
 
 ### GS13 Errors
 **Status:** todo · **Size:** S · **Plan:** stage 4 · **Waiting:** GS12 · **For:** agent.claude.sonnet
