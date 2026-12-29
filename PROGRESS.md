@@ -1,0 +1,48 @@
+# Progress
+
+The plan, and a log of decisions and departures from the standard or the spec.
+
+## Plan
+
+| Stage | What people get | Items | State |
+|---|---|---|---|
+| **0 Agree** | This spec and data design approved | GS1 | in review |
+| **1 Foundations** | Nothing visible: tests, CI, database, proof it runs on Vercel | GS2, GS3, GS4, GS5 | todo |
+| **2 Accounts** | Sign in, family logins, roles | GS6–GS9 | todo |
+| **3 Control** | Tiers, groups and gates. Staff can try games in production | GS10, GS11 | todo |
+| **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17 | todo |
+| **5 Together** | The multiplayer service, then each game | GS18–GS26 | todo |
+| **6 Bigger games** | Theatres, characters, daily runs | GS27–GS34 | todo |
+
+Stages 1 to 3 are in order. Stage 6 needs none of the others except where marked, so it can run alongside. **Accounts
+don't open to the public until GS4 is accepted.**
+
+## Decisions
+
+| # | Decision | Why | Who |
+|---|---|---|---|
+| D1 | Every page is rendered by Go. No SvelteKit. **Departs from the default stack** | `intent.md` says all back-end code is Go, and the site already is. One deployment, not two | Nick, 2026-12-29 |
+| D2 | Children get logins of their own, made by a parent | | Nick, 2026-12-29 |
+| D3 | Visitors can play free games without an account | | Nick, 2026-12-29 |
+| D4 | Work goes through branches and pull requests on GitHub | `standards.md` §5 | Nick, 2026-12-29 |
+| D5 | Sign-in, roles, gates and settings live in this repo, built to `features.md`, starting from code copied out of `plinth`. Not WorkOS | WorkOS identifies users by email address, and children have none | Proposed |
+| D6 | Child accounts have no email address at all | We don't need one, so we don't ask | Proposed |
+| D7 | No tenants. **Departs from "multi-tenant from day one"** | Game Shed is one place for the public. Groups give access; they don't separate data | Proposed |
+| D9 | Passwords are at least 15 characters | Follows `features.md` | Proposed |
+| D10 | Visit records are really deleted after 90 days. **Departs from logical deletes** | Keeping them serves nobody and is a risk to children | Proposed |
+| D11 | Signed-out visitors are counted as visits, not people | Counting people would mean tracking them | Proposed |
+| D12 | `/insights/v1` ships in stage 4, not with the first release | It needs the data first | Proposed |
+| D13 | Don't depend on `plinth`. Its code and design may be copied | It is being discontinued | Nick, 2026-12-29 |
+| D14 | `standards.md` is copied into this public repo | | Nick, 2026-12-29 |
+| D15 | The site is `gameshed.fun`. The multiplayer service runs on an always-on VM | | Nick, 2026-12-29 |
+| D16 | 13 to 17-year-olds can play with friends. Under-13s can with their parent's agreement | | Nick, 2026-12-29 |
+| D17 | "Friends" means people sent a link and let in by whoever made the room. No friends list | Gives D16 real meaning without keeping a record of who children know | Proposed |
+
+## Log
+
+- **2026-12-29** Phase 1 finished before the standard was adopted, so it has no item history. Its specs are in each
+  game's folder.
+- **2026-12-29** D8 (import `plinth`) was withdrawn before approval, replaced by D13. `features.md` still names `plinth` as its
+  reference and will need changing in `standards`.
+- **2026-12-29** `standards.md` was copied from the 0.1.1 on Nick's machine, which isn't released. GitHub has a different
+  0.1.0 with later edits of its own. Refresh this copy once the two are brought together.
