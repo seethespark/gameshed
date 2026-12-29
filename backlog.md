@@ -41,7 +41,7 @@ The `child` sign-in method, guardianship, the parent's page and the generated pa
 ### GS9 Roles, passkeys and the admin area
 **Status:** todo · **Size:** L · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.opus
 
-Roles, starting from `plinth`'s `rbac`, with an allow and deny test for every route; the bootstrap command; passkeys required for administrators; the `/admin` frame with Accounts, Roles, Settings and Audit.
+Roles, starting from `plinth`'s `rbac`, with an allow and deny test for every route; the bootstrap command; passkeys required for administrators, and again after 12 hours; the `/admin` frame with Accounts, Roles, Settings and Audit.
 
 ### GS10 Tiers and gates
 **Status:** todo · **Size:** M · **Plan:** stage 3 · **Waiting:** GS9 · **For:** agent.claude.opus

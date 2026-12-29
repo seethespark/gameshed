@@ -39,7 +39,8 @@ An account is a player. A sign-in method is one way of proving who they are, and
 Check constraints hold each kind to its own columns. Email (among `password` rows), username and Google subject are each
 unique among live rows.
 
-**`session`**: `token_hash` (key, SHA-256), `account_id`, `last_seen_at`, `expires_at`, `passkey_confirmed_at`. *Exempt from
+**`session`**: `token_hash` (key, SHA-256), `account_id`, `last_seen_at`, `expires_at`, `passkey_confirmed_at` (admin
+pages need this within the last 12 hours). *Exempt from
 the log* and really deleted on expiry. An ordinary durable table, not `UNLOGGED`: Postgres empties those after a crash, which
 would sign everyone out.
 

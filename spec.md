@@ -156,6 +156,7 @@ Permissions: `accounts.manage`, `roles.assign`, `roles.manage`, `gates.manage`, 
 
 - Every route declares its permission. Anything you may not see is "not found", never "forbidden".
 - **Administrators must use a passkey** as well as signing in. The admin area doesn't go live without it (GS9).
+- **The passkey is asked for again after 12 hours** before any admin page opens. The administrator stays signed in for playing.
 - The first administrator is made by a command run with deployment credentials.
 - Administrators can't sign in as someone else.
 

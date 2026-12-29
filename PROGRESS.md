@@ -45,6 +45,7 @@ don't open to the public until GS4 is accepted.**
 | D23 | Sessions last 90 days from the last visit. **Departs from the 30 days in `features.md`** | Low-risk site; people shouldn't have to keep signing in | Nick, 2026-12-29 |
 | D24 | Accounts nobody uses are deleted after one year, not two | | Nick, 2026-12-29 |
 | D25 | Email goes through Postmark, with open and click tracking off | Nick already uses it, and `features.md` names it | Nick, 2026-12-29 |
+| D26 | Admin pages ask for the passkey again after 12 hours, though the session lasts 90 days | An administrator can see everyone's details | Nick, 2026-12-29 |
 
 ## Log
 
