@@ -31,6 +31,9 @@ the release (see the log in `PROGRESS.md`).
   adding one stays easy.
 - **A game is self-contained and makes no requests to other hosts.** Children play here, and nothing about them
   should reach anyone else. `make test-e2e` checks it.
+- **Collect nothing unless the `collect_data` setting is on.** Nick has no ICO registration yet, so it stays off, and
+  until the database exists there is nothing to turn on. Anything that stores or receives anything about a person checks
+  it first, and works when it is off. Missing or unreadable means off. Agents never turn it on outside their own machine.
 - **A game must run opened straight from disk.** No server or account should be needed to play or work on it.
 - **Never edit `duckface/index.html` by hand.** `duckface/build.sh` generates it; edit the parts and run
   `make generate`, or the next build loses the change. CI fails if the two differ.

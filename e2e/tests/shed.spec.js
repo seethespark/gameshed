@@ -53,3 +53,20 @@ for (const game of games) {
     expect(problems).toEqual([]);
   });
 }
+
+test('nothing is collected: no cookies, nothing sent, and the shed says so', async ({ context, page, baseURL }) => {
+  const problems = await watch(context, page, baseURL);
+  const sent = [];
+  page.on('request', r => { if (r.method() !== 'GET') sent.push(`${r.method()} ${r.url()}`); });
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Privacy' }).click();
+  await expect(page.getByText('We collect nothing about you.')).toBeVisible();
+  for (const game of games) await page.goto(`/${game}/`);
+  expect(await context.cookies()).toEqual([]);
+  expect(sent).toEqual([]);
+  expect(problems).toEqual([]);
+
+  // Even a page that tries to send something can't.
+  const blocked = await page.evaluate(() => fetch('/privacy').then(() => false, () => true));
+  expect(blocked).toBe(true);
+});

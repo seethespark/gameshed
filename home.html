@@ -265,6 +265,10 @@ svg { display: block; overflow: visible; }
 
 /* ---------- creatures and dust: decoration that never takes a click ---------- */
 .threshold { z-index: 6; overflow: hidden; overflow: clip; pointer-events: none; }
+.privacy {
+  position: fixed; right: max(.5rem, env(safe-area-inset-right)); bottom: max(.25rem, env(safe-area-inset-bottom)); z-index: 10;
+  padding: .75rem .625rem; font-size: .875rem; color: #fdf8ea; text-shadow: 0 1px 3px #1d2912, 0 0 2px #1d2912;
+}
 .fliers { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
 .fliers *, .threshold *, .dust { pointer-events: none; }
 .flyer, .crosser, .feather { position: absolute; left: 0; top: 0; will-change: transform; }
@@ -461,6 +465,8 @@ svg { display: block; overflow: visible; }
     <div class="threshold" id="threshold" aria-hidden="true"></div>
   </div>
 </main>
+
+<a class="privacy" href="/privacy">Privacy</a>
 
 <div class="fliers" id="fliers" aria-hidden="true"></div>
 

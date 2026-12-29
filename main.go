@@ -8,6 +8,8 @@
 //
 // Hosts such as Vercel set PORT. The server then listens on that port and
 // serves the copies of the games built into the binary, not the disk.
+//
+// It collects nothing about anyone: see collectNothing.
 package main
 
 import (
@@ -74,7 +76,7 @@ func findGames(root fs.FS) ([]game, error) {
 	return games, nil
 }
 
-// newHandler serves the landing page at /, its icons, and each game at /<folder>/.
+// newHandler serves the landing page at /, its icons, /privacy, and each game at /<folder>/.
 // Nothing else is reachable: not the repository root, and not dotfiles.
 func newHandler(root fs.FS, cacheControl string) http.Handler {
 	files := http.FileServerFS(root)
@@ -105,6 +107,13 @@ func newHandler(root fs.FS, cacheControl string) http.Handler {
 		if r.URL.Path == "/favicon.ico" || r.URL.Path == "/favicon.svg" {
 			w.Header().Set("Cache-Control", cacheControl)
 			http.ServeFileFS(w, r, icons, path.Base(r.URL.Path))
+			return
+		}
+
+		if r.URL.Path == "/privacy" {
+			w.Header().Set("Cache-Control", cacheControl)
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write(privacyPage)
 			return
 		}
 
@@ -159,7 +168,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           handler,
+		Handler:           collectNothing(handler),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("Gameshed listening on %s", *addr)
