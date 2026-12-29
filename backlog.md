@@ -9,14 +9,9 @@ L a week or more of agent and review time.
 Agent drafts the assessment against the Children's code, a child's privacy page and an adult's one. Nick reviews, decides on the ICO fee, and signs off. **Blocks any public account.**
 
 ### GS5 Server structure and database
-**Status:** todo · **Size:** L · **Plan:** stage 1 · **For:** agent.claude.opus
+**Status:** in review · **Size:** L · **Plan:** stage 1 · **For:** agent.claude.opus · **Branch:** `feat/gs5-foundations`
 
 `make db` starts PostgreSQL 18 in Docker. The `collect_data` setting and the command that turns it on, tested missing, unreadable and with no database: all mean off. Split `main.go` into packages, with decisions as pure functions apart from I/O. Migrations, shadow logs, database roles, encrypted settings, error codes and UUIDv7 ids, all copied from `plinth` with their tests; a message catalogue; and test suites run against both memory and Postgres. `go run .` with no database must behave exactly as today. **Needs the data design approved.**
-
-### GS35 Collect nothing unless told to
-**Status:** in review · **Size:** S · **Plan:** stage 1 · **For:** person · **Branch:** `feat/gs35-collect-nothing`
-
-Collecting is off, with the server and the browser both enforcing it, and the live privacy page. GS5 adds the setting that can turn it on.
 
 ### GS38 Choose where the production database runs
 **Status:** todo · **Size:** S · **Plan:** stage 1 · **For:** person

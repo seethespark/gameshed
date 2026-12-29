@@ -64,7 +64,9 @@ if unknown), `kind`, `occurred_at`. No address or browser details, and never the
 
 ### Settings and email
 
-**`setting`**: `setting_key` (key), `value_encrypted`, `is_secret`. AES-256-GCM. Values are excluded from the log.
+**`setting`**: `setting_key` (key), `value_encrypted`, `value_ending`, `is_secret`. AES-256-GCM. `value_ending` is the last 4
+characters, readable, to tell one token from another; null if the value is 10 characters or shorter. Both are excluded from
+the log. A small `log_exclusion` table in the log schema lists every column the logs leave out, and why.
 `collect_data` is one of these, and is off unless its row can be read and says otherwise.
 
 **`email_sent`**: `email_sent_id`, `account_id`, `template`, `provider_reference`, `sent_at`. Not the address or contents.

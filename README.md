@@ -20,9 +20,26 @@ Then open <http://localhost:8080>. To play on a phone on the same network, run `
 | `make lint` | `go vet`, `gofmt` and, if installed, `gitleaks` |
 | `make generate` | Rebuilds `duckface/index.html` |
 
+## Database
+
+Not needed to run the site or work on a game. For accounts and everything else that remembers people, PostgreSQL 18 runs in Docker:
+
+| Command | Does |
+|---|---|
+| `make db` | Starts it, sets it up, and writes a `.env` for this machine. `go run .` then uses it |
+| `make migrate` | Applies new migrations |
+| `make test-db` | Runs every Go test against it |
+| `make db-down` | Stops it, keeping its data |
+
 ## Collecting information
 
-The site collects nothing about anyone. It accepts no data, sets no cookies and tells browsers to block anything a page tries to send. Once there is a database, its `collect_data` setting can lift that; without one, or if the setting is missing or can't be read, nothing is collected. Leave it off until the privacy work (GS4) is signed off and any ICO fee is paid.
+The site collects nothing about anyone. It accepts no data, sets no cookies and tells browsers to block anything a page tries to send. The `collect_data` setting in the database lifts that. If it is missing or can't be read, or there is no database, nothing is collected.
+
+```sh
+go run ./cmd/gameshed-admin collect status   # or on, or off
+```
+
+A change takes up to a minute to reach the site. It can't be turned on in production until the privacy work (GS4) is signed off.
 
 ## Games
 

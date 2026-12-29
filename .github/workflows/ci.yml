@@ -1,4 +1,4 @@
-# What `make lint`, `make test` and `make test-e2e` do locally.
+# What `make lint`, `make test`, `make test-db` and `make test-e2e` do locally.
 name: CI
 
 on:
@@ -59,6 +59,30 @@ jobs:
         with:
           node-version: 22.22.0
       - run: make test
+
+  database:
+    name: database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.1-alpine
+        env:
+          POSTGRES_PASSWORD: gameshed
+          POSTGRES_DB: gameshed
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gameshed"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: make test-db
 
   e2e:
     name: e2e

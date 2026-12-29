@@ -2,7 +2,7 @@
 
 GITLEAKS ?= gitleaks
 
-.PHONY: dev test test-games test-e2e lint generate migrate seed standards
+.PHONY: dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
 
 dev: ## run the server on http://localhost:8080
 	go run .
@@ -32,11 +32,32 @@ lint: ## go vet, gofmt and gitleaks
 generate: ## rebuild generated files
 	./duckface/build.sh
 
-migrate: ## database migrations
-	@echo "No database yet: migrate arrives with GS5."
+DB_NAME := gameshed-pg
+DB_PORT := 5434
+DB_ADMIN := postgres://postgres:gameshed@localhost:$(DB_PORT)/gameshed?sslmode=disable
+
+db: .env ## start PostgreSQL 18 in Docker, set it up, and point .env at it
+	@docker start $(DB_NAME) >/dev/null 2>&1 || docker run -d --name $(DB_NAME) -e POSTGRES_PASSWORD=gameshed -e POSTGRES_DB=gameshed \
+		-p 127.0.0.1:$(DB_PORT):5432 -v gameshed-pg:/var/lib/postgresql postgres:18.1-alpine
+	@until docker exec $(DB_NAME) pg_isready -h localhost -U postgres -d gameshed >/dev/null 2>&1; do sleep 0.5; done
+	@$(MAKE) --no-print-directory migrate
+	@docker exec $(DB_NAME) psql -q -U postgres -d gameshed -c "ALTER ROLE gameshed_app LOGIN PASSWORD 'gameshed'"
+
+db-down: ## stop the database and keep its data
+	docker stop $(DB_NAME)
+
+migrate: .env ## apply new migrations to the local database
+	DATABASE_URL="$(DB_ADMIN)" go run ./cmd/gameshed-admin migrate
+
+.env: ## settings for this machine only, never committed
+	@umask 077; printf 'APP_ENV=development\nDATABASE_URL=postgres://gameshed_app:gameshed@localhost:$(DB_PORT)/gameshed?sslmode=disable\nENCRYPTION_KEY=%s\n' "$$(openssl rand -base64 32)" > $@
+	@echo "Made .env for this machine."
+
+test-db: ## every Go test, against a real PostgreSQL 18 (needs make db)
+	GAMESHED_TEST_DATABASE_URL="$${GAMESHED_TEST_DATABASE_URL:-$(DB_ADMIN)}" go test -count=1 ./...
 
 seed: ## development data
-	@echo "No database yet: seed arrives with GS5."
+	@echo "there is nothing to seed until accounts arrive (GS6)."
 
 standards: ## refresh standards.md (pin with V=v0.1.0)
 	./scripts/standards.sh $(V)
