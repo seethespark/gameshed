@@ -74,8 +74,8 @@ func findGames(root fs.FS) ([]game, error) {
 	return games, nil
 }
 
-// newHandler serves the landing page at / and each game at /<folder>/.
-// Only game folders are reachable: not the repository root, and not dotfiles.
+// newHandler serves the landing page at /, its icons, and each game at /<folder>/.
+// Nothing else is reachable: not the repository root, and not dotfiles.
 func newHandler(root fs.FS, cacheControl string) http.Handler {
 	files := http.FileServerFS(root)
 
@@ -99,6 +99,12 @@ func newHandler(root fs.FS, cacheControl string) http.Handler {
 			if err := landing.Execute(w, games); err != nil {
 				log.Printf("rendering landing page: %v", err)
 			}
+			return
+		}
+
+		if r.URL.Path == "/favicon.ico" || r.URL.Path == "/favicon.svg" {
+			w.Header().Set("Cache-Control", cacheControl)
+			http.ServeFileFS(w, r, icons, path.Base(r.URL.Path))
 			return
 		}
 
@@ -131,6 +137,12 @@ func servable(urlPath string, games []game) bool {
 //
 //go:embed home.html
 var homePage string
+
+// icons are the browser tab pictures. Browsers ask for /favicon.ico by themselves
+// on any page that names no icon, so the games get the shed without mentioning it.
+//
+//go:embed favicon.ico favicon.svg
+var icons embed.FS
 
 var landing = template.Must(template.New("home").Parse(homePage))
 

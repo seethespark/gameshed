@@ -44,6 +44,8 @@ func TestHandler(t *testing.T) {
 		{"/balloons", http.StatusMovedPermanently, ""},
 		{"/balloons/.env", http.StatusNotFound, ""},
 		{"/balloons/../main.go", http.StatusNotFound, ""},
+		{"/favicon.svg", http.StatusOK, "<svg"},
+		{"/favicon.ico", http.StatusOK, "PNG"},
 		{"/main.go", http.StatusNotFound, ""},
 		{"/.git/config", http.StatusNotFound, ""},
 		{"/unfinished/PROMPT.md", http.StatusNotFound, ""},
