@@ -43,5 +43,6 @@ You can ask what we know about you, ask us to fix it, or ask us to delete it. As
 ## Is something wrong?
 
 If something worries or upsets you, **tell your parent or another grown-up you trust**. You can stop playing at any
-time. Your grown-up can write to us at [TO DECIDE: contact address]. If you are in danger right now, ask a grown-up
+time. You can also press **Something's wrong** and pick what it is. The person who runs
+Game Shed will see it, and so will your parent. Your grown-up can write to us too. If you are in danger right now, ask a grown-up
 to call 999.

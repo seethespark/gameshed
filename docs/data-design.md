@@ -40,7 +40,7 @@ Check constraints hold each kind to its own columns. Email (among `password` row
 unique among live rows.
 
 **`session`**: `token_hash` (key, SHA-256), `account_id`, `last_seen_at`, `expires_at`, `passkey_confirmed_at`. *Exempt from
-the log* and really deleted on expiry. An ordinary durable table, not `UNLOGGED`: Neon empties those when it sleeps, which
+the log* and really deleted on expiry. An ordinary durable table, not `UNLOGGED`: Postgres empties those after a crash, which
 would sign everyone out.
 
 **`sign_in_token`**: single-use links to verify an address (48 hours) or reset a password (1 hour): `token_hash` (key),
@@ -139,18 +139,24 @@ Written constantly and never edited by people, so *exempt from the log*, with ex
 | `play_visit_id` | uuid | Made in the browser's memory and never stored there |
 | `game_id`, `build` | | |
 | `audience` | text | `visitor`, `player` or `child` |
-| `account_id` | uuid | For `player` only. Always null for `visitor` and `child`, by check constraint |
+| `account_id` | uuid | For `player` only, so that people coming back can be counted. Always null for `visitor` and `child`, by check constraint |
 | `active_seconds` | integer | Only rises. At most 12 hours |
 | `ready_milliseconds` | integer | Until the game was ready |
 | `had_error` | boolean | |
 
 Deleted for real after 90 days, once rolled up: this departs from logical deletes, because keeping it is the harm.
 
-**`game_usage_daily`**: `game_id`, `usage_day`, `audience`, visits, distinct accounts, total and median seconds, median and
-95th-percentile ready time, visits with errors, rooms started and finished.
+**`game_usage`**: totals, kept for good: `game_id`, `period` (`day`, `week`, `month`), `period_start`, `audience`, visits,
+distinct accounts, accounts also seen in the period before, total and median seconds, median and 95th-percentile ready
+time, visits with errors, rooms started and finished. Weeks and months are worked out from the visits, not from the days.
 
 **`client_error`**: one row per distinct fault: `fingerprint`, `game_id`, `message` (cut to 300 characters), `position`,
 `browser_family`, `build`, `occurrence_count`, `first_seen_at`, `last_seen_at`, `resolved_at`.
+
+### Something's wrong
+
+**`concern`**: `concern_id`, `raised_by_account_id`, `kind` (`bad_name`, `unknown_person`, `something_else`),
+`multiplayer_room_id` (null from the shed), `parent_told_at`, `resolved_at`, `resolved_by_account_id`. *Personal, indirect.*
 
 ### Multiplayer
 
@@ -169,7 +175,14 @@ when the person who made the room let them in. No ticket is given before that.
 | Visit records | 90 days |
 | Rooms | 30 days after they end |
 | Sign-in events | 90 days |
-| Daily totals | Kept: nothing personal in them |
+| Unused accounts | Two years after the last sign-in, with a warning by email first. A child's goes with their parent's |
+| Used or expired links and invitations | 7 days |
+| Record of email sent | 90 days |
+| Errors | 90 days after last seen |
+| Concerns | Two years after they are resolved |
+| Change history (shadow logs) | Two years |
+| Backups | 30 days at most |
+| Daily, weekly and monthly totals | Kept: nothing personal in them |
 
 ## Database roles
 

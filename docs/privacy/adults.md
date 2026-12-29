@@ -4,8 +4,8 @@
 
 ## Who we are
 
-Game Shed (gameshed.fun) is run by one person in the UK. The data controller is [TO DECIDE: controller's name],
-[TO DECIDE: postal address]. Contact: [TO DECIDE: contact address].
+Game Shed (gameshed.fun) is run by Nick Whiteley, April Cottage, RG25 3EF, UK, who is the data controller. Write to that
+address about anything here.
 
 ## The short version
 
@@ -41,7 +41,10 @@ Where we rely on consent, you can withdraw it. Deleting the child's account does
 | Game rooms | 30 days after they end. The game server's own copy lasts 7 days at most after everyone has left |
 | Staying signed in | 30 days after your last visit |
 | Totals with nobody identified | Kept |
-| Other records | [TO DECIDE] |
+| Accounts nobody uses | Two years, with a warning by email first |
+| Records of email sent, and faults | 90 days |
+| History of changes, and worries reported | Two years |
+| Backups | 30 days at most |
 
 ## Playing with friends
 
@@ -65,7 +68,7 @@ their email address. **If you delete your own account, your children's accounts 
 
 ## Who else handles data
 
-- **Vercel** hosts the website. **Neon** hosts the database.
+- **Vercel** hosts the website. The database is run by [TO DECIDE: host].
 - An email company sends verification and reset messages: [TO DECIDE].
 - A server company runs multiplayer: [TO DECIDE].
 - **Google**, only if you choose to sign in with it.
@@ -78,19 +81,19 @@ Some of these may handle data outside the UK. [TO DECIDE: which, and the safegua
 
 ## Cookies, storage and statistics
 
-- One cookie keeps you signed in. [TO DECIDE: any short-lived cookie needed for Google sign-in.]
+- One cookie keeps you signed in. Another lasts only while you sign in with Google.
 - Your browser also remembers things such as sound settings, game progress, best scores and creatures spotted in the
   shed. These stay on your device. Clearing your browser's site data removes them.
 - We count plays, time played, loading time and errors, to improve the games. Counting stores nothing on your device.
   We do not use it to track you across sites or to advertise.
-- **To turn statistics or remembered choices off:** [TO DECIDE: the control].
+- **To turn statistics off,** use the switch on this page. It works whether or not you are signed in.
 
 ## Your rights
 
 You can ask to see your data, get a copy, correct it, delete it, limit or object to how we use it. You can delete your
-account yourself. Children have these rights too. To ask, write to [TO DECIDE: contact address].
+account yourself. Children have these rights too. To ask, write to the address above.
 
 ## Complaints
 
-Write to [TO DECIDE: contact address]. We will reply to say we have your complaint within 30 days, look into it, and
+Write to the address above. We will reply to say we have your complaint within 30 days, look into it, and
 tell you the outcome. You can also complain to the Information Commissioner's Office at [ico.org.uk](https://ico.org.uk/).

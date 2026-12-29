@@ -14,7 +14,9 @@ Phase 2 will add accounts, logins for under-13s made by a parent, family and sta
 statistics, error reports and games with friends. The aim is that people come back, play together and tell us which
 games are good. Visitors will still play free games without an account.
 
-The controller is [TO DECIDE: controller's name], [TO DECIDE: postal address]. Contact: [TO DECIDE: contact address].
+The controller is Nick Whiteley. The address is on the privacy page.
+
+**Nothing is collected yet.** `COLLECT_DATA` is off and stays off until this assessment is signed (GS35).
 
 **Why we do this assessment.** The ICO's Children's code applies to online services likely to be accessed by
 children. Its [standard 2](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/childrens-code-guidance-and-resources/age-appropriate-design-a-code-of-practice-for-online-services/code-standards/)
@@ -29,28 +31,28 @@ Contract with a child also depends on whether the child can make one. Nick decid
 
 | Data (tables) | Purpose | Proposed lawful basis | Kept |
 |---|---|---|---|
-| Account: nickname, tier, active flag, last sign-in (`account`) | Run the account; show a name to friends | Contract (13+); parent's consent (under 13) | Until deleted, then scrubbed within 30 days, logs included. [TO DECIDE: unused accounts] |
+| Account: nickname, tier, active flag, last sign-in (`account`) | Run the account; show a name to friends | Contract (13+); parent's consent (under 13) | Until deleted, then scrubbed within 30 days, logs included. Unused accounts: two years, with a warning first |
 | Email, password hash, Google identifier (`sign_in_method`) | Sign in, verify, reset. 13+ only for email and Google | Contract | As the account |
 | Child's username and passphrase hash (`sign_in_method`) | Sign in without an email address | Parent's consent | As the account |
 | Sessions (`session`) | Stay signed in | Contract | 30 days after last use, then deleted |
-| Verify and reset links (`sign_in_token`) | Prove an email address; reset a password | Contract | Link works 48 hours or 1 hour. [TO DECIDE: when the row is deleted] |
-| Passkeys and recovery codes, administrators (`passkey`, `recovery_code`) | Protect the admin area | Legitimate interests (security) | [TO DECIDE] |
+| Verify and reset links (`sign_in_token`) | Prove an email address; reset a password | Contract | Link works 48 hours or 1 hour; the row goes 7 days after |
+| Passkeys and recovery codes, administrators (`passkey`, `recovery_code`) | Protect the admin area | Legitimate interests (security) | As the account |
 | Sign-ins, failures, resets (`sign_in_event`). No IP or browser details | Spot attacks | Legitimate interests | 90 days |
 | Keyed hash of an IP address or account (`attempt_count`) | Limit guessing and flooding | Legitimate interests | Until the time window ends |
-| Roles (`account_role`) | Decide who may administer | Legitimate interests | [TO DECIDE] |
-| Record of email sent: template, provider reference, time (`email_sent`) | Show that mail was sent | Legitimate interests | [TO DECIDE] |
-| Which adult looks after which child, when they confirmed it, friends setting (`guardianship`) | Parental control | Parent's consent; legal obligation [CHECK] | [TO DECIDE; assumed as the account] |
-| Groups, memberships, invitations (`player_group` and linked tables) | Families and staff | Contract | Invitations work for 7 days. Others: as the account. [TO DECIDE: confirm] |
-| Allow or block for one account (`gate_account_exception`) | Control access to a game | Legitimate interests | [TO DECIDE] |
-| Stars (`game_vote`) | Order the games on the shelf | Contract | [TO DECIDE; assumed as the account] |
-| Feedback: face, comment, page, build (`game_feedback`). Under-13s send a face only | Improve games | Legitimate interests | Two years, then comment scrubbed and score kept. [TO DECIDE: on account deletion] |
+| Roles (`account_role`) | Decide who may administer | Legitimate interests | As the account |
+| Record of email sent: template, provider reference, time (`email_sent`) | Show that mail was sent | Legitimate interests | 90 days |
+| Which adult looks after which child, when they confirmed it, friends setting (`guardianship`) | Parental control | Parent's consent; legal obligation [CHECK] | As the account |
+| Groups, memberships, invitations (`player_group` and linked tables) | Families and staff | Contract | Invitations 7 days. Others as the account |
+| Allow or block for one account (`gate_account_exception`) | Control access to a game | Legitimate interests | As the account |
+| Stars (`game_vote`) | Order the games on the shelf | Contract | As the account |
+| Feedback: face, comment, page, build (`game_feedback`). Under-13s send a face only | Improve games | Legitimate interests | Two years, then comment scrubbed and score kept. If the account is deleted first, the comment is scrubbed then |
 | Visit records: game, time played, load time, error flag (`play_visit`). Linked to an account for players 13+ only | See what is played and what breaks | Legitimate interests | 90 days, then deleted |
 | Daily totals (`game_usage_daily`) | Trends | Not personal data if nobody can be picked out [CHECK] | Kept |
-| Error reports: message, place in file, browser family (`client_error`) | Fix faults | Legitimate interests | [TO DECIDE] |
+| Error reports: message, place in file, browser family (`client_error`) | Fix faults | Legitimate interests | 90 days after last seen |
 | Room and seat records: who made it, who asked to join, who was let in (`multiplayer_room`, `multiplayer_room_seat`) | Let friends play | Contract (13+); parent's consent (under 13) | 30 days after the room ends |
 | Room files on the multiplayer server: nicknames, game state, seats | Survive a restart ([room spec](../../roomservice/SPEC.md)) | As above | Deleted when all leave, or after the empty-room time (7 days at most) |
 | IP addresses at the web and multiplayer servers | Deliver pages and messages; rate limits | Legitimate interests | [TO DECIDE: hosting and server log periods] |
-| Change history (`<table>_log` shadow logs). Password hashes are left out | Show who changed what | Legitimate interests | Personal fields scrubbed with the record. [TO DECIDE: how long rows stay] |
+| Change history (`<table>_log` shadow logs). Password hashes are left out | Show who changed what | Legitimate interests | Two years; personal fields scrubbed with the record |
 | Complaints and data requests | Answer them | Legal obligation | [TO DECIDE] |
 | On the device only: sign-in cookie; creatures spotted in the shed; a note that you visited; mute, speed, best scores and progress in games | Keep you signed in; remember your choices and progress | See "Device storage" below | Cookie: 30 days, sliding. Others: until cleared |
 
@@ -86,7 +88,7 @@ the statistics, and give everyone a free way to turn them off (section 9, propos
 | Administrators | Accounts, groups, usage, votes, feedback, errors, audit | GS9 onwards. Passkey required |
 | Triage software agents | Counts, error groups and redacted comments through the Insights API | GS17. [TO DECIDE: which AI company runs them, and its terms] |
 | Vercel | Hosts the web server (London region). Handles every request, including IP addresses | [TO DECIDE: contract, log period, where data goes] |
-| Neon | Hosts the database | [TO DECIDE: contract, region, backup period] |
+| Database host | Holds everything in section 2 | [TO DECIDE: host, contract, region] (GS38) |
 | Email provider | Email address and message | [TO DECIDE: provider] |
 | Virtual machine host | Runs multiplayer: nicknames, moves, IP addresses | [TO DECIDE: host and country] |
 | Google | Only if someone chooses Google sign-in. They learn that the person signed in to Game Shed | GS7 |
@@ -106,8 +108,7 @@ provider before accounts open.
 - **Email:** needed to reset a password. Children have none.
 - **Guardianship:** needed to give a parent control.
 - **Play statistics:** useful, not essential. Visitors and children are not linked to anything. Players of 13 and over
-  are linked to their account so they can be counted once. That includes 13 to 17-year-olds. [TO DECIDE: keep the link,
-  or count visits only.]
+  are linked to their account so they can be counted once. That includes 13 to 17-year-olds. Nick has decided to keep the link (section 9).
 - **Feedback comments:** useful, not essential. Under-13s cannot type one.
 - **Room records:** needed to control who joins. They do show, for 30 days, who played with whom.
 - **Left out on purpose:** chat, public profiles, friend search, leaderboards, location, advertising, birthdays.
@@ -127,7 +128,7 @@ Likelihood and harm are a judgement: low, medium or high.
 | Someone guesses a password or a child's passphrase | Low to medium | Medium | Long passwords; breached-password check; generated passphrase; slow hashing; limits; same answer for all failures | Low. A passphrase can be shared or overheard |
 | Database or backup is leaked | Low | High | Hashed passwords; no child email; few fields; limited database rights; encrypted settings | Low to medium. 13+ email addresses could be exposed |
 | A parent or other adult misuses control of an account | Low | Medium | Child is told what the parent can do; two guardians must both allow friends | Medium in family disputes. [TO DECIDE: how to handle them] |
-| Data kept too long | Medium | Low to medium | Set periods for visits, rooms, sign-ins, feedback | Medium until every `[TO DECIDE]` period is set |
+| Data kept too long | Medium | Low to medium | Set periods for visits, rooms, sign-ins, feedback | Low, once the deletions are built and tested |
 | A provider moves data abroad without proper safeguards | Medium | Medium | Contracts and a transfer route for each | Open until checked |
 | A child cannot report a worry or use their rights | Medium | Medium | Child's page says to tell a grown-up | **Medium.** No online tool is designed |
 | One person runs everything and misses a request or breach | Medium | Medium | Keep data small; diary dates for complaints | Medium. [TO DECIDE: cover and breach plan] |
@@ -146,7 +147,7 @@ Titles follow the ICO's [list of standards](https://ico.org.uk/for-organisations
 | 5 | Detrimental use of data | Met once built (GS12, GS16, GS34) | No streaks, countdowns, adverts or pull-back messages |
 | 6 | Policies and community standards | Open | No terms or behaviour rules are written, and no way to enforce nickname rules |
 | 7 | Default settings | Met once built (GS8, GS10, GS20) | Under-13 friends setting starts off. For 13+, rooms are allowed from the start |
-| 8 | Data minimisation | Met once built (GS5, GS12, GS15) | Few fields. See the linked visits question in section 4 |
+| 8 | Data minimisation | Met once built (GS5, GS12, GS15) | Few fields. Visits are linked for 13+; see section 9 |
 | 9 | Data sharing | Open | Providers are not all chosen or under contract |
 | 10 | Geolocation | Met | No location feature. Keep it that way |
 | 11 | Parental controls | Met once built (GS8) | Child is told what the parent can do. A parent cannot watch play; if that changes, show a clear sign |
@@ -184,8 +185,8 @@ parental responsibility must give or authorise consent, and we must make **reaso
 given the technology available. The government can now raise the age by regulations, to 16 at most, so the age should be a
 setting and not fixed in code.
 
-[TO DECIDE: is a verified email address and a declaration a reasonable effort here? The data is small, and there is no chat
-or contact with strangers, which supports a light check. It is still a judgement.]
+**Nick's decision, 29 December 2026:** a verified email address and a declaration are enough. Little is held, and there is
+no chat or contact with strangers.
 
 ### Online Safety Act 2023
 
@@ -223,7 +224,7 @@ a high risk remains that cannot be reduced, the ICO may need to be consulted fir
 
 ### Conflicts with the spec
 
-The spec is unchanged. These need a decision.
+Found while drafting, and answered in section 9.
 
 1. **Device storage.** §3 says only one cookie and no storage for statistics. The games and shed page already use
    browser storage. Some may need information and a way to object. There is no control for that. Remembering an
@@ -234,39 +235,39 @@ The spec is unchanged. These need a decision.
 4. **Children and complaints.** §8 lets under-13s send faces only, and no other route is designed. A clear way to
    complain and to report a worry is needed.
 5. **Short notes at the point of use** (code standard 4) are not in the spec.
-6. **Retention.** Several tables have no period. "Daily totals are kept" is fine only if nobody can be picked out.
+6. **Retention.** Several tables had no period. "Daily totals are kept" is fine only if nobody can be picked out.
 
 ## 9. Proposals and decisions
 
-### Proposed changes to the spec
+### Changes to the spec
 
-Suggested by the lead agent. Nothing changes until Nick agrees.
+Proposed by the lead agent. **D was turned down on 29 December 2026:** Nick needs to see ongoing use, so visits by players of
+13 and over stay linked to their account for 90 days. That is a judgement he is making as controller, and 13 to
+17-year-olds are included because we don't know who they are. The switch in A is what lets anyone opt out. The rest are now
+in `spec.md` and `docs/data-design.md`, and are approved when PR 4 is merged.
 
 | | Proposal | Answers |
 |---|---|---|
 | A | **An off switch for statistics** on the privacy page, for everyone, signed in or not. The choice is remembered on the device and for nothing else | Conflicts 1 and 2 |
 | B | **A "Something's wrong" button** in every room and on the shed. Fixed choices and no typing: a bad name, someone I don't know, something else. It goes to the administrator, and to the parent if the player is under 13 | Conflict 4; standard 15; Online Safety Act |
 | C | **Nickname rules:** a blocked-word list, and administrators can reset a name | Standard 6 |
-| D | **Stop linking visits to accounts.** Use a code made from the account that changes every day, so we can count people in a day but not follow anyone from one day to the next. We don't know who is under 18, so this covers everyone | Section 4; decision 5 |
+| D | *Turned down.* **Stop linking visits to accounts.** Use a code made from the account that changes every day, so we can count people in a day but not follow anyone from one day to the next. We don't know who is under 18, so this covers everyone | Section 4; decision 5 |
 | E | **Allow one short-lived cookie** during Google sign-in, deleted as soon as it finishes | Conflict 3 |
 | F | **One-line notes** where we ask for something, saying why | Conflict 5 |
 | G | **Fill the retention gaps:** unused accounts, two years, with a warning by email; used links, 7 days; email records, 90 days; errors, 90 days after last seen; change history, two years; backups, 30 days at most | Conflict 6 |
 
 ### Decisions only Nick can make
 
-1. Controller name, postal address and contact address to publish.
-2. Email provider, virtual machine host and region, database region, AI triage provider.
+1. An email address to publish beside the postal one. The ICO expects complaints to be easy to make.
+2. Email provider, virtual machine host, database host, regions, and AI triage provider.
 3. Lawful basis for each row in section 2, after checking.
-4. How hard to check a parent's claim and a player's age.
-5. Whether to link visit records to 13 to 17-year-olds' accounts.
-6. A way to turn off statistics and remembered choices, or a recorded reason why not.
-7. Every `[TO DECIDE]` retention period, including unused accounts.
-8. How a child reports a worry, and who answers. Whether to name a helpline.
-9. Rules for nicknames, and what happens when they are broken.
-10. Whether to pay the ICO fee (after the self-assessment).
-11. Whether the Online Safety Act applies, or take advice, before GS19.
-12. Whether to ask some parents and children about the design.
-13. Whether to accept the remaining risks.
+4. *Decided:* how to check a parent, and that visits stay linked for players of 13 and over.
+5. *Approved with PR 4:* the statistics switch, how long things are kept, reporting a worry, and nickname rules.
+6. Whether to name a children's helpline.
+7. Whether to pay the ICO fee (after the self-assessment).
+8. Whether the Online Safety Act applies, or take advice, before GS19.
+9. Whether to ask some parents and children about the design.
+10. Whether to accept the remaining risks.
 
 ## 10. Sign-off
 

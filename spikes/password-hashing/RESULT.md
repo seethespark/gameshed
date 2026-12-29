@@ -1,6 +1,6 @@
-# GS3: password hashing and Neon on Vercel
+# GS3: password hashing on Vercel
 
-**Password hashing: answered. Database: waiting for one to exist.** Measured 29 December 2026 on a preview deployment in
+**Password hashing: answered. The Neon half was dropped,** as Nick is unlikely to use it (D19). Measured 29 December 2026 on a preview deployment in
 London (`lhr1`). The code has been thrown away.
 
 ## Password hashing
@@ -31,18 +31,12 @@ program held 524 MiB; it peaked at 588 MiB over the whole test.
 Vercel builds Go 1.26 (it chose 1.26.12 from `go.mod`) and downloads outside modules without any set-up. The build took 32
 seconds.
 
-## Not answered yet
+## For whichever database host is chosen (GS38)
 
-These need a Neon database, which only Nick can create:
+Not tested:
 
-- how long the first request takes when both the function and the database have been asleep
-- whether the connection pool behaves when an instance is paused and resumed
-
-**To test then, not proven:**
-
-- **Connections:** Neon's pooled address, and a pool of 1 or 2 per instance rather than `plinth`'s 8, as Neon advises for
-  Vercel.
-- **Settings:** re-read on the next request once a copy is over a minute old. No background timer, as a function may be
-  paused between requests.
-- **Migrations:** a separate command run by a person or a deploy step with the owner's credentials, never by the web server
-  as it starts.
+- how long the first request takes when the function has been asleep, and the database too if it can sleep
+- whether connections survive an instance being paused and resumed; start with a pool of 1 or 2 per instance
+- **settings:** re-read on the next request once a copy is over a minute old, with no background timer, as a function may be
+  paused between requests
+- **migrations:** a separate command with the owner's credentials, never the web server as it starts
