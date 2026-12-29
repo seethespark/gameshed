@@ -3,35 +3,30 @@
 What isn't built yet, in the order I propose. Ids are `GS` and a number, never reused. Sizes: S under a day, M a few days,
 L a week or more of agent and review time.
 
-### GS1 Phase 2 specification
-**Status:** in review · **Size:** M · **Plan:** stage 0 · **Branch:** `spec/gs1-phase-2` · **For:** person
-
-`spec.md`, `docs/data-design.md`, this backlog and the plan. **Done when** Nick has approved them, with the proposed decisions in `PROGRESS.md`.
-
-### GS2 Adopt the standard
-**Status:** todo · **Size:** M · **Plan:** stage 1 · **Waiting:** GS1 · **For:** agent.claude.sonnet
-
-`AGENTS.md`, `CLAUDE.md`, `Makefile`, `PR-REVIEW.md`, `graph.md`, and CI running lint, Go tests, `gitleaks` and a Playwright journey through the shed into each game. Bring the existing game tests (golf, moth, duck) into `make test`. `standards.md` is already here.
-
-### GS3 Spike: Neon and password hashing on Vercel
-**Status:** todo · **Size:** S · **Plan:** stage 1 · **Waiting:** GS1 · **For:** agent.claude.opus
-
-Answer in `spikes/vercel-neon/RESULT.md`: how long is a cold start with a database connection; does slow password hashing (64 MiB each) fit in a function, and how do settings refresh there; where do migrations run. Then throw the code away.
-
 ### GS4 Privacy: impact assessment and privacy pages
-**Status:** todo · **Size:** M · **Plan:** stage 1 · **Waiting:** GS1 · **For:** person
+**Status:** in progress · **Size:** M · **Plan:** stage 1 · **For:** person · **Branch:** `docs/gs4-privacy`
 
 Agent drafts the assessment against the Children's code, a child's privacy page and an adult's one. Nick reviews, decides on the ICO fee, and signs off. **Blocks any public account.**
 
 ### GS5 Server structure and database
-**Status:** todo · **Size:** L · **Plan:** stage 1 · **Waiting:** GS3 · **For:** agent.claude.opus
+**Status:** todo · **Size:** L · **Plan:** stage 1 · **For:** agent.claude.opus
 
-Split `main.go` into packages, with decisions as pure functions apart from I/O. Migrations, shadow logs, database roles, encrypted settings, error codes and UUIDv7 ids, all copied from `plinth` with their tests; a message catalogue; and test suites run against both memory and Postgres. `go run .` with no database must behave exactly as today. **Needs the data design approved.**
+`make db` starts PostgreSQL 18 in Docker. The `collect_data` setting and the command that turns it on, tested missing, unreadable and with no database: all mean off. Split `main.go` into packages, with decisions as pure functions apart from I/O. Migrations, shadow logs, database roles, encrypted settings, error codes and UUIDv7 ids, all copied from `plinth` with their tests; a message catalogue; and test suites run against both memory and Postgres. `go run .` with no database must behave exactly as today. **Needs the data design approved.**
+
+### GS35 Collect nothing unless told to
+**Status:** in review · **Size:** S · **Plan:** stage 1 · **For:** person · **Branch:** `feat/gs35-collect-nothing`
+
+Collecting is off, with the server and the browser both enforcing it, and the live privacy page. GS5 adds the setting that can turn it on.
+
+### GS38 Choose where the production database runs
+**Status:** todo · **Size:** S · **Plan:** stage 1 · **For:** person
+
+Needed before accounts go live, not before they are built. The always-on VM is one choice, with backups to arrange. Then measure how long the first request takes, and settle who runs migrations.
 
 ### GS6 Sign up and sign in with email
 **Status:** todo · **Size:** L · **Plan:** stage 2 · **Waiting:** GS5 · **For:** agent.claude.opus
 
-Accounts, sessions and password sign-in, starting from `plinth`'s `identity` and `account` (raising its 8-character minimum to 15): sign up, verify, sign in, reset, change password, sign out, delete account. Breached-password check, rate limits, origin checks, email sending from `gameshed.fun`. **Needs from Nick:** an email provider account. Drawn as part of the shed, not as a bolted-on form.
+Accounts, sessions and password sign-in, starting from `plinth`'s `identity` and `account` (raising its 8-character minimum to 15): sign up, verify, sign in, reset, change password, sign out, delete account. Breached-password check, rate limits, origin checks, nickname rules, email sending from `gameshed.fun`. Email goes through Postmark, starting from `plinth`'s `email`, with tracking off. **Needs from Nick, before it goes live:** a Postmark server for Game Shed, `gameshed.fun` verified as a sending domain, and its data processing agreement signed. Drawn as part of the shed, not as a bolted-on form.
 
 ### GS7 Google sign-in
 **Status:** todo · **Size:** S · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.sonnet
@@ -46,7 +41,7 @@ The `child` sign-in method, guardianship, the parent's page and the generated pa
 ### GS9 Roles, passkeys and the admin area
 **Status:** todo · **Size:** L · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.opus
 
-Roles, starting from `plinth`'s `rbac`, with an allow and deny test for every route; the bootstrap command; passkeys required for administrators; the `/admin` frame with Accounts, Roles, Settings and Audit.
+Roles, starting from `plinth`'s `rbac`, with an allow and deny test for every route; the bootstrap command; passkeys required for administrators, and again after 12 hours; the `/admin` frame with Accounts, Roles, Settings and Audit.
 
 ### GS10 Tiers and gates
 **Status:** todo · **Size:** M · **Plan:** stage 3 · **Waiting:** GS9 · **For:** agent.claude.opus
@@ -61,7 +56,7 @@ Family and staff groups, invitations, a group's tier, opening a gate to a group.
 ### GS12 The shared script and play time
 **Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS5 · **For:** agent.claude.sonnet
 
-`/lib/shed.js`, added to pages as they are served; visits, active time and ready time; daily totals; deletion after 90 days. Games must still work without it.
+`/lib/shed.js`, added to pages as they are served; visits, active time and ready time; the switch to turn statistics off; daily, weekly and monthly totals; deletion after 90 days. Games must still work without it.
 
 ### GS13 Errors
 **Status:** todo · **Size:** S · **Plan:** stage 4 · **Waiting:** GS12 · **For:** agent.claude.sonnet
@@ -88,8 +83,18 @@ Stars and ordering, and the shed's inside redrawn so that 1 to 30 games fit in a
 
 `standards.md` §6. Groups under five are suppressed and every call is audited.
 
+### GS37 The "Something's wrong" button
+**Status:** todo · **Size:** S · **Plan:** stage 4 · **Waiting:** GS8, GS9 · **For:** agent.claude.sonnet
+
+Fixed choices and no typing, telling the administrator and a child's parent. Must be in place before GS23.
+
+### GS36 Online Safety Act assessments
+**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS18 · **For:** person
+
+Agent drafts the illegal content risk assessment and children's access assessment from Ofcom's own guidance; Nick uses Ofcom's checking tool, reviews and signs. **Blocks multiplayer going live.**
+
 ### GS18 Multiplayer: move and revise the spec
-**Status:** todo · **Size:** S · **Plan:** stage 5 · **Waiting:** GS1 · **For:** agent.claude.opus
+**Status:** todo · **Size:** S · **Plan:** stage 5 · **For:** agent.claude.opus
 
 `roomservice/` becomes `multiplayer/`. Bring its spec into line with `spec.md` §10: accounts, family rooms and the binary format, byte by byte.
 
