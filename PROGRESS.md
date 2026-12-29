@@ -48,3 +48,4 @@ don't open to the public until GS4 is accepted.**
   0.1.0 with later edits of its own. Refresh this copy once the two are brought together.
 - **2026-12-29** Nick approved the spec, the data design and every proposed decision (PR 1). He also lets the lead agent review,
   accept and merge pull requests raised by its lower-cost sub-agents.
+- **2026-12-29** GS2 accepted and merged by the lead agent (PR 3), after rerunning lint, the Go tests and the browser tests.

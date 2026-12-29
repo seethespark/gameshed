@@ -3,11 +3,6 @@
 What isn't built yet, in the order I propose. Ids are `GS` and a number, never reused. Sizes: S under a day, M a few days,
 L a week or more of agent and review time.
 
-### GS2 Adopt the standard
-**Status:** in progress · **Size:** M · **Plan:** stage 1 · **For:** agent.claude.sonnet · **Branch:** `chore/gs2-adopt-standard`
-
-`AGENTS.md`, `CLAUDE.md`, `Makefile`, `PR-REVIEW.md`, `graph.md`, and CI running lint, Go tests, `gitleaks` and a Playwright journey through the shed into each game. Bring the existing game tests (golf, moth, duck) into `make test`. `standards.md` is already here.
-
 ### GS3 Spike: Neon and password hashing on Vercel
 **Status:** blocked · **Size:** S · **Plan:** stage 1 · **Waiting:** a Neon database in London, connected to the Vercel project · **For:** person · **Branch:** `spike/gs3-vercel-neon`
 
