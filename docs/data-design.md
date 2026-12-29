@@ -21,7 +21,7 @@ An account is a player. A sign-in method is one way of proving who they are, and
 | `nickname` | text | 1–24 characters, not unique. *Personal, indirect* |
 | `tier_id` | uuid | Their own tier. A group can lift it |
 | `is_active` | boolean | False can't sign in |
-| `last_signed_in_at` | timestamptz | |
+| `last_used_on` | date | The last day they visited while signed in. Set at most once a day |
 
 **`sign_in_method`**
 
@@ -176,14 +176,15 @@ when the person who made the room let them in. No ticket is given before that.
 | Visit records | 90 days |
 | Rooms | 30 days after they end |
 | Sign-in events | 90 days |
-| Unused accounts | Two years after the last sign-in, with a warning by email first. A child's goes with their parent's |
+| Unused accounts | One year after `last_used_on`, with a warning by email first. In a family, the latest of anyone's counts for all |
+| Sessions | 90 days after the last visit |
 | Used or expired links and invitations | 7 days |
 | Record of email sent | 90 days |
 | Errors | 90 days after last seen |
 | Concerns | Two years after they are resolved |
 | Change history (shadow logs) | Two years |
 | Backups | 30 days at most |
-| Daily, weekly and monthly totals | Kept: nothing personal in them |
+| Daily, weekly and monthly totals | Kept for good, so trends outlast the visits they came from: nothing personal in them |
 
 ## Database roles
 

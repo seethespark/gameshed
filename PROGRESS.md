@@ -42,6 +42,8 @@ don't open to the public until GS4 is accepted.**
 | D20 | Visits stay linked to accounts of players 13 and over | To see ongoing use. A code that changed daily was proposed and turned down | Nick, 2026-12-29 |
 | D21 | A verified email and a declaration are enough of a check on a parent | Little is held, and there is no chat | Nick, 2026-12-29 |
 | D22 | From the privacy review: a way to turn statistics off, the "Something's wrong" button, nickname rules, one short-lived Google cookie, reasons beside questions, and limits on how long everything is kept | | Proposed; approved by merging PR 4 |
+| D23 | Sessions last 90 days from the last visit. **Departs from the 30 days in `features.md`** | Low-risk site; people shouldn't have to keep signing in | Nick, 2026-12-29 |
+| D24 | Accounts nobody uses are deleted after one year, not two | | Nick, 2026-12-29 |
 
 ## Log
 

@@ -31,10 +31,10 @@ Contract with a child also depends on whether the child can make one. Nick decid
 
 | Data (tables) | Purpose | Proposed lawful basis | Kept |
 |---|---|---|---|
-| Account: nickname, tier, active flag, last sign-in (`account`) | Run the account; show a name to friends | Contract (13+); parent's consent (under 13) | Until deleted, then scrubbed within 30 days, logs included. Unused accounts: two years, with a warning first |
+| Account: nickname, tier, active flag, last day used (`account`) | Run the account; show a name to friends | Contract (13+); parent's consent (under 13) | Until deleted, then scrubbed within 30 days, logs included. Unused accounts: one year, with a warning first |
 | Email, password hash, Google identifier (`sign_in_method`) | Sign in, verify, reset. 13+ only for email and Google | Contract | As the account |
 | Child's username and passphrase hash (`sign_in_method`) | Sign in without an email address | Parent's consent | As the account |
-| Sessions (`session`) | Stay signed in | Contract | 30 days after last use, then deleted |
+| Sessions (`session`) | Stay signed in | Contract | 90 days after last use, then deleted |
 | Verify and reset links (`sign_in_token`) | Prove an email address; reset a password | Contract | Link works 48 hours or 1 hour; the row goes 7 days after |
 | Passkeys and recovery codes, administrators (`passkey`, `recovery_code`) | Protect the admin area | Legitimate interests (security) | As the account |
 | Sign-ins, failures, resets (`sign_in_event`). No IP or browser details | Spot attacks | Legitimate interests | 90 days |
@@ -54,7 +54,7 @@ Contract with a child also depends on whether the child can make one. Nick decid
 | IP addresses at the web and multiplayer servers | Deliver pages and messages; rate limits | Legitimate interests | [TO DECIDE: hosting and server log periods] |
 | Change history (`<table>_log` shadow logs). Password hashes are left out | Show who changed what | Legitimate interests | Two years; personal fields scrubbed with the record |
 | Complaints and data requests | Answer them | Legal obligation | [TO DECIDE] |
-| On the device only: sign-in cookie; creatures spotted in the shed; a note that you visited; mute, speed, best scores and progress in games | Keep you signed in; remember your choices and progress | See "Device storage" below | Cookie: 30 days, sliding. Others: until cleared |
+| On the device only: sign-in cookie; creatures spotted in the shed; a note that you visited; mute, speed, best scores and progress in games | Keep you signed in; remember your choices and progress | See "Device storage" below | Cookie: 90 days from the last visit. Others: until cleared |
 
 No birthday, location, real name (unless someone types one), photo or payment detail is asked for. Google sends a
 name; we will not store it. A nickname or a comment could still contain a real name.
@@ -254,7 +254,7 @@ in `spec.md` and `docs/data-design.md`, and are approved when PR 4 is merged.
 | D | *Turned down.* **Stop linking visits to accounts.** Use a code made from the account that changes every day, so we can count people in a day but not follow anyone from one day to the next. We don't know who is under 18, so this covers everyone | Section 4; decision 5 |
 | E | **Allow one short-lived cookie** during Google sign-in, deleted as soon as it finishes | Conflict 3 |
 | F | **One-line notes** where we ask for something, saying why | Conflict 5 |
-| G | **Fill the retention gaps:** unused accounts, two years, with a warning by email; used links, 7 days; email records, 90 days; errors, 90 days after last seen; change history, two years; backups, 30 days at most | Conflict 6 |
+| G | **Fill the retention gaps:** unused accounts, one year, with a warning by email; used links, 7 days; email records, 90 days; errors, 90 days after last seen; change history, two years; backups, 30 days at most | Conflict 6 |
 
 ### Decisions only Nick can make
 

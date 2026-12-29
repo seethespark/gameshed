@@ -36,12 +36,12 @@ Where we rely on consent, you can withdraw it. Deleting the child's account does
 |---|---|
 | Account, nickname, family | Until deleted, then scrubbed within 30 days |
 | Feedback | Two years, then the comment is scrubbed and the score kept |
-| Visit records | 90 days |
+| Visit records | 90 days. We keep the totals, which don't identify anyone |
 | Sign-in records | 90 days |
 | Game rooms | 30 days after they end. The game server's own copy lasts 7 days at most after everyone has left |
-| Staying signed in | 30 days after your last visit |
-| Totals with nobody identified | Kept |
-| Accounts nobody uses | Two years, with a warning by email first |
+| Staying signed in | 90 days after your last visit |
+| Totals by day, week and month, with nobody identified | Kept for good |
+| Accounts nobody uses | One year, with a warning by email first. If anyone in a family still plays, the family's accounts stay |
 | Records of email sent, and faults | 90 days |
 | History of changes, and worries reported | Two years |
 | Backups | 30 days at most |

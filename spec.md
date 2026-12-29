@@ -96,7 +96,9 @@ A game must work when `Shed` is missing.
 | **Player, 13 or over** | Email and password, or Google | Themselves |
 | **Child, under 13** | A username and passphrase. No email address | Their parent |
 
-- **Sessions last 30 days and slide,** so anyone who plays at least once a month stays signed in.
+- **Sessions last 90 days from the last visit,** so anyone who plays at least once in three months stays signed in.
+- **An account nobody uses is deleted after a year,** with a warning by email first. Playing while signed in counts as use,
+  not only signing in. A family's accounts are used if any one of them is, so a child who plays keeps the whole family.
 - **Sign-up** asks for an email, a password and a nickname, and asks plainly whether you are 13 or over. If not, it
   explains how a parent can set you up. No birthday is asked for or stored.
 - **Passwords** are at least 15 characters, with no other rules, checked against known breached passwords.
