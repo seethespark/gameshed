@@ -9,7 +9,7 @@
 // Hosts such as Vercel set PORT. The server then listens on that port and
 // serves the copies of the games built into the binary, not the disk.
 //
-// No information about anyone is collected unless COLLECT_DATA is "on".
+// It collects nothing about anyone: see collectNothing.
 package main
 
 import (
@@ -166,16 +166,9 @@ func main() {
 		handler = newHandler(builtIn, cacheHosted)
 	}
 
-	if collecting(os.Getenv("COLLECT_DATA")) {
-		log.Print("COLLECT_DATA is on, but nothing collects anything yet")
-	} else {
-		handler = collectNothing(handler)
-		log.Print("Collecting nothing about anyone (COLLECT_DATA is not on)")
-	}
-
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           handler,
+		Handler:           collectNothing(handler),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("Gameshed listening on %s", *addr)

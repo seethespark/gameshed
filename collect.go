@@ -5,15 +5,14 @@ import (
 	"net/http"
 )
 
-// collecting reports whether Game Shed may collect information about people.
-// It is off unless COLLECT_DATA is exactly "on", so a missing or mistyped value
-// collects nothing. Everything that stores or receives anything about a person
-// must ask this first: accounts, usage, errors, feedback, votes and multiplayer.
-func collecting(setting string) bool { return setting == "on" }
-
-// collectNothing makes the promise hold even if a page or a later feature gets it
-// wrong. The server accepts no data and sets no cookies, and the browser is told
-// to let pages send nothing: no fetches, sockets, beacons, forms or outside files.
+// collectNothing keeps the promise on the privacy page: nothing about anyone is
+// collected. It wraps everything, always, until there is a database to hold the
+// collect_data setting (GS5). From then on it is lifted only when that setting is
+// read and is true: no database, no row or any error means it stays.
+//
+// It holds even if a page or a later feature gets it wrong. The server accepts no
+// data and sets no cookies, and the browser is told to let pages send nothing: no
+// fetches, sockets, beacons, forms or outside files.
 func collectNothing(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {

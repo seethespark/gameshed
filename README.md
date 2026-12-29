@@ -22,7 +22,7 @@ Then open <http://localhost:8080>. To play on a phone on the same network, run `
 
 ## Collecting information
 
-The site collects nothing about anyone. It accepts no data, sets no cookies and tells browsers to block anything a page tries to send. Setting the environment variable `COLLECT_DATA` to exactly `on` lifts that; any other value, or none, keeps it. Leave it off until the privacy work (GS4) is signed off and any ICO fee is paid.
+The site collects nothing about anyone. It accepts no data, sets no cookies and tells browsers to block anything a page tries to send. Once there is a database, its `collect_data` setting can lift that; without one, or if the setting is missing or can't be read, nothing is collected. Leave it off until the privacy work (GS4) is signed off and any ICO fee is paid.
 
 ## Games
 

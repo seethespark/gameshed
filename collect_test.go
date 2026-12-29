@@ -8,16 +8,6 @@ import (
 	"testing"
 )
 
-func TestCollectingIsOffUnlessExactlyOn(t *testing.T) {
-	for setting, want := range map[string]bool{
-		"on": true, "": false, "off": false, "ON": false, "true": false, "1": false, " on": false, "yes": false,
-	} {
-		if got := collecting(setting); got != want {
-			t.Errorf("collecting(%q) = %v, want %v", setting, got, want)
-		}
-	}
-}
-
 func TestCollectNothing(t *testing.T) {
 	reached := false
 	greedy := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
