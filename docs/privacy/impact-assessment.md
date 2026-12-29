@@ -23,8 +23,8 @@ expects an assessment of the risks to children. Game Shed expects children, so i
 
 ## 2. The data
 
-**The lawful bases below are proposals.** [CHECK] UK GDPR Articles 6 and 8 and the ICO's lawful basis guidance were
-not read for this draft. The options usually weighed are consent, contract, legal obligation and legitimate interests.
+**The lawful bases below are proposals.** [CHECK] UK GDPR Article 6 and the ICO's lawful basis guidance were not read for
+this draft. The options usually weighed are consent, contract, legal obligation and legitimate interests.
 Contract with a child also depends on whether the child can make one. Nick decides (section 9).
 
 | Data (tables) | Purpose | Proposed lawful basis | Kept |
@@ -71,11 +71,11 @@ says no consent is needed where one applies. Those that matter here:
   to object. A company helping with this must act only for us, and we must say so. Tracking or profiling people is
   outside it.
 
-**Play statistics store nothing on the device.** They do use what the running page knows (time visible, recent input,
-load time, errors, browser family) and send it to us. The ICO's
-[page on what is covered](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/what-are-storage-and-access-technologies/)
-says the rules cover storing, or accessing information stored, on a device. It does not clearly settle our case.
-**Treat this as open.** The careful course is to explain the statistics and offer a free way to turn them off.
+**Play statistics store nothing on the device, but that doesn't take them outside the rules.** They use what the running
+page knows (time visible, recent input, load time, errors, browser family) and send it to us. Commentary on the 2025 Act
+says the rules now also cover information a device gives out by itself. [CHECK] the wording of
+[the amended regulation 6](https://www.legislation.gov.uk/uksi/2003/2426/regulation/6). **So plan as if they apply:** explain
+the statistics, and give everyone a free way to turn them off (section 9, proposal A).
 
 ## 3. Who sees it, and which companies process it
 
@@ -179,27 +179,33 @@ contact address and a simple written process. [CHECK] the Act's own text,
 
 ### Under-13s and consent
 
-The spec treats under-13s as needing a parent. [CHECK] We could not confirm the legal age from a primary source.
-[Section 9 of the Data Protection Act 2018](https://www.legislation.gov.uk/ukpga/2018/12/section/9) now shows as
-omitted. Read [UK GDPR Article 8](https://www.legislation.gov.uk/eur/2016/679/article/8), including what effort is
-needed to check that consent really comes from a parent.
+[UK GDPR Article 8](https://www.legislation.gov.uk/eur/2016/679/article/8) sets the age at **13**. Below that, someone with
+parental responsibility must give or authorise consent, and we must make **reasonable efforts to check** that they did,
+given the technology available. The government can now raise the age by regulations, to 16 at most, so the age should be a
+setting and not fixed in code.
+
+[TO DECIDE: is a verified email address and a declaration a reasonable effort here? The data is small, and there is no chat
+or contact with strangers, which supports a light check. It is still a judgement.]
 
 ### Online Safety Act 2023
 
-**Open question. It may well apply once friends can play together.**
+**It probably applies once friends can play together. Plan for it.**
 
-- [Section 55](https://www.legislation.gov.uk/ukpga/2023/50/section/55) counts as user-generated content what a user
-  generates, uploads or shares on a service and others may encounter. Nicknames and game moves may fit.
+- [Section 3](https://www.legislation.gov.uk/ukpga/2023/50/section/3) covers any internet service where something one user
+  generates or shares may be met by another. It doesn't matter how small a part of the service that is, or whether anyone
+  has yet done it.
+- Ofcom has published guidance for games. Law firms report that it counts players interacting through profiles, avatars,
+  objects and the game world, as well as chat
+  ([Wiggin](https://wiggin.co.uk/insight/online-safety-act-ofcom-publishes-guidance-for-online-video-games-industry/),
+  [Bird & Bird](https://mediawrites.twobirds.com/post/102lrmy/patch-notes-ofcom-releases-new-guidance-on-the-impact-of-osa-on-gaming-industry)).
+  [CHECK] Ofcom's own page was not opened.
+- The rules cover individuals and very small services too.
 - [Schedule 1, Part 1](https://www.legislation.gov.uk/ukpga/2023/50/schedule/1) exempts some services. The limited
-  functionality exemption (paragraph 4) covers comments and reviews on the provider's own content, sharing them,
-  reactions such as ratings, and identifying content that goes with those. It does **not** mention games, moves or
-  nicknames shown in a game. The other exemptions read (email, SMS, one-to-one voice, internal business, public
-  bodies, education) do not fit.
-- Having no chat does not by itself give an exemption on that text.
-- Stars and feedback alone are unlikely to matter: other players see no counts or comments.
-- [CHECK] Not read: the definition of a user-to-user service (section 3), the meaning of "content", and Ofcom's
-  guidance. If the Act applies, expect duties such as risk assessments, including about children. Settle this before
-  multiplayer is built (GS19).
+  functionality exemption (paragraph 4) covers comments, reviews and reactions to the provider's own content. It does not
+  mention games, moves or nicknames shown in a game. The others read do not fit.
+- Before multiplayer opens, expect to need: an illegal content risk assessment, a children's access assessment, a children's
+  risk assessment, a way to report and to complain, and clear terms. [CHECK] against Ofcom's guidance.
+- Today's site, with single-player games only, has nothing one user makes that another meets.
 
 ## 8. Conclusions
 
@@ -207,11 +213,11 @@ The design holds little data and avoids the biggest dangers: no chat, no strange
 It is **not ready for public accounts**. Still to do:
 
 1. Choose providers, sign their terms and settle transfers.
-2. Confirm lawful bases and the under-13 rule.
+2. Confirm lawful bases, and that the check on parents is enough.
 3. Set every missing retention period.
 4. Provide a contact address, a complaints process, and a way for children to report a worry.
-5. Settle the statistics question and the fee.
-6. Settle the Online Safety Act question before multiplayer.
+5. Give people a way to turn statistics off, and settle the fee.
+6. Do the Online Safety Act assessments before multiplayer opens.
 
 No remaining risk has been judged high. Several are medium, and Nick must decide whether to accept them. [CHECK] If
 a high risk remains that cannot be reduced, the ICO may need to be consulted first.
@@ -231,7 +237,23 @@ The spec is unchanged. These need a decision.
 5. **Short notes at the point of use** (code standard 4) are not in the spec.
 6. **Retention.** Several tables have no period. "Daily totals are kept" is fine only if nobody can be picked out.
 
-## 9. Decisions only Nick can make
+## 9. Proposals and decisions
+
+### Proposed changes to the spec
+
+Suggested by the lead agent. Nothing changes until Nick agrees.
+
+| | Proposal | Answers |
+|---|---|---|
+| A | **An off switch for statistics** on the privacy page, for everyone, signed in or not. The choice is remembered on the device and for nothing else | Conflicts 1 and 2 |
+| B | **A "Something's wrong" button** in every room and on the shed. Fixed choices and no typing: a bad name, someone I don't know, something else. It goes to the administrator, and to the parent if the player is under 13 | Conflict 4; standard 15; Online Safety Act |
+| C | **Nickname rules:** a blocked-word list, and administrators can reset a name | Standard 6 |
+| D | **Stop linking visits to accounts.** Use a code made from the account that changes every day, so we can count people in a day but not follow anyone from one day to the next. We don't know who is under 18, so this covers everyone | Section 4; decision 5 |
+| E | **Allow one short-lived cookie** during Google sign-in, deleted as soon as it finishes | Conflict 3 |
+| F | **One-line notes** where we ask for something, saying why | Conflict 5 |
+| G | **Fill the retention gaps:** unused accounts, two years, with a warning by email; used links, 7 days; email records, 90 days; errors, 90 days after last seen; change history, two years; backups, 30 days at most | Conflict 6 |
+
+### Decisions only Nick can make
 
 1. Controller name, postal address and contact address to publish.
 2. Email provider, virtual machine host and region, database region, AI triage provider.
