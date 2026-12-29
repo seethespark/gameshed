@@ -299,6 +299,24 @@ svg { display: block; overflow: visible; }
 .hanging .leg { animation-duration: .7s; }
 .thread { position: absolute; left: 50%; bottom: 55%; width: 2px; z-index: -1; height: 1000px; margin-left: -1px; background: #f4eede; }
 
+/* Exactly five games: three shelves of two, with the slate standing in the sixth place. */
+.inside:has(li:nth-child(5):last-child) { --row: calc((100cqh - 60 * var(--u)) / 3); --art-h: calc(var(--row) - 43px); }
+.inside:has(li:nth-child(5):last-child) .lantern { height: calc(28 * var(--u)); overflow: visible; }
+.inside:has(li:nth-child(5):last-child) .lantern svg { height: calc(56 * var(--u)); }
+.inside:has(li:nth-child(5):last-child) .darts { display: none; }
+.inside:has(li:nth-child(5):last-child) .shelves {
+  justify-content: flex-start; align-content: flex-start; row-gap: 0; padding-top: 0; padding-bottom: 0;
+  overflow: hidden; mask-image: none;
+}
+.inside:has(li:nth-child(5):last-child) .shelves li { height: var(--row); }
+.inside:has(li:nth-child(5):last-child) .shelves li:last-child::after { right: -100%; }
+.inside:has(li:nth-child(5):last-child) .hero img { min-height: 0; }
+.inside:has(li:nth-child(5):last-child) .hero span { white-space: nowrap; font-size: min(16px, 4.6cqw); }
+.inside:has(li:nth-child(5):last-child) .floor { height: calc(32 * var(--u)); z-index: 2; }
+.inside:has(li:nth-child(5):last-child) .slate {
+  display: block; width: min(43cqw, calc((var(--row) - 24px) * 1.75)); left: auto; right: 3cqw; bottom: calc(100% + 13px);
+}
+
 .dust { position: absolute; z-index: 7; }
 .dust svg { width: 100%; height: auto; }
 

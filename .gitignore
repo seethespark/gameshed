@@ -35,3 +35,7 @@ go.work.sum
 
 # Vercel project link and build output
 .vercel
+
+# Duck Face training leftovers
+duckface/scratch/
+duckface/training/*.so
