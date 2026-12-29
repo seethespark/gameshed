@@ -16,7 +16,7 @@ games are good. Visitors will still play free games without an account.
 
 The controller is Nick Whiteley. The address is on the privacy page.
 
-**Nothing is collected yet.** `COLLECT_DATA` is off and stays off until this assessment is signed (GS35).
+**Nothing is collected yet.** The `collect_data` setting will be off, and stays off until this assessment is signed (GS35).
 
 **Why we do this assessment.** The ICO's Children's code applies to online services likely to be accessed by
 children. Its [standard 2](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/childrens-code-guidance-and-resources/age-appropriate-design-a-code-of-practice-for-online-services/code-standards/)

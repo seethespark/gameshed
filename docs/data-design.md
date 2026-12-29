@@ -64,6 +64,7 @@ if unknown), `kind`, `occurred_at`. No address or browser details, and never the
 ### Settings and email
 
 **`setting`**: `setting_key` (key), `value_encrypted`, `is_secret`. AES-256-GCM. Values are excluded from the log.
+`collect_data` is one of these, and is off unless its row can be read and says otherwise.
 
 **`email_sent`**: `email_sent_id`, `account_id`, `template`, `provider_reference`, `sent_at`. Not the address or contents.
 

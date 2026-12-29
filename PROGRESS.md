@@ -37,7 +37,7 @@ don't open to the public until GS4 is accepted.**
 | D15 | The site is `gameshed.fun`. The multiplayer service runs on an always-on VM | | Nick, 2026-12-29 |
 | D16 | 13 to 17-year-olds can play with friends. Under-13s can with their parent's agreement | | Nick, 2026-12-29 |
 | D17 | "Friends" means people sent a link and let in by whoever made the room. No friends list | Gives D16 real meaning without keeping a record of who children know | Nick, 2026-12-29 (approved) |
-| D18 | `COLLECT_DATA`: nothing about anyone is collected unless it is `on`. **An environment variable, not a setting** | Nick has no ICO registration yet. It must hold without a database, and not be changeable from inside the site | Nick, 2026-12-29 |
+| D18 | Nothing about anyone is collected unless the `collect_data` setting is on. Missing or unreadable means off | Nick has no ICO registration yet. A setting in the database, as `standards.md` §3 asks; an environment variable was tried first and dropped | Nick, 2026-12-29 |
 | D19 | PostgreSQL in local Docker for now. Neon unlikely; production host undecided. **Departs from the default stack** | | Nick, 2026-12-29 |
 | D20 | Visits stay linked to accounts of players 13 and over | To see ongoing use. A code that changed daily was proposed and turned down | Nick, 2026-12-29 |
 | D21 | A verified email and a declaration are enough of a check on a parent | Little is held, and there is no chat | Nick, 2026-12-29 |

@@ -38,7 +38,7 @@ games are good. It must stay what it is now: open the door, pick a game, play wi
   the site alone and is never sent to the service.
 - **The database** is PostgreSQL 18 in Docker on the developer's machine for now. Where it runs in production isn't decided,
   so nothing may rely on one provider: an ordinary connection address is all the server needs.
-- **Environment variables:** `APP_ENV`, `DATABASE_URL`, `ENCRYPTION_KEY`, `COLLECT_DATA`, plus `PORT` from the host. All else is a
+- **Environment variables:** `APP_ENV`, `DATABASE_URL`, `ENCRYPTION_KEY`, plus `PORT` from the host. All else is a
   setting in the database.
 
 **With no `DATABASE_URL`** the server runs as it does today: every game open, no accounts. `go run .` stays enough to
@@ -49,14 +49,21 @@ instance uses each game's declared default. Sign-in and anything behind a tier o
 
 ### Collecting nothing
 
-**`COLLECT_DATA` is off unless it is exactly `on`.** While it is off, nothing about any person is stored or received: no
+**The `collect_data` setting is off by default.** While it is off, nothing about any person is stored or received: no
 sign-up, sign-in, statistics, error reports, feedback, votes or multiplayer, and no cookies. The server refuses anything
 but plain page requests, and tells browsers to block anything a page tries to send. The shed and every free game work as
 usual, and `/privacy` says that we collect nothing.
 
-It is an environment variable, not a setting or a gate, so that it holds when the database is down and nobody can change
-it from inside the site. It goes on only when Nick has registered with the ICO, if he needs to, and signed off GS4. New
-features are tested with it both on and off. On a developer's machine it may be on, with made-up people only.
+- **It is a setting in the database, like every other.** No database, no such row, or any error reading it all mean off, so
+  a fault can only ever make us collect less.
+- **Turning it on takes a command** run with deployment credentials, like the one that makes the first administrator. It
+  can't be done from the site, as nobody can sign in while it is off.
+- **An administrator can turn it off** from the Settings page. That signs everyone out, administrators included. Nothing
+  new is collected, and what is already held stays until it is deleted.
+- **A change takes up to a minute** to reach every running copy of the server.
+
+It goes on only when Nick has registered with the ICO, if he needs to, and signed off GS4. New features are tested with it
+both on and off. On a developer's machine it may be on, with made-up people only.
 
 ### What a game is
 
