@@ -69,7 +69,9 @@ their email address. **If you delete your own account, your children's accounts 
 ## Who else handles data
 
 - **Vercel** hosts the website. The database is run by [TO DECIDE: host].
-- An email company sends verification and reset messages: [TO DECIDE].
+- **Postmark** (ActiveCampaign, in the United States) sends our emails. It sees your address and the message, and keeps a
+  copy for 45 days. If an email to you bounces, it keeps your address so that it doesn't try again. We don't track
+  whether you open an email or follow a link. Children have no email address, so it holds nothing about them.
 - A server company runs multiplayer: [TO DECIDE].
 - **Google**, only if you choose to sign in with it.
 - **Have I Been Pwned** checks for leaked passwords. It gets only the first five characters of a scrambled form of

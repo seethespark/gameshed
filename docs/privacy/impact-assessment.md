@@ -89,7 +89,7 @@ the statistics, and give everyone a free way to turn them off (section 9, propos
 | Triage software agents | Counts, error groups and redacted comments through the Insights API | GS17. [TO DECIDE: which AI company runs them, and its terms] |
 | Vercel | Hosts the web server (London region). Handles every request, including IP addresses | [TO DECIDE: contract, log period, where data goes] |
 | Database host | Holds everything in section 2 | [TO DECIDE: host, contract, region] (GS38) |
-| Email provider | Email address and message | [TO DECIDE: provider] |
+| Postmark (ActiveCampaign, LLC) | Email address and message, for players of 13 and over. Never a child's | Data is held in the US ([marketplace listing](https://slack.com/marketplace/A8LSJN934-postmark-bot)). [Messages kept 45 days](https://postmarkapp.com/euprivacy); bounced addresses indefinitely. ActiveCampaign [offers the UK Addendum](https://www.activecampaign.com/legal/gdpr-updates/privacy-shield) with its data processing agreement, which **Nick must sign**. [CHECK] that the agreement in force covers Postmark |
 | Virtual machine host | Runs multiplayer: nicknames, moves, IP addresses | [TO DECIDE: host and country] |
 | Google | Only if someone chooses Google sign-in. They learn that the person signed in to Game Shed | GS7 |
 | Have I Been Pwned (range API) | Only the first five characters of a password hash. No email, name or full hash. Its server sees our server's address | GS6 |
@@ -259,7 +259,7 @@ in `spec.md` and `docs/data-design.md`, and are approved when PR 4 is merged.
 ### Decisions only Nick can make
 
 1. An email address to publish beside the postal one. The ICO expects complaints to be easy to make.
-2. Email provider, virtual machine host, database host, regions, and AI triage provider.
+2. Virtual machine host, database host, regions, and AI triage provider.
 3. Lawful basis for each row in section 2, after checking.
 4. *Decided:* how to check a parent, and that visits stay linked for players of 13 and over.
 5. *Approved with PR 4:* the statistics switch, how long things are kept, reporting a worry, and nickname rules.

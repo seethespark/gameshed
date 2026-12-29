@@ -26,7 +26,7 @@ Needed before accounts go live, not before they are built. The always-on VM is o
 ### GS6 Sign up and sign in with email
 **Status:** todo · **Size:** L · **Plan:** stage 2 · **Waiting:** GS5 · **For:** agent.claude.opus
 
-Accounts, sessions and password sign-in, starting from `plinth`'s `identity` and `account` (raising its 8-character minimum to 15): sign up, verify, sign in, reset, change password, sign out, delete account. Breached-password check, rate limits, origin checks, nickname rules, email sending from `gameshed.fun`. **Needs from Nick:** an email provider account. Drawn as part of the shed, not as a bolted-on form.
+Accounts, sessions and password sign-in, starting from `plinth`'s `identity` and `account` (raising its 8-character minimum to 15): sign up, verify, sign in, reset, change password, sign out, delete account. Breached-password check, rate limits, origin checks, nickname rules, email sending from `gameshed.fun`. Email goes through Postmark, starting from `plinth`'s `email`, with tracking off. **Needs from Nick, before it goes live:** a Postmark server for Game Shed, `gameshed.fun` verified as a sending domain, and its data processing agreement signed. Drawn as part of the shed, not as a bolted-on form.
 
 ### GS7 Google sign-in
 **Status:** todo · **Size:** S · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.sonnet

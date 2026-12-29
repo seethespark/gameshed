@@ -44,6 +44,7 @@ don't open to the public until GS4 is accepted.**
 | D22 | From the privacy review: a way to turn statistics off, the "Something's wrong" button, nickname rules, one short-lived Google cookie, reasons beside questions, and limits on how long everything is kept | | Proposed; approved by merging PR 4 |
 | D23 | Sessions last 90 days from the last visit. **Departs from the 30 days in `features.md`** | Low-risk site; people shouldn't have to keep signing in | Nick, 2026-12-29 |
 | D24 | Accounts nobody uses are deleted after one year, not two | | Nick, 2026-12-29 |
+| D25 | Email goes through Postmark, with open and click tracking off | Nick already uses it, and `features.md` names it | Nick, 2026-12-29 |
 
 ## Log
 

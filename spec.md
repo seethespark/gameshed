@@ -105,7 +105,9 @@ A game must work when `Shed` is missing.
 - **A line beside each question** says why we ask it.
 - **Nicknames** are the only name anyone else sees. A blocked-word list applies, and administrators can reset one. They needn't be unique, and we say not to use a full name. Everyone
   chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it.
-- **Email** is used for verifying an address and resetting a password. Nothing else, unless someone asks for it.
+- **Email** goes through Postmark, and only to verify an address, reset a password or warn that an unused account will be
+  deleted. Postmark's open and click tracking stay off. Its token is a setting; with none, links are written to the log on a
+  developer's machine and nothing is sent anywhere else.
 
 ### Children
 
@@ -329,4 +331,4 @@ Each gets its own spec before it is built.
 ## 14. Open questions
 
 None block approval. Nick answered the first four on 29 December 2026; see D13 to D16 in `PROGRESS.md`. Still to come, when
-their items start: a Google OAuth client (GS7), an email sender for `gameshed.fun` (GS6) and the VM itself (GS21).
+their items start: a Google OAuth client (GS7), `gameshed.fun` set up in Postmark (GS6) and the VM itself (GS21).
