@@ -6,17 +6,17 @@ L a week or more of agent and review time.
 ### GS1 Phase 2 specification
 **Status:** in review · **Size:** M · **Plan:** stage 0 · **Branch:** `spec/gs1-phase-2` · **For:** person
 
-`spec.md`, `docs/data-design.md`, this backlog and the plan. **Done when** Nick has settled the open questions (`spec.md` §14) and the proposed decisions in `PROGRESS.md`.
+`spec.md`, `docs/data-design.md`, this backlog and the plan. **Done when** Nick has approved them, with the proposed decisions in `PROGRESS.md`.
 
 ### GS2 Adopt the standard
 **Status:** todo · **Size:** M · **Plan:** stage 1 · **Waiting:** GS1 · **For:** agent.claude.sonnet
 
-`AGENTS.md`, `CLAUDE.md`, `Makefile`, `PR-REVIEW.md`, `graph.md`, and CI running lint, Go tests, `gitleaks` and a Playwright journey through the shed into each game. Bring the existing game tests (golf, moth, duck) into `make test`. `standards.md` waits on `spec.md` §14.1.
+`AGENTS.md`, `CLAUDE.md`, `Makefile`, `PR-REVIEW.md`, `graph.md`, and CI running lint, Go tests, `gitleaks` and a Playwright journey through the shed into each game. Bring the existing game tests (golf, moth, duck) into `make test`. `standards.md` is already here.
 
-### GS3 Spike: Go 1.26, plinth and Neon on Vercel
+### GS3 Spike: Neon and password hashing on Vercel
 **Status:** todo · **Size:** S · **Plan:** stage 1 · **Waiting:** GS1 · **For:** agent.claude.opus
 
-Answer in `spikes/vercel-plinth/RESULT.md`: does Vercel build a Go 1.26 module that imports `plinth`; how long is a cold start with a database connection; what happens to settings refresh and slow password hashing (64 MiB each) in a function; where do migrations run. Then throw the code away.
+Answer in `spikes/vercel-neon/RESULT.md`: how long is a cold start with a database connection; does slow password hashing (64 MiB each) fit in a function, and how do settings refresh there; where do migrations run. Then throw the code away.
 
 ### GS4 Privacy: impact assessment and privacy pages
 **Status:** todo · **Size:** M · **Plan:** stage 1 · **Waiting:** GS1 · **For:** person
@@ -26,27 +26,27 @@ Agent drafts the assessment against the Children's code, a child's privacy page 
 ### GS5 Server structure and database
 **Status:** todo · **Size:** L · **Plan:** stage 1 · **Waiting:** GS3 · **For:** agent.claude.opus
 
-Split `main.go` into packages, with decisions as pure functions apart from I/O. Migrations, database roles, settings, message catalogue, error codes. `go run .` with no database must behave exactly as today. **Needs the data design approved.**
+Split `main.go` into packages, with decisions as pure functions apart from I/O. Migrations, shadow logs, database roles, encrypted settings, error codes and UUIDv7 ids, all copied from `plinth` with their tests; a message catalogue; and test suites run against both memory and Postgres. `go run .` with no database must behave exactly as today. **Needs the data design approved.**
 
 ### GS6 Sign up and sign in with email
 **Status:** todo · **Size:** L · **Plan:** stage 2 · **Waiting:** GS5 · **For:** agent.claude.opus
 
-`plinth` identity and accounts: sign up, verify, sign in, reset, change password, sign out, delete account. Breached-password check, rate limits, origin checks. Drawn as part of the shed, not as a bolted-on form.
+Accounts, sessions and password sign-in, starting from `plinth`'s `identity` and `account` (raising its 8-character minimum to 15): sign up, verify, sign in, reset, change password, sign out, delete account. Breached-password check, rate limits, origin checks, email sending from `gameshed.fun`. **Needs from Nick:** an email provider account. Drawn as part of the shed, not as a bolted-on form.
 
 ### GS7 Google sign-in
 **Status:** todo · **Size:** S · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.sonnet
 
-`plinth` §12.1. The button is hidden until the credentials are set. **Needs from Nick:** a Google OAuth client.
+Copied from `plinth`: PKCE, state and nonce, matched on Google's subject, with safe linking to an existing account. The button is hidden until the credentials are set. **Needs from Nick:** a Google OAuth client.
 
 ### GS8 Families and children's logins
 **Status:** todo · **Size:** L · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.opus
 
-The `child` identity provider, guardianship, the parent's page and the generated passphrase (`spec.md` §3).
+The `child` sign-in method, guardianship, the parent's page and the generated passphrase (`spec.md` §3).
 
 ### GS9 Roles, passkeys and the admin area
 **Status:** todo · **Size:** L · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.opus
 
-`plinth` roles with an allow and deny test for every route; the bootstrap command; passkeys required for administrators; the `/admin` frame with Accounts, Roles, Settings and Audit.
+Roles, starting from `plinth`'s `rbac`, with an allow and deny test for every route; the bootstrap command; passkeys required for administrators; the `/admin` frame with Accounts, Roles, Settings and Audit.
 
 ### GS10 Tiers and gates
 **Status:** todo · **Size:** M · **Plan:** stage 3 · **Waiting:** GS9 · **For:** agent.claude.opus
@@ -101,12 +101,12 @@ The service in memory, tested with the race detector.
 ### GS20 Multiplayer: tickets and room records
 **Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS19, GS8 · **For:** agent.claude.opus
 
-Both servers, sharing test vectors. The family rule for children is enforced here.
+Both servers, sharing test vectors. The room's maker lets each friend in, and the rules for under-13s are enforced here.
 
 ### GS21 Multiplayer: saving, restarts and limits
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS19 · **For:** agent.claude.opus
 
-Planned and crash restarts, every limit, a load test, and deployment. **Needs from Nick:** a VM and an address.
+Planned and crash restarts, every limit, a load test, and deployment. Runs at `play.gameshed.fun`. **Needs from Nick:** the VM.
 
 ### GS22 Multiplayer: the browser library
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS20 · **For:** agent.claude.opus

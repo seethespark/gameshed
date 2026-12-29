@@ -24,14 +24,18 @@ games are good. It must stay what it is now: open the door, pick a game, play wi
  Browser ──── pages, /api ────▶ Go web server (Vercel) ────▶ Postgres (Neon)
     │                                    │
     │                                    └─ signs multiplayer tickets
-    └──────── WebSocket + ticket ──▶ Multiplayer service (Go, one small VM)
+    └──────── WebSocket + ticket ──▶ Multiplayer service (Go, one always-on VM)
 ```
 
 - **Everything on the server is Go,** including the sign-in, account and admin pages, rendered with `html/template`.
-- **Shared parts come from [`plinth`](https://github.com/nickwhiteley/plinth):** identity, accounts, sessions, roles,
-  tiers, flags, settings, email and shadow logs. We don't add WorkOS or anything like it: `plinth` already does this,
-  and a paid outside service would hold children's data.
+- **Sign-in, roles, gates and settings are Game Shed's own code,** in small packages under `internal/`, built to the
+  standard's `features.md`. Tested code is copied from [`plinth`](https://github.com/nickwhiteley/plinth) v0.6.0 where it
+  fits, with its tests, and is ours from then on. `plinth` is being discontinued, so nothing imports it. Passkeys, which it
+  never had, come from the maintained `go-webauthn` library.
+- **Not WorkOS.** It identifies every user by email address, and children here have none. It would also hold their data.
 - **The multiplayer service** keeps its own Go module and deploys separately. It never touches the database.
+- **Addresses:** the site is `gameshed.fun` and the multiplayer service `play.gameshed.fun`. The sign-in cookie belongs to
+  the site alone and is never sent to the service.
 - **Environment variables:** `APP_ENV`, `DATABASE_URL`, `ENCRYPTION_KEY`, plus `PORT` from the host. All else is a
   setting in the database.
 
@@ -77,8 +81,7 @@ A game must work when `Shed` is missing.
   explains how a parent can set you up. No birthday is asked for or stored.
 - **Passwords** are at least 15 characters, with no other rules, checked against known breached passwords.
 - **Nicknames** are the only name anyone else sees. They needn't be unique, and we say not to use a full name. Everyone
-  chooses one; until then they are "New player". Left alone, `plinth` would use the name from Google or the start of the
-  email address, which would show strangers a real name.
+  chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it.
 - **Email** is used for verifying an address and resetting a password. Nothing else, unless someone asks for it.
 
 ### Children
@@ -87,14 +90,13 @@ A parent is any adult with a verified email who says they are 18 or over and hol
 
 - **Creating:** the parent picks a nickname and a username. We generate a passphrase of four plain words
   (`otter-lantern-biscuit-moss`), shown once, which the parent can replace at any time.
-- **The parent can** rename, reset the passphrase, sign the child out everywhere, allow or stop playing with people
+- **The parent can** rename, reset the passphrase, sign the child out everywhere, allow or stop playing with friends
   outside the family, download what we hold, and delete the account.
 - **The child is told** what their parent can see and do.
 - **At 13** nothing changes by itself. The parent can hand the account over by adding the young person's email.
 - **Deleting the parent's account** deletes their children's accounts too, after saying so.
 
-`plinth` requires every profile to have an email address. Child accounts store `<account id>@child.invalid`, which can
-never receive mail, and the mailer refuses that domain. See decision D6.
+A child's account has no email address anywhere, not even a made-up one.
 
 ### What everyone gets, because some of them are children
 
@@ -112,7 +114,7 @@ whether an ICO fee is due (GS4). I can draft them; you decide and sign them off.
 
 ## 4. Roles
 
-Two, as `plinth` system roles:
+Two to start with. Roles are data, so more can be added without a release:
 
 | Role | Can |
 |---|---|
@@ -123,8 +125,7 @@ Permissions: `accounts.manage`, `roles.assign`, `roles.manage`, `gates.manage`, 
 `usage.read`, `feedback.read`, `votes.read`, `errors.read`, `audit.read`, `insights.read`.
 
 - Every route declares its permission. Anything you may not see is "not found", never "forbidden".
-- **Administrators must use a passkey** as well as signing in. `plinth` has none yet, so GS9 builds it, and the admin area
-  doesn't go live without it.
+- **Administrators must use a passkey** as well as signing in. The admin area doesn't go live without it (GS9).
 - The first administrator is made by a command run with deployment credentials.
 - Administrators can't sign in as someone else.
 
@@ -209,7 +210,10 @@ The room service in `roomservice/SPEC.md` is renamed the **multiplayer service**
 stands, with these changes:
 
 - **Signed-in players only.** The web server records each room, so it knows who made it before issuing a ticket.
-- **Children play within their family** unless their parent allows more. Rooms are joined by link only and never listed.
+- **Friends only.** Rooms are never listed and there is no matching with strangers. You send friends a link, and **the
+  person who made the room lets each one in** by nickname, so a link that gets passed on doesn't admit a stranger.
+- **Who can play with friends:** anyone 13 or over. A child under 13 can once their parent agrees; until then, only
+  with their own family. The rule applies both to rooms they make and to rooms they join.
 - **Binary messages, not JSON.** One header byte for type and seat, then variable-length numbers, then the game's own
   bytes. **Budgets, with overhead:** an action at most 32 bytes, controls at most 16, a Helium High sky at most 512
   (2,500 as JSON today). A test fails if a game goes over.
@@ -219,7 +223,7 @@ stands, with these changes:
 
 `Shed.multiplayer` holds everything games have in common, so a new game writes only its own rules:
 
-- a lobby: create a room, copy the link, see who's here, start
+- a lobby: create a room, copy the link, let friends in, start
 - joining, reconnecting and the "waiting for…" screen
 - actions in the same order for everyone, newest-wins updates, and snapshots
 - helpers to pack numbers small
@@ -286,9 +290,5 @@ Each gets its own spec before it is built.
 
 ## 14. Open questions
 
-1. **`standards.md` can't go in this repo yet.** It belongs here, but this repo is public and `standards` is private.
-   Make that public, or make this private?
-2. **Hosting for the multiplayer service:** which provider, and what address?
-3. **The site's own domain name.** Google sign-in, email and passkeys all need it settled first.
-4. **Should a 13 to 17-year-old be able to play with anyone holding a room link?** The draft says yes, since links are
-   shared privately and there is no chat.
+None block approval. Nick answered the first four on 29 December 2026; see D13 to D16 in `PROGRESS.md`. Still to come, when
+their items start: a Google OAuth client (GS7), an email sender for `gameshed.fun` (GS6) and the VM itself (GS21).

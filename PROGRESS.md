@@ -25,16 +25,24 @@ don't open to the public until GS4 is accepted.**
 | D2 | Children get logins of their own, made by a parent | | Nick, 2026-12-29 |
 | D3 | Visitors can play free games without an account | | Nick, 2026-12-29 |
 | D4 | Work goes through branches and pull requests on GitHub | `standards.md` §5 | Nick, 2026-12-29 |
-| D5 | Use `plinth`, not WorkOS | It is the standard's reference for all of this. No cost per user, and no third party holding children's data | Proposed |
-| D6 | Child accounts store an address at `child.invalid` | `plinth` requires an email. The clean fix is a `plinth` change to make it optional; this avoids waiting for it | Proposed |
+| D5 | Sign-in, roles, gates and settings live in this repo, built to `features.md`, starting from code copied out of `plinth`. Not WorkOS | WorkOS identifies users by email address, and children have none | Proposed |
+| D6 | Child accounts have no email address at all | We don't need one, so we don't ask | Proposed |
 | D7 | No tenants. **Departs from "multi-tenant from day one"** | Game Shed is one place for the public. Groups give access; they don't separate data | Proposed |
-| D8 | `plinth` is imported as a module, not copied. **Departs from "copy reference code"** | It is public, tagged, and mostly security code that should be fixed everywhere at once. Furniture Magic does the same | Proposed |
-| D9 | Passwords are at least 15 characters, though `plinth` allows 8 | Follows `features.md`. Checked in Game Shed until `plinth` catches up | Proposed |
+| D9 | Passwords are at least 15 characters | Follows `features.md` | Proposed |
 | D10 | Visit records are really deleted after 90 days. **Departs from logical deletes** | Keeping them serves nobody and is a risk to children | Proposed |
 | D11 | Signed-out visitors are counted as visits, not people | Counting people would mean tracking them | Proposed |
 | D12 | `/insights/v1` ships in stage 4, not with the first release | It needs the data first | Proposed |
+| D13 | Don't depend on `plinth`. Its code and design may be copied | It is being discontinued | Nick, 2026-12-29 |
+| D14 | `standards.md` is copied into this public repo | | Nick, 2026-12-29 |
+| D15 | The site is `gameshed.fun`. The multiplayer service runs on an always-on VM | | Nick, 2026-12-29 |
+| D16 | 13 to 17-year-olds can play with friends. Under-13s can with their parent's agreement | | Nick, 2026-12-29 |
+| D17 | "Friends" means people sent a link and let in by whoever made the room. No friends list | Gives D16 real meaning without keeping a record of who children know | Proposed |
 
 ## Log
 
 - **2026-12-29** Phase 1 finished before the standard was adopted, so it has no item history. Its specs are in each
   game's folder.
+- **2026-12-29** D8 (import `plinth`) was withdrawn before approval, replaced by D13. `features.md` still names `plinth` as its
+  reference and will need changing in `standards`.
+- **2026-12-29** `standards.md` was copied from the 0.1.1 on Nick's machine, which isn't released. GitHub has a different
+  0.1.0 with later edits of its own. Refresh this copy once the two are brought together.

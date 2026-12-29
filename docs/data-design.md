@@ -2,34 +2,74 @@
 
 **Status:** draft. A person must approve this before the first migration is written (`standards.md` §3).
 
-PostgreSQL 18, and `plinth` v0.6.0 or later: from its migration 0009, sessions survive the database going to sleep.
-`plinth`'s tables are used as they are and never altered. Game Shed adds the tables below in the same
-schema, with `plinth`'s conventions: UUIDv7 keys, `created_at` and `deleted_at` on every table, `updated_at` set by
-trigger, a shadow log unless marked exempt, a comment on every column, and logical deletes that scrub personal data.
+PostgreSQL 18. Conventions are the standard's: UUIDv7 keys named after their table, `created_at` and `deleted_at` on every
+table, `updated_at` set by trigger, a shadow log unless marked exempt, a comment on every column, and logical deletes that
+scrub personal data.
 
-Keys follow the standard and are named after their table. (`plinth`'s own tables use `id`.)
+The shadow-log migrations are copied from `plinth`. The tables below are Game Shed's own: `plinth`'s accounts insist on an
+email address, and its flags know nothing of groups or visitors.
 
-## From `plinth`
+### Accounts and signing in
 
-| Tables | For |
-|---|---|
-| `local_identity`, `identity_token`, `session` | Email, password and Google sign-in |
-| `account`, `account_profile` | Every player. `display_name` holds the nickname |
-| `tier`, `feature_flag`, `account_flag` | Tiers, gates, and allowing or blocking one account |
-| `system_role`, `system_permission` and their links | Roles |
-| `app_setting`, `communication_log` | Settings; email sent |
+An account is a player. A sign-in method is one way of proving who they are, and an account can have several.
 
-## Added by Game Shed
-
-### Children and families
-
-**`child_sign_in`**: a child's username and passphrase. A second identity provider beside `plinth`'s, issuer `child`.
+**`account`**
 
 | Column | Type | Notes |
 |---|---|---|
-| `child_sign_in_id` | uuid | Key |
-| `username` | text | Lower case, 3–24 letters, digits and hyphens. Unique among live rows. *Personal, indirect* |
-| `passphrase_hash` | text | Argon2id. Excluded from the log |
+| `account_id` | uuid | Key |
+| `nickname` | text | 1–24 characters, not unique. *Personal, indirect* |
+| `tier_id` | uuid | Their own tier. A group can lift it |
+| `is_active` | boolean | False can't sign in |
+| `last_signed_in_at` | timestamptz | |
+
+**`sign_in_method`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `sign_in_method_id` | uuid | Key |
+| `account_id` | uuid | |
+| `kind` | text | `password`, `google` or `child` |
+| `email` | text | Lower case. *Personal, direct.* Required for `password` and `google`; **always null for `child`** |
+| `email_verified_at` | timestamptz | |
+| `username` | text | `child` only. 3–24 lower-case letters, digits and hyphens. *Personal, indirect* |
+| `google_subject` | text | `google` only. Google's own identifier; we match on this, not the email |
+| `secret_hash` | text | `password` and `child`. Argon2id. Excluded from the log |
+
+Check constraints hold each kind to its own columns. Email (among `password` rows), username and Google subject are each
+unique among live rows.
+
+**`session`**: `token_hash` (key, SHA-256), `account_id`, `last_seen_at`, `expires_at`, `passkey_confirmed_at`. *Exempt from
+the log* and really deleted on expiry. An ordinary durable table, not `UNLOGGED`: Neon empties those when it sleeps, which
+would sign everyone out.
+
+**`sign_in_token`**: single-use links to verify an address (48 hours) or reset a password (1 hour): `token_hash` (key),
+`sign_in_method_id`, `purpose`, `expires_at`, `used_at`. *Exempt from the log.*
+
+**`passkey`**: `passkey_id`, `account_id`, `credential_id`, `public_key`, `sign_count`, `label`. **`recovery_code`**:
+`recovery_code_id`, `account_id`, `code_hash`, `used_at`.
+
+**`sign_in_event`**: append-only record of sign-ins, failures, resets and sign-outs: `sign_in_event_id`, `account_id` (null
+if unknown), `kind`, `occurred_at`. No address or browser details, and never the name that was tried.
+
+**`attempt_count`**: rate limits, shared by every server instance: `bucket` (key, a keyed hash of the address or account),
+`attempts`, `window_ends_at`. *Exempt from the log*; rows are deleted when their window ends.
+
+### Roles
+
+**`permission`** (`permission_code`, `is_retired`), filled from the code at start-up. **`role`** (`role_id`, `name`,
+`is_system`). **`role_permission`** and **`account_role`** link them. A deferred trigger stops the last holder of
+`roles.assign` being removed.
+
+### Settings and email
+
+**`setting`**: `setting_key` (key), `value_encrypted`, `is_secret`. AES-256-GCM. Values are excluded from the log.
+
+**`email_sent`**: `email_sent_id`, `account_id`, `template`, `provider_reference`, `sent_at`. Not the address or contents.
+
+### Children and families
+
+A child signs in with a `sign_in_method` of kind `child`.
 
 **`guardianship`**: which adult looks after which child.
 
@@ -38,13 +78,9 @@ Keys follow the standard and are named after their table. (`plinth`'s own tables
 | `guardianship_id` | uuid | Key |
 | `guardian_account_id`, `child_account_id` | uuid | A child has one or two guardians, enforced by trigger |
 | `responsibility_confirmed_at` | timestamptz | When the adult said they hold parental responsibility |
-| `may_play_outside_family` | boolean | Default false |
+| `may_play_with_friends` | boolean | Default false. With two guardians, both rows must be true |
 
 An account is a child's when it has a live `guardianship` row as the child.
-
-**`sign_in_event`**: append-only record of sign-ins, failures, resets and sign-outs: `sign_in_event_id`, `account_id` (null
-if unknown), `kind`, `occurred_at`. No address or browser details, and never the username that was tried. `plinth`
-specifies an `auth_event` table but hasn't built it; this goes when it does.
 
 ### Groups and gates
 
@@ -57,13 +93,24 @@ tier it lifts members to).
 **`player_group_invitation`**: `player_group_invitation_id`, `player_group_id`, `token_hash`, `expires_at` (7 days),
 `accepted_by_account_id`. *Exempt from the log: short-lived.*
 
-**`gate_stop`**: `gate_stop_id`, `flag_key`, `reason`. While a live row exists the gate is closed to everyone.
+**`tier`**: `tier_id`, `name`, `position` (higher includes everything lower), `is_available`.
 
-**`gate_group_grant`**: `gate_group_grant_id`, `flag_key`, `player_group_id`. Opens a gate to a group.
+**`gate`**: one per game and feature, filled in at start-up.
 
-Games and features are `feature_flag` rows named `game.<folder>` and `feature.<name>`, so tiers, per-account exceptions
-and logging come from `plinth`. `plinth`'s flags don't know about groups or visitors, so Game Shed resolves gates itself
-in the order in `spec.md` §6, as one pure function.
+| Column | Type | Notes |
+|---|---|---|
+| `gate_id` | uuid | Key |
+| `gate_key` | text | `game.<folder>` or `feature.<name>`. Unique |
+| `is_open` | boolean | Default false |
+| `minimum_tier_id` | uuid | Null: open to all, visitors included |
+| `is_stopped` | boolean | Closed to everyone, whatever else is set. Default false |
+
+**`gate_account_exception`**: `gate_account_exception_id`, `gate_id`, `account_id`, `is_allowed`. Allows or blocks one
+account.
+
+**`gate_group_grant`**: `gate_group_grant_id`, `gate_id`, `player_group_id`. Opens a gate to a group.
+
+One pure function resolves a gate, in the order in `spec.md` §6.
 
 ### Games
 
@@ -108,9 +155,10 @@ Deleted for real after 90 days, once rolled up: this departs from logical delete
 ### Multiplayer
 
 **`multiplayer_room`**: `multiplayer_room_id`, `room_code` (unique among live rows), `game_id`, `created_by_account_id`,
-`seats`, `is_family_only`, `expires_at`, `finished_at`. The game itself lives in the multiplayer service, never here.
+`seats`, `expires_at`, `finished_at`. The game itself lives in the multiplayer service, never here.
 
-**`multiplayer_room_seat`**: `multiplayer_room_seat_id`, `multiplayer_room_id`, `account_id`. Who was given a ticket.
+**`multiplayer_room_seat`**: `multiplayer_room_seat_id`, `multiplayer_room_id`, `account_id`. Who asked to join, and `admitted_at`,
+when the person who made the room let them in. No ticket is given before that.
 
 ## What is kept, and for how long
 
@@ -125,5 +173,5 @@ Deleted for real after 90 days, once rolled up: this departs from logical delete
 
 ## Database roles
 
-As `plinth`: an owner that runs migrations, and a runtime role that can't change the schema or write to a log. The server
+Two: an owner that runs migrations, and a runtime role that can't change the schema or write to a log. The server
 refuses to start in production with more rights than it needs.
