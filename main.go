@@ -155,6 +155,16 @@ func main() {
 	if port := os.Getenv("PORT"); port != "" {
 		*addr = ":" + port
 		handler = newHandler(builtIn, cacheHosted)
+		games := handler
+		if os.Getenv("VERCEL_ENV") == "preview" { // never on the real site
+			handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/spike" {
+					spike(w, r)
+					return
+				}
+				games.ServeHTTP(w, r)
+			})
+		}
 	}
 
 	srv := &http.Server{
