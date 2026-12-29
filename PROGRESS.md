@@ -7,7 +7,7 @@ The plan, and a log of decisions and departures from the standard or the spec.
 | Stage | What people get | Items | State |
 |---|---|---|---|
 | **0 Agree** | This spec and data design approved | GS1 | done, 2026-12-29 |
-| **1 Foundations** | Nothing visible: tests, CI, database, proof it runs on Vercel | GS4, GS5, GS35, GS38 | in progress |
+| **1 Foundations** | Nothing visible: tests, CI, database, proof it runs on Vercel | GS4, GS5, GS38 (GS35 done) | in progress |
 | **2 Accounts** | Sign in, family logins, roles | GS6–GS9 | todo |
 | **3 Control** | Tiers, groups and gates. Staff can try games in production | GS10, GS11 | todo |
 | **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17, GS37 | todo |
@@ -60,3 +60,4 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-29** GS2 accepted and merged by the lead agent (PR 3), after rerunning lint, the Go tests and the browser tests.
 - **2026-12-29** GS3 closed. Password hashing works on Vercel. Its questions about Neon no longer apply; the same ones come back
   when a production database is chosen (GS38).
+- **2026-12-29** GS35 merged by Nick (PR 5): the live site collects nothing and says so.

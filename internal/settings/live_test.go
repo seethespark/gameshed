@@ -128,3 +128,36 @@ func TestSetRefusesWhatItMust(t *testing.T) {
 		t.Errorf("a half-finished pair = %v, %v; want it saved with a warning", ps, err)
 	}
 }
+
+func TestEnding(t *testing.T) {
+	for value, want := range map[string]string{
+		"": "", "true": "", "0123456789": "", "0123456789a": "789a", "a long name with £é": "h £é",
+	} {
+		if got := settings.Ending(value); got != want {
+			t.Errorf("Ending(%q) = %q, want %q", value, got, want)
+		}
+	}
+}
+
+func TestTheEndingIsStoredWithTheValue(t *testing.T) {
+	l, st, _ := live(t)
+	l.Reconcile(bg)
+	ending := func() string {
+		rows, _ := st.Settings(bg)
+		for _, r := range rows {
+			if r.Key == kToken {
+				return r.Ending
+			}
+		}
+		return "no row"
+	}
+	l.Set(bg, kToken, "a-token-ending-7d2e")
+	if got := ending(); got != "7d2e" {
+		t.Errorf("ending = %q", got)
+	}
+	// A shorter value must not keep the last one's ending.
+	l.Set(bg, kToken, "short")
+	if got := ending(); got != "" {
+		t.Errorf("after a short value, ending = %q", got)
+	}
+}

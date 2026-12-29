@@ -21,7 +21,7 @@ func TestChangesAreLoggedWithoutTheValue(t *testing.T) {
 	if err := s.InsertSetting(ctx, settings.Row{Key: "alpha", Value: []byte("one")}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetSetting(actor.With(ctx, who), "alpha", []byte("two")); err != nil {
+	if err := s.SetSetting(actor.With(ctx, who), "alpha", []byte("two"), "abcd"); err != nil {
 		t.Fatal(err)
 	}
 	var n int
@@ -29,7 +29,7 @@ func TestChangesAreLoggedWithoutTheValue(t *testing.T) {
 		t.Errorf("logged %d changes by the actor, %v", n, err)
 	}
 	var kept bool
-	if err := d.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'setting_log' AND column_name = 'value_encrypted')`, d.Schema+"_log").Scan(&kept); err != nil || kept {
+	if err := d.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'setting_log' AND column_name IN ('value_encrypted', 'value_ending'))`, d.Schema+"_log").Scan(&kept); err != nil || kept {
 		t.Errorf("the log keeps the value: %v, %v", kept, err)
 	}
 }

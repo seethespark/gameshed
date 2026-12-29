@@ -112,11 +112,22 @@ func (s Snapshot) Fingerprint(keys ...string) string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// Ending is the last four characters of a value, stored readable beside the encrypted one so a
+// person can tell which token is in place. It is empty for a value of ten characters or fewer,
+// where four would give too much away.
+func Ending(value string) string {
+	r := []rune(value)
+	if len(r) <= 10 {
+		return ""
+	}
+	return string(r[len(r)-4:])
+}
+
 // Redacted returns what an administrator may see back for a key.
 //
 // A sensitive value is never returned, not even masked: a masked value in a
 // form is a value that gets submitted back. The screen shows whether it is set
-// and takes a new one.
+// and takes a new one. Its Ending may be shown beside the field, never in it.
 func Redacted(d Declaration, value string) (shown string, isSet bool) {
 	if d.Sensitive {
 		return "", value != ""

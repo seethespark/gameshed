@@ -42,14 +42,14 @@ func (s *Store) InsertSetting(_ context.Context, r settings.Row) error {
 	return nil
 }
 
-func (s *Store) SetSetting(_ context.Context, key string, value []byte) error {
+func (s *Store) SetSetting(_ context.Context, key string, value []byte, ending string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	r, ok := s.rows[key]
 	if !ok {
 		return settings.ErrNotFound.With("key", key)
 	}
-	r.Value = bytes.Clone(value)
+	r.Value, r.Ending = bytes.Clone(value), ending
 	s.rows[key] = r
 	return nil
 }

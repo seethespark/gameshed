@@ -73,7 +73,7 @@ func TestAllowed(t *testing.T) {
 
 	other, _ := settings.NewCipher(append(make([]byte, 31), 1))
 	sealed, _ := other.Encrypt("true")
-	st.SetSetting(ctx, collect.Key, sealed)
+	st.SetSetting(ctx, collect.Key, sealed, "")
 	now = now.Add(settings.RefreshInterval)
 	want("sealed with another key", false)
 }

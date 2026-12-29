@@ -14,6 +14,7 @@ var ErrNotFound = code.New("settings.not_found")
 type Row struct {
 	Key    string
 	Value  []byte
+	Ending string // see Ending
 	Secret bool
 }
 
@@ -24,6 +25,7 @@ type Store interface {
 	// InsertSetting adds a key that isn't stored yet. It never overwrites, so a default applies
 	// once and an administrator's value outranks it.
 	InsertSetting(ctx context.Context, r Row) error
-	// SetSetting replaces one value, or returns ErrNotFound for a key that isn't stored.
-	SetSetting(ctx context.Context, key string, value []byte) error
+	// SetSetting replaces one value and its ending, or returns ErrNotFound for a key that isn't
+	// stored.
+	SetSetting(ctx context.Context, key string, value []byte, ending string) error
 }

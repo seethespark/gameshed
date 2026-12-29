@@ -81,7 +81,7 @@ func (l *Live) Reconcile(ctx context.Context) (int, error) {
 			return 0, err
 		}
 		d, _ := l.reg.Lookup(m.Key)
-		if err := l.store.InsertSetting(ctx, Row{Key: m.Key, Value: sealed, Secret: d.Sensitive}); err != nil {
+		if err := l.store.InsertSetting(ctx, Row{Key: m.Key, Value: sealed, Ending: Ending(m.Value), Secret: d.Sensitive}); err != nil {
 			return 0, err
 		}
 	}
@@ -112,7 +112,7 @@ func (l *Live) Set(ctx context.Context, key, value string) ([]Problem, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := l.store.SetSetting(ctx, key, sealed); err != nil {
+	if err := l.store.SetSetting(ctx, key, sealed, Ending(value)); err != nil {
 		return nil, err
 	}
 	l.snap = next
