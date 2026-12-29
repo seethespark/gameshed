@@ -14,6 +14,9 @@ const duck = l => Judge.look(l).duck;
 const pct = (a, b) => (100 * a / b).toFixed(2) + '% (' + a + '/' + b + ')';
 const r = rng(20261229);
 const report = {};
+const missed = [];
+// SPEC.md section 4: the judge must meet these before release
+function target(name, ok) { if (!ok) missed.push(name.trim()); }
 const keep = { ducks: [], heaps: [], others: [] };
 
 function rate(name, list) {
@@ -37,14 +40,17 @@ for (let i = 0; i < 1000; i++) proc.push({ label: 'procedural ' + i, layout: pro
 
 console.log('Clear ducks passing at ' + PASS + ' (need >= 90%)');
 report.hand = rate('  hand-composed', hand);
-rate('  hand-composed, mirrored', mirrored);
+report.mirrored = rate('  hand-composed, mirrored', mirrored);
 report.shaken = rate('  hand-composed, shaken 20 ways', shaken);
 report.proc = rate('  second procedural style', proc);
+for (const [k, list] of [['hand', hand], ['mirrored', mirrored], ['shaken', shaken], ['proc', proc]])
+  target('clear ducks (' + k + ') passing', report[k].n >= 0.9 * list.length);
 
 const heaps = [];
 for (let i = 0; i < 5000; i++) heaps.push({ label: 'heap ' + i, layout: heap(i, r) });
 console.log('Random heaps passing (need < 1%)');
 report.heaps = rate('  5000 heaps (half from dealt sets)', heaps);
+target('random heaps passing', report.heaps.n < 0.01 * heaps.length);
 
 const finished = [];
 for (const [k, list] of Object.entries(OTHERS)) {
@@ -55,6 +61,7 @@ for (const [k, list] of Object.entries(OTHERS)) {
 }
 console.log('Finished non-ducks passing (need < 3%)');
 report.others = rate('  9 kinds, composed and shaken', finished);
+target('finished non-ducks passing', report.others.n < 0.03 * finished.length);
 let named = 0;
 for (const e of finished) if (e.label.startsWith(Judge.look(e.layout).top)) named++;
 console.log('  (named correctly: ' + pct(named, finished.length) + ')');
@@ -71,6 +78,8 @@ for (const [name, list] of [['  clear ducks', hand.concat(shaken)], ['  heaps', 
     }
   }
   console.log(name.padEnd(44), pct(n, t));
+  // clumsy ducks sit near the pass mark on purpose, so they are reported and not failed
+  if (!name.includes('clumsy')) target('steady under a nudge: ' + name, n >= 0.95 * t);
 }
 
 let sym = 0;
@@ -89,3 +98,8 @@ if (fs.existsSync(dump)) {
   fs.writeFileSync(path.join(dump, 'fail_ducks.json'), JSON.stringify(report.hand.failed.concat(report.shaken.failed.slice(0, 30), report.proc.failed.slice(0, 24))));
   fs.writeFileSync(path.join(dump, 'fail_bad.json'), JSON.stringify(report.heaps.failed.length < 5000 ? heaps.filter(e => duck(e.layout) >= PASS).concat(finished.filter(e => duck(e.layout) >= PASS)).slice(0, 60) : []));
 }
+
+if (missed.length) {
+  console.log('FAIL targets missed: ' + missed.join('; '));
+  process.exitCode = 1;
+} else console.log('all targets met');
