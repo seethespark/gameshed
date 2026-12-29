@@ -57,7 +57,7 @@ A ticket is `base64url(claims) + "." + base64url(signature)`, signed with Ed2551
 {
   "v": 1,
   "room": "K7QM2XWP",
-  "game": "theatrecommand",
+  "game": "tacticalcommand",
   "player": "p_9f2c61d0a4be7713",
   "create": true,
   "seats": 2,
@@ -71,7 +71,7 @@ A ticket is `base64url(claims) + "." + base64url(signature)`, signed with Ed2551
 - Vercel holds the private key. The VM holds only the public key, so a compromised VM can't issue tickets.
 - Room codes are 8 characters from a 32-letter alphabet with no lookalikes (no `0`, `O`, `1` or `I`), made with a secure random source. That is 40 bits, which is enough given the limits in section 8.
 
-The invite link is the game's own page with the code on the end: `/theatrecommand/?room=K7QM2XWP`.
+The invite link is the game's own page with the code on the end: `/tacticalcommand/?room=K7QM2XWP`.
 
 ### Reconnect tokens
 
@@ -127,7 +127,7 @@ The host sends `save` after changes that matter. The service keeps the latest an
 
 The service accepts a save only from the current host, with the current `epoch`, and with a `seq` between the last snapshot's and the room's latest.
 
-### Example: a move in Theatre Command
+### Example: a move in Tactical Command
 
 ```
 A → {"t":"act","id":14,"d":{"type":"attack","from":"london","to":"lowcountries","count":6}}
@@ -186,7 +186,7 @@ If the chosen player doesn't answer within 5 seconds, the next highest is asked,
 
 Retry after 0.5, 1, 2 and 4 seconds, then every 5, each varied by up to 25% so that players don't all return at the same instant. After 2 minutes, stop and offer a button.
 
-The service reports who is connected. Whether to pause is each game's choice: Helium High must, Theatre Command needn't.
+The service reports who is connected. Whether to pause is each game's choice: Helium High must, Tactical Command needn't.
 
 ## 7. Inside the service
 
@@ -232,7 +232,7 @@ From the environment:
 
 ## 8. Limits
 
-Real states are small: Theatre Command peaks at about 2 KB and Helium High at about 2.5 KB with one player, both as plain JSON.
+Real states are small: Tactical Command peaks at about 2 KB and Helium High at about 2.5 KB with one player, both as plain JSON.
 
 | Limit | Value | When exceeded |
 |---|---|---|
@@ -264,7 +264,7 @@ At these limits a full service holds roughly 100 MB of game data at the very wor
 - **Encryption:** Gameshed is served over HTTPS, so browsers will only connect to it with `wss://`. Caddy sits in front, handles certificates and forwards to the service, which listens only on `localhost`.
 - **Client addresses:** the per-IP limits use the address Caddy passes on, trusted only because nothing else can reach the port.
 - **Origins:** connections from other sites are refused.
-- **Trust between players:** none is enforced beyond seats. A player can only speak as their own seat, and only the host can save. A dishonest host can still cheat, and in Theatre Command either player could work out the next dice roll, because the dice seed is part of the shared state.
+- **Trust between players:** none is enforced beyond seats. A player can only speak as their own seat, and only the host can save. A dishonest host can still cheat, and in Tactical Command either player could work out the next dice roll, because the dice seed is part of the shared state.
 - **Untrusted data:** games must treat everything from another player as untrusted. Names go on the page as text, never as HTML.
 - **Privacy:** the service stores a chosen name and random ids. Logs carry room codes and seats, never tickets, tokens or game data.
 
@@ -274,11 +274,11 @@ At these limits a full service holds roughly 100 MB of game data at the very wor
 - A `systemd` service that restarts on failure and allows 10 seconds to stop.
 - `GET /healthz` returns 200 once rooms are loaded.
 - `GET /stats` returns rooms, connections, messages a second and last save time. Caddy doesn't forward it, so it's only visible on the VM.
-- **Bandwidth:** an hour of two-player Helium High sends about 180 MB from the host and the same to the guest. Theatre Command is negligible. Check the VM's allowance before inviting a crowd.
+- **Bandwidth:** an hour of two-player Helium High sends about 180 MB from the host and the same to the guest. Tactical Command is negligible. Check the VM's allowance before inviting a crowd.
 
 ## 11. How the games use it
 
-### Theatre Command
+### Tactical Command
 
 - Each player's choices are sent as actions, in the form the game's rules already use.
 - Any nation without a player stays with the AI. Its choices depend only on the shared state, so every browser works them out identically and nothing needs sending.
@@ -314,7 +314,7 @@ Automated tests, run with Go's race detector:
 
 **Load target, on the real VM:** 100 Helium High rooms at once, with 99% of messages passed on within 5 milliseconds of arriving.
 
-**The real proof:** two people finish a game of Theatre Command while the service is restarted halfway through.
+**The real proof:** two people finish a game of Tactical Command while the service is restarted halfway through.
 
 ## 13. Build order
 
@@ -322,7 +322,7 @@ Automated tests, run with Go's race detector:
 2. Tickets, on both servers.
 3. Saving, planned restarts and crash recovery.
 4. Limits and load test.
-5. Two-player Theatre Command.
+5. Two-player Tactical Command.
 6. Two-player Helium High.
 
 ## 14. Decisions for you
@@ -331,7 +331,7 @@ Each has a default, which I'll use unless you say otherwise.
 
 | Question | Default |
 |---|---|
-| How long should an unfinished Theatre Command game wait? | 7 days |
+| How long should an unfinished Tactical Command game wait? | 7 days |
 | How many players at most? | The service allows 8. Both games start with 2 |
-| What happens when a Theatre Command player leaves for good? | The AI takes over their nation |
+| What happens when a Tactical Command player leaves for good? | The AI takes over their nation |
 | Where will the service run, and at what address? | Yours to choose. Nothing in the design depends on the provider |
