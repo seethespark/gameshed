@@ -1,7 +1,7 @@
 # Game Shed: specification
 
-**Status:** draft for Nick's decision. Phase 1 (the shed, five games, the Go server) is built. This describes Phase 2.
-Authoritative once approved. Tables are in [`docs/data-design.md`](docs/data-design.md), the plan and decisions in
+**Status:** approved by Nick, 29 December 2026. Phase 1 (the shed, five games, the Go server) is built. This describes Phase 2.
+Authoritative. Tables are in [`docs/data-design.md`](docs/data-design.md), the plan and decisions in
 [`PROGRESS.md`](PROGRESS.md), the work in [`backlog.md`](backlog.md).
 
 ## 1. What Phase 2 is for
