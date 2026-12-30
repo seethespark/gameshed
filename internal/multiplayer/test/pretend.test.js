@@ -251,3 +251,28 @@ test('over() may open the lobby again', async () => {
   net.tick(2000);
   assert.equal(net.player(2).screen.screen, 'start', 'a new lobby, not the old room');
 });
+
+test('tickets are renewed, so a long game is not cut off', async () => {
+  const { net, games, rooms } = await table();
+  net.tick(3600000);
+  assert.ok(games.every(g => !g.connected.length), 'never disconnected');
+  for (const i of [0, 1]) assert.equal(net.player(i).requests.filter(r => r.url.endsWith('/ticket')).length >= 5, true);
+  rooms[0].act(bytes(1));
+  net.tick(1000);
+  agree(games);
+});
+
+test('after 2 minutes it stops trying, until asked', async () => {
+  const { net, games } = await table();
+  net.drop(1);
+  net.tick(130000);
+  assert.equal(net.player(1).line.stopped, true);
+  const asked = net.player(1).requests.length;
+  net.tick(600000);
+  assert.equal(net.player(1).requests.length, asked, 'nothing more is asked');
+  net.player(1).down = false; // the network is back, but nothing says so
+  net.player(1).actions.reconnect();
+  net.tick(5000);
+  assert.deepEqual(games[1].connected, [false, true]);
+  assert.equal(net.player(1).line.stopped, false);
+});
