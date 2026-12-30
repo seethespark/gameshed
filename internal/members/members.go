@@ -19,6 +19,7 @@ import (
 	"gameshed/internal/account"
 	"gameshed/internal/actor"
 	"gameshed/internal/code"
+	"gameshed/internal/feedback"
 	"gameshed/internal/google"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
@@ -65,6 +66,8 @@ type Pages struct {
 	HasAdmin func(ctx context.Context, account ids.UUID) bool
 	// Played are the game visits linked to an account, for its download. Optional.
 	Played func(ctx context.Context, account ids.UUID) ([]usage.Played, error)
+	// Feedback is what they have said, for the family page and downloads. Optional.
+	Feedback *feedback.Service
 	// Settle is the least time joining and asking for a new password take, so that how long the
 	// answer took doesn't say whether an email was sent.
 	Settle time.Duration

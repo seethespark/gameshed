@@ -86,6 +86,7 @@ time, load time and errors, and gives games `window.Shed`:
 |---|---|
 | `Shed.player` | `null`, or `{ nickname }` |
 | `Shed.can("name")` | Whether a feature gate is open |
+| `Shed.concern({ room })` | Opens "Something's wrong" (§8) |
 | `Shed.multiplayer` | Creating and joining rooms (§10) |
 
 A game must work when `Shed` is missing. The line is added only while collecting is on.
@@ -108,7 +109,7 @@ A game must work when `Shed` is missing. The line is added only while collecting
 - **Nicknames** are the only name anyone else sees. So that one can't carry a message, a blocked-word list applies, there are at most 4 digits and 3 changes a day, and it stays the same for the life of a room. One an administrator resets stays reset until they allow another. They needn't be unique, and we say not to use a full name. Everyone
   chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it. Signing in with Google is in
   `specs/google-sign-in.md`.
-- **Email** goes through Postmark, and only to verify an address, reset a password or warn that an unused account will be
+- **Email** goes through Postmark, and only to verify an address, reset a password, say that something is wrong (§8) or warn that an unused account will be
   deleted. Postmark's open and click tracking stay off. Its token is a setting; with none, links are written to the log on a
   developer's machine and nothing is sent anywhere else.
 
@@ -239,13 +240,13 @@ line. Never page contents or anything typed.
 
 ## 8. Feedback
 
-A button on the shed page and in each game's menu: five faces, and a text box of up to 4,000 characters. Signed-in
+A link on the shed page and a small button in a corner of each game: five faces, and a text box of up to 4,000 characters. Signed-in
 players only; a face or a comment is required; ten an hour. Children see the faces only, so they can't type personal
 details to a stranger. Administrators see it newest first, by game, with the average and the trend.
 
 ### Something's wrong
 
-A second button, on the shed and in every multiplayer room, for everyone signed in, children included. Fixed choices and
+A second one, on the shed, the family and account pages and in every multiplayer room, for everyone signed in, children included. Fixed choices and
 no typing: *a bad name*, *someone I don't know*, *something else*. It tells the administrator and, for a child under 13,
 their parent. The child is told that both will see it, and to tell a grown-up they trust.
 

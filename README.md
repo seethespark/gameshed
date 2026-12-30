@@ -12,7 +12,7 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** set up and connected on 30 December. Left to do:
    - In Vercel, mark `DATABASE_URL` and `ENCRYPTION_KEY` **Sensitive**, which stops them being read back.
-   - Run `make production` after each new migration. Two are waiting: 0008 and 0010.
+   - Run `make production` after each new migration. Three are waiting: 0008, 0010 and 0011.
    - In Vercel's domains, make `gameshed.fun` the main address and `www` redirect to it. It is the other way round now, and passkeys
      and the multiplayer service expect `gameshed.fun`.
    - Back it up: encrypted, and kept 30 days at most.
@@ -45,6 +45,7 @@ server's log:
 - **GS8** a child's login at `/family`, and what the child sees.
 - **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
 - **GS39, GS40** `go run ./cmd/gameshed-admin tidy`, and handing a child's login over from `/family`.
+- **GS15, GS37** feedback, and "Something's wrong" as a child and as their parent. `backlog.md` says how.
 - **GS12 to GS14** play a game, then look at `/admin/usage` and `/admin/errors`. The off switch is at `/privacy`.
 - **GS10, GS11** closing a game, locking it to accounts, and a staff group that can still see it.
 

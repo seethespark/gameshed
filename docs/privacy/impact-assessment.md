@@ -48,6 +48,7 @@ Contract with a child also depends on whether the child can make one. Nick decid
 | Feedback: face, comment, page, build (`game_feedback`). Under-13s send a face only | Improve games | Legitimate interests | Two years, then comment scrubbed and score kept. If the account is deleted first, the comment is scrubbed then |
 | Visit records: game, time played, load time, error flag (`play_visit`). Only the day is kept. Linked to an account for players 13+ only | See what is played and what breaks | Legitimate interests | 90 days, then deleted |
 | Daily totals (`game_usage`) | Trends | Not personal data if nobody can be picked out [CHECK] | Kept |
+| "Something's wrong": the choice made, the room, who was in it and their nicknames then (`concern`, `concern_player`) | Keep children safe | Legitimate interests | Two years after it is dealt with, even if an account is deleted |
 | Error reports: message, place in file, browser family (`client_error`). Quoted text, numbers and addresses are removed | Fix faults | Legitimate interests | 90 days after last seen |
 | Room and seat records: who made it, who asked to join, who was let in (`multiplayer_room`, `multiplayer_room_seat`) | Let friends play | Contract (13+); parent's consent (under 13) | 30 days after the room ends |
 | Room files on the multiplayer server: nicknames, game state, seats | Survive a restart ([multiplayer spec](../../multiplayer/SPEC.md)) | As above | Deleted when all leave, or after the empty-room time (7 days at most) |
@@ -122,7 +123,7 @@ Likelihood and harm are a judgement: low, medium or high.
 | A child says they are 13 or over and signs up alone | High | Medium | Same safe settings for everyone; no chat | **Medium.** Their email is held without a parent knowing. Under-13 room rule will not apply to them |
 | Someone claims to be a child's parent | Low to medium | Medium | Verified email; says they are 18+ and responsible | **Medium.** Self-declared. An adult can make a "child" login for anyone |
 | A stranger gets into a child's room | Low | High | No room list; maker lets each person in by nickname; parent's agreement for under-13s; no chat | Low to medium. Nicknames can be copied. A child decides who to admit |
-| A nickname or username holds a real name or something nasty | Medium | Medium | Advice not to use full names; shown only inside a room | Medium. No filter or report button is designed |
+| A nickname or username holds a real name or something nasty | Medium | Medium | Advice not to use full names; shown only inside a room | Low. A word list, no room for a phone number, names that stay the same in a room, and "Something's wrong" (GS37, GS42) |
 | Contact or bullying through game moves or nicknames | Low | Medium | Friends only; no free text in games | Low. A modified browser could send odd game data |
 | Personal details typed into feedback | Medium | Medium | Under-13s send faces only; comments redacted for agents; scrubbed after two years | Medium for 13 to 17-year-olds |
 | Someone guesses a password or a child's passphrase | Low to medium | Medium | Long passwords; breached-password check; generated passphrase; slow hashing; limits; same answer for all failures | Low. A passphrase can be shared or overheard |

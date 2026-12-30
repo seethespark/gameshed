@@ -138,8 +138,22 @@ One pure function resolves a gate, in the order in `spec.md` §6.
 
 **`game_vote`**: `game_vote_id`, `game_id`, `account_id`. One live row per account and game.
 
-**`game_feedback`**: `game_feedback_id`, `account_id`, `game_id` (null for the shed itself), `score` (1–5 or null),
-`comment` (≤ 4,000, *personal, direct*: people type anything), `page_path`, `build`. A score or comment is required.
+comments after they were due to go.
+
+| Column | Type | Notes |
+|---|---|---|
+| `game_feedback_id` | uuid | Key |
+| `account_id` | uuid | Null once the account is deleted |
+| `is_child` | boolean | Whether they were a child then. *Personal, indirect* |
+| `game_id` | uuid | Null for the shed itself |
+| `score` | smallint | 1–5 or null |
+| `comment` | text | 1–4,000 or null. *Personal, direct*: people type anything. A check constraint refuses a child's |
+| `page_path`, `build` | text | |
+| `given_at` | timestamptz | |
+| `scrubbed_at` | timestamptz | When the comment was removed |
+
+A score or comment is required, unless the comment has been removed. A trigger takes the account and the comment off
+when an account is deleted.
 
 ### Usage
 
@@ -170,8 +184,34 @@ time, visits with errors, rooms started and finished. Figures for fewer than 5 a
 
 ### Something's wrong
 
-**`concern`**: `concern_id`, `raised_by_account_id`, `kind` (`bad_name`, `unknown_person`, `something_else`),
-`multiplayer_room_id` (null from the shed), `parent_told_at`, `resolved_at`, `resolved_by_account_id`. *Personal, indirect.*
+They keep names after an account is deleted, until then: they are the record of what happened.
+
+**`concern`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `concern_id` | uuid | Key |
+| `raised_by_account_id` | uuid | |
+| `raised_by_nickname` | text | As it was. *Personal, indirect* |
+| `is_child` | boolean | *Personal, indirect* |
+| `kind` | text | `bad_name`, `unknown_person`, `something_else` |
+| `raised_at` | timestamptz | |
+| `multiplayer_room_id` | uuid | Null from the shed. No foreign key: the room is deleted long before |
+| `game_id`, `room_made_at` | | The room's game, and when it was made. Null without a room |
+| `parent_told_at`, `admin_told_at` | timestamptz | When an email got away |
+| `resolved_at`, `resolved_by_account_id` | | |
+| `resolution_note` | text | 1–1,000, and there if resolved. *Personal, direct* |
+
+**`concern_player`**: everybody who had asked to join the room. Goes with its concern.
+
+| Column | Type | Notes |
+|---|---|---|
+| `concern_player_id` | uuid | Key |
+| `concern_id`, `position` | uuid, smallint | Unique together: the order they asked in |
+| `account_id` | uuid | Null if already erased |
+| `nickname` | text | As it was. *Personal, indirect* |
+| `seat`, `is_maker` | smallint, boolean | Seat is null if never let in |
+| `asked_at`, `admitted_at`, `left_at` | timestamptz | |
 
 ### Multiplayer
 

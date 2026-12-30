@@ -173,6 +173,30 @@ func (s *Service) Held(ctx context.Context, account ids.UUID) ([]Role, error) {
 	return s.store.Held(ctx, account)
 }
 
+// HoldersOf lists the accounts that have a permission, through any role.
+func (s *Service) HoldersOf(ctx context.Context, permission string) ([]ids.UUID, error) {
+	all, err := s.store.Roles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []ids.UUID
+	for _, r := range all {
+		if !r.Has(permission) {
+			continue
+		}
+		holders, err := s.store.Holders(ctx, r.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range holders {
+			if !slices.Contains(out, id) {
+				out = append(out, id)
+			}
+		}
+	}
+	return out, nil
+}
+
 // Holders lists the accounts holding a role.
 func (s *Service) Holders(ctx context.Context, role ids.UUID) ([]ids.UUID, error) {
 	return s.store.Holders(ctx, role)
