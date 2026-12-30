@@ -142,7 +142,7 @@ const CONFIG = {
   // The flyers. `tune` replaces numbers in PLAYER (or the three extras below) for that flyer only;
   // the puffer replaces nothing, so it flies on the numbers above. Balance is proved by test/flybot.js.
   // Extras: HEAT_SCALE (raising: cooks faster), LEAK_SCALE (raising: loses helium faster),
-  // KNOCKS (bird hits shrugged off in each run).
+  // KNOCKS (knocks shrugged off in each run).
   CHARACTERS: {
     puffer: {
       name: 'Puff', kind: 'pufferfish',
@@ -152,7 +152,7 @@ const CONFIG = {
     hedgehog: {
       name: 'Bramble', kind: 'hedgehog',
       strength: 'Small and nimble', weakness: 'Prickles catch passing birds',
-      tune: { RADIUS_MIN: 22, RADIUS_MAX: 40, THRUST_X: 1500, THRUST_Y: 285, BIRD_HIT_SCALE: 1.2, LEAK_SCALE: 1.05 }
+      tune: { RADIUS_MIN: 22, RADIUS_MAX: 40, THRUST_X: 1500, THRUST_Y: 285, BIRD_HIT_SCALE: 1.2, LEAK_SCALE: 1.075 }
     },
     cow: {
       name: 'Clover', kind: 'cow',
@@ -161,7 +161,7 @@ const CONFIG = {
     },
     jellyfish: {
       name: 'Mallow', kind: 'jellyfish',
-      strength: 'Shrugs off one bird', weakness: 'Drifts and turns slowly',
+      strength: 'Shrugs off one knock', weakness: 'Drifts and turns slowly',
       tune: { THRUST_X: 600, DRAG_X: 1.4, THRUST_Y: 255, KNOCKS: 1 }
     }
   },
@@ -248,6 +248,49 @@ const CONFIG = {
     NEAR_MISS_GAP: 28          // px of clearance that still counts. Raising: easier near-miss points.
   },
 
+  // Wind and weather: one at a time. Distances are in metres.
+  SKY: {
+    FROM: { gust: 600, cloud: 900, kite: 1300 }, // m. Raising: that thing is first met later.
+    GAP: { start: 260, end: 150 },  // m between one thing leaving and the next being due. Raising: calmer skies.
+    GAP_JITTER: 0.3,           // fraction of GAP.
+    WARN_INSET: 40             // px from the right edge. Raising: markers sit further in.
+  },
+
+  WIND: {
+    HALF_HEIGHT: 70,           // px. Raising: wider band, easier to stay in and harder to leave.
+    LENGTH: 1100,              // px. Raising: longer rides.
+    TOP: 220,                  // px, highest centre.
+    BOTTOM: 500,               // px, lowest centre.
+    WARN: 1.2,                 // s of arrows before it appears. Raising: more notice.
+    PUSH: 70,                  // px/s along or back, the same for every flyer. Raising: stronger shove.
+    TAIL_SCROLL: 1.3,          // scroll multiplier in a tailwind. Raising: more distance.
+    HEAD_SCROLL: 0.75,         // scroll multiplier in a headwind. Lowering: more breathing room.
+    TAIL_LEAK: 0.4             // leak multiplier in a tailwind. Lowering: riding saves more helium.
+  },
+
+  STORM: {
+    TOP: 190,                  // px, highest cloud centre.
+    BOTTOM: 290,               // px, lowest cloud centre.
+    HALF_WIDTH: 74,            // px of cloud.
+    HALF_HEIGHT: 34,           // px of cloud.
+    BOLT_HALF_WIDTH: 34,       // px either side of the middle that the strike covers. Raising: more to clear.
+    CHARGE: 1.4,               // s of warning while it sits overhead. Raising: more time to move.
+    STRIKE: 0.25,              // s the lightning lasts.
+    MIN_X: 170,                // px. It never settles nearer the left edge, so there is room beyond it.
+    HIT_SCALE: 0.8             // fraction of radius. Raising: strikes catch more easily.
+  },
+
+  KITE: {
+    TOP: 240,                  // px, highest point of the highest kite. Raising: more room above.
+    BOTTOM: 320,               // px, highest point of the lowest kite.
+    LENGTH: 190,               // px from its nose to the end of its string. Raising: harder to clear.
+    SAIL: 70,                  // px of that which is sail.
+    HALF_WIDTH: 24,            // px of sail either side.
+    STRING_HALF_WIDTH: 5,      // px.
+    WARN: 1.3,                 // s of marker before it appears. Raising: more time to choose.
+    HIT_SCALE: 0.8             // fraction of radius. Raising: tangles more easily.
+  },
+
   SCORING: {
     NORMAL: 10,                // points.
     GOLD: 50,                  // points. Raising: more reason to risk the sun.
@@ -269,6 +312,7 @@ const CONFIG = {
 const Sim = (() => {
   const C = CONFIG;
   const W = C.WORLD, P = C.PLAYER, H = C.HEAT, B = C.BALLOONS, R = C.BIRDS, S = C.SCORING, D = C.DIFFICULTY;
+  const SKY = C.SKY, WIND = C.WIND, STORM = C.STORM, KITE = C.KITE;
   const HEAT_LINE = W.HEIGHT * W.HEAT_ZONE_FRACTION;
   const GROUND_LINE = W.HEIGHT - W.GROUND_HEIGHT;
   const TAU = Math.PI * 2;
@@ -309,7 +353,9 @@ const Sim = (() => {
       heat: 0, iceTimer: 0, inHeatZone: false, deathReason: null, deathMessage: '',
       balloons: [], birds: [], events: [],
       nextId: 1, nextSpawnAt: 0, lastAltitude: W.HEIGHT / 2, mercyTimer: 0,
-      gullTimer: 0, hawkTimer: 0, dyingTimer: 0
+      gullTimer: 0, hawkTimer: 0, dyingTimer: 0,
+      // `now` is the one gust, cloud or kite in the sky, if any.
+      sky: { now: null, due: SKY.FROM.gust, met: {} }
     });
     g.player = makePlayer(g, g.characterId);
   }
@@ -481,6 +527,7 @@ const Sim = (() => {
 
   function spawnBirds(g, dt) {
     const count = type => g.birds.filter(b => b.type === type && b.state !== 'blasted').length;
+    if (danger(g)) return;
     if (g.distance >= R.GULL_FROM && (g.gullTimer -= dt) <= 0 && count('gull') < R.MAX_GULLS) {
       const x = g.viewW + R.SPAWN_AHEAD;
       const y = between(g, HEAT_LINE, GROUND_LINE - B.GROUND_MARGIN / 2);
@@ -539,17 +586,9 @@ const Sim = (() => {
       }
       const gap = d - (p.r * p.stats.BIRD_HIT_SCALE + b.r * R.HIT_SCALE);
       b.gap = Math.min(b.gap, gap);
-      if (gap < 0 && p.invuln <= 0 && p.knocks > 0) {
-        p.knocks--;
-        p.invuln = p.stats.INVULN_TIME;
-        b.scored = true;
-        emit(g, 'shrug', p.x, p.y);
-      } else if (gap < 0 && p.invuln <= 0) {
-        p.invuln = p.stats.INVULN_TIME;
-        p.vy = R.KNOCK;
-        p.buoyancy = Math.max(0, p.buoyancy - R.DRAIN);
+      if (gap < 0 && p.invuln <= 0) {
         b.scored = true; // a hit can never also count as a dodge
-        emit(g, 'birdHit', p.x, p.y);
+        knock(g, 'birdHit');
       } else if (!b.scored && b.x + b.r < p.x - p.r) {
         b.scored = true;
         if (b.gap >= 0 && b.gap < R.NEAR_MISS_GAP) {
@@ -559,6 +598,130 @@ const Sim = (() => {
       }
     }
     g.birds = g.birds.filter(onScreen(g));
+  }
+
+  // One knock, whatever did it. A shield takes it if there is one left.
+  function knock(g, type, extra) {
+    const p = g.player;
+    p.invuln = p.stats.INVULN_TIME;
+    if (p.knocks > 0) {
+      p.knocks--;
+      emit(g, 'shrug', p.x, p.y);
+      return;
+    }
+    p.vy = R.KNOCK;
+    p.buoyancy = Math.max(0, p.buoyancy - R.DRAIN);
+    emit(g, type, p.x, p.y, extra);
+  }
+
+  // ---- Wind and weather ----
+
+  // Is a cloud or kite due or present? No new bird sets off while one is, so there is only
+  // ever one danger to find a way past.
+  const danger = g => g.sky.now !== null && g.sky.now.kind !== 'gust';
+
+  function nextKind(g) {
+    const open = Object.keys(SKY.FROM).filter(k => g.distance >= SKY.FROM[k]);
+    // Something new comes by itself before it joins the mix.
+    return open.find(k => !g.sky.met[k]) || open[Math.floor(g.rng() * open.length)];
+  }
+
+  function arrive(g, kind) {
+    const edge = g.viewW - SKY.WARN_INSET;
+    let now;
+    if (kind === 'gust') {
+      now = { kind, state: 'warn', timer: WIND.WARN, x: edge, y: between(g, WIND.TOP, WIND.BOTTOM), dir: g.rng() < 0.6 ? 1 : -1 };
+    } else if (kind === 'cloud') {
+      now = { kind, state: 'wait', timer: 0, x: g.viewW + STORM.HALF_WIDTH, y: between(g, STORM.TOP, STORM.BOTTOM) };
+    } else {
+      now = { kind, state: 'wait', timer: 0, x: edge, y: between(g, KITE.TOP, KITE.BOTTOM) };
+    }
+    g.sky.now = now;
+    g.sky.met[kind] = true;
+    if (kind === 'gust') emit(g, 'windWarn', edge, now.y, { dir: now.dir });
+  }
+
+  function leave(g) {
+    g.sky.now = null;
+    g.sky.due = g.distance + jitter(g, ramp(SKY.GAP, g), SKY.GAP_JITTER);
+  }
+
+  const inGust = (g, p) => {
+    const w = g.sky.now;
+    return !!w && w.kind === 'gust' && w.state === 'blow' &&
+      p.x >= w.x && p.x <= w.x + WIND.LENGTH && Math.abs(p.y - w.y) < WIND.HALF_HEIGHT;
+  };
+
+  // How far the player's centre is from a kite's sail or string, less their half widths.
+  function kiteGap(kite, p) {
+    const part = (top, bottom, half) => Math.hypot(Math.max(0, Math.abs(p.x - kite.x) - half),
+      p.y - clamp(p.y, top, bottom));
+    return Math.min(part(kite.y, kite.y + KITE.SAIL, KITE.HALF_WIDTH),
+      part(kite.y + KITE.SAIL, kite.y + KITE.LENGTH, KITE.STRING_HALF_WIDTH)) - p.r * KITE.HIT_SCALE;
+  }
+
+  function updateSky(g, dt) {
+    const sky = g.sky, p = g.player, w = sky.now;
+    if (!w) {
+      if (g.distance >= sky.due) arrive(g, nextKind(g));
+      return;
+    }
+    if (w.kind === 'gust') {
+      if (w.state === 'warn') {
+        if ((w.timer -= dt) <= 0) { w.state = 'blow'; w.x = g.viewW; }
+        return;
+      }
+      w.x -= g.scrollSpeed * dt;
+      if (w.x + WIND.LENGTH < 0) leave(g);
+      return;
+    }
+    if (w.state === 'wait') { // until the birds already out have gone
+      if (g.birds.some(b => b.state !== 'blasted')) return;
+      if (w.kind === 'kite') {
+        w.state = 'warn';
+        w.timer = KITE.WARN;
+        emit(g, 'hazardWarn', w.x, w.y, { kind: w.kind });
+      } else {
+        w.state = 'drift';
+        emit(g, 'hazardWarn', g.viewW - SKY.WARN_INSET, w.y, { kind: w.kind });
+      }
+      return;
+    }
+    if (w.kind === 'kite') {
+      if (w.state === 'warn') {
+        if ((w.timer -= dt) <= 0) { w.state = 'fly'; w.x = g.viewW + KITE.HALF_WIDTH; }
+        return;
+      }
+      w.x -= g.scrollSpeed * dt;
+      if (p.invuln <= 0 && kiteGap(w, p) < 0) knock(g, 'hazardHit', { kind: 'kite' });
+      if (w.x < -KITE.HALF_WIDTH) leave(g);
+      return;
+    }
+    // The cloud drifts in, holds still while it charges and strikes, then moves on.
+    if (w.state === 'drift' || w.state === 'spent') {
+      w.x -= g.scrollSpeed * dt;
+      if (w.state === 'drift' && w.x <= Math.max(STORM.MIN_X, p.x)) {
+        w.x = Math.max(STORM.MIN_X, p.x);
+        w.state = 'charge';
+        w.timer = STORM.CHARGE;
+        emit(g, 'charge', w.x, w.y);
+      }
+      if (w.x < -STORM.HALF_WIDTH) leave(g);
+      return;
+    }
+    w.timer -= dt;
+    if (w.state === 'charge') {
+      if (w.timer <= 0) {
+        w.state = 'strike';
+        w.timer = STORM.STRIKE;
+        emit(g, 'strike', w.x, w.y);
+      }
+      return;
+    }
+    if (p.invuln <= 0 && p.y > w.y && Math.abs(p.x - w.x) < STORM.BOLT_HALF_WIDTH + p.r * STORM.HIT_SCALE) {
+      knock(g, 'hazardHit', { kind: 'cloud' });
+    }
+    if (w.timer <= 0) w.state = 'spent';
   }
 
   // ---- Player ----
@@ -591,6 +754,7 @@ const Sim = (() => {
     p.vy += (stats.GRAVITY - stats.LIFT * p.buoyancy + iy * stats.THRUST_Y - stats.DRAG_Y * p.vy) * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    if (inGust(g, p)) p.x += g.sky.now.dir * WIND.PUSH * dt;
     p.r += (radiusFor(stats, p.buoyancy) - p.r) * Math.min(1, stats.RADIUS_EASE * dt);
     keepOnScreen(g);
   }
@@ -611,6 +775,10 @@ const Sim = (() => {
     g.deathReason = reason;
     g.deathMessage = reason === 'sun' ? 'Flew too close to the sun!' : 'Grounded!';
     g.birds = g.birds.filter(b => b.state !== 'warn');
+    // Nothing still on its way arrives, and a charged cloud does not strike a fallen flyer.
+    const w = g.sky.now;
+    if (w && (w.state === 'warn' || w.state === 'wait')) g.sky.now = null;
+    else if (w && w.kind === 'cloud') w.state = 'spent';
     g.chain = 0;
   }
 
@@ -629,7 +797,9 @@ const Sim = (() => {
     const p = g.player;
     g.difficulty = clamp(g.distance / D.FULL_AT, 0, 1);
     const across = clamp(p.x / g.viewW, 0, 1);
-    g.scrollSpeed = ramp(D.SCROLL, g) * lerp(D.JET.left, D.JET.right, across);
+    const wind = inGust(g, p) ? g.sky.now.dir : 0;
+    g.scrollSpeed = ramp(D.SCROLL, g) * lerp(D.JET.left, D.JET.right, across) *
+      (wind > 0 ? WIND.TAIL_SCROLL : wind < 0 ? WIND.HEAD_SCROLL : 1);
     g.scrollX += g.scrollSpeed * dt;
     g.distance = g.scrollX / W.PX_PER_METRE;
 
@@ -640,7 +810,7 @@ const Sim = (() => {
     g.iceTimer = Math.max(0, g.iceTimer - dt);
     g.chainTimer = Math.max(0, g.chainTimer - dt);
     if (g.chainTimer === 0) g.chain = 0;
-    p.buoyancy = Math.max(0, p.buoyancy - ramp(p.stats.LEAK, g) * p.stats.LEAK_SCALE * dt);
+    p.buoyancy = Math.max(0, p.buoyancy - ramp(p.stats.LEAK, g) * p.stats.LEAK_SCALE * (wind > 0 ? WIND.TAIL_LEAK : 1) * dt);
     if (input.burp) burp(g);
 
     movePlayer(g, input, dt);
@@ -648,6 +818,7 @@ const Sim = (() => {
     if (g.scrollX >= g.nextSpawnAt) spawnPattern(g);
     mercy(g, dt);
     eatBalloons(g);
+    updateSky(g, dt);
     spawnBirds(g, dt);
     updateBirds(g, dt);
     updateHeat(g, dt);
@@ -2274,6 +2445,240 @@ const Actors = (() => {
 })();
 
 // ---------------------------------------------------------------------------
+// Weather: gusts, the storm cloud and the loose kite.
+// ---------------------------------------------------------------------------
+const Weather = (() => {
+  const TAU = Math.PI * 2;
+  const GROUND = CONFIG.WORLD.HEIGHT - CONFIG.WORLD.GROUND_HEIGHT;
+  const WIND = CONFIG.WIND, STORM = CONFIG.STORM, KITE = CONFIG.KITE;
+  const mod = (v, m) => ((v % m) + m) % m;
+
+  function chevron(ctx, x, y, dir, s) {
+    ctx.beginPath();
+    ctx.moveTo(x - dir * s * 0.5, y - s);
+    ctx.lineTo(x + dir * s * 0.5, y);
+    ctx.lineTo(x - dir * s * 0.5, y + s);
+    ctx.strokeStyle = "rgba(23,54,59,0.55)";
+    ctx.lineWidth = s * 0.62;
+    ctx.stroke();
+    ctx.strokeStyle = dir > 0 ? "#fff" : "#cfe0ff";
+    ctx.lineWidth = s * 0.34;
+    ctx.stroke();
+  }
+
+  function label(ctx, str, x, y, size) {
+    ctx.font = `800 ${size}px ui-rounded, "Arial Rounded MT Bold", Nunito, system-ui, sans-serif`;
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = size * 0.25;
+    ctx.strokeStyle = "rgba(255,248,234,.95)";
+    ctx.strokeText(str, x, y);
+    ctx.fillStyle = "#17363b";
+    ctx.fillText(str, x, y);
+  }
+
+  // Drawn behind everything that flies, so it never hides a balloon.
+  function gust(ctx, game, w, t) {
+    const h = WIND.HALF_HEIGHT;
+    if (w.state === "warn") {
+      // Arrows at the edge, in the band it will fill.
+      for (let i = 0; i < 3; i++) chevron(ctx, game.viewW - 100 + i * 30 + mod(t * w.dir * 40, 24), w.y, w.dir, 20);
+      label(ctx, w.dir > 0 ? "Tailwind" : "Headwind", game.viewW - 16, w.y + 52, 32);
+      return;
+    }
+    const left = Math.max(-40, w.x), right = Math.min(game.viewW + 40, w.x + WIND.LENGTH);
+    if (right <= left) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, w.y - h, right - left, h * 2);
+    ctx.fillStyle = w.dir > 0 ? "rgba(255,255,255,0.22)" : "rgba(90,120,200,0.18)";
+    ctx.fill();
+    ctx.clip();
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 22; i++) {
+      const x = w.x + mod(i * 197 + t * w.dir * (260 + (i % 4) * 40), WIND.LENGTH);
+      const y = w.y - h + 8 + mod(i * 53, h * 2 - 16);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 35, y - 6, x + 70, y);
+      ctx.stroke();
+    }
+    for (let x = w.x + 80; x < w.x + WIND.LENGTH; x += 230) {
+      const at = x + mod(t * w.dir * 60, 60) - 30;
+      chevron(ctx, at, w.y, w.dir, 17);
+      chevron(ctx, at + 24, w.y, w.dir, 17);
+    }
+    ctx.restore();
+  }
+
+  function bolt(ctx, x, top, bottom, width) {
+    ctx.beginPath();
+    ctx.moveTo(x, top);
+    for (let y = top + 45, side = 1; y < bottom; y += 45, side = -side) ctx.lineTo(x + side * width * 0.7, y);
+    ctx.lineTo(x, bottom);
+    ctx.strokeStyle = "#8a5300";
+    ctx.lineWidth = width * 0.75;
+    ctx.stroke();
+    ctx.strokeStyle = "#ffd21f";
+    ctx.lineWidth = width * 0.55;
+    ctx.stroke();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = width * 0.18;
+    ctx.stroke();
+  }
+
+  function cloud(ctx, game, w, t) {
+    const { HALF_WIDTH: hw, HALF_HEIGHT: hh, BOLT_HALF_WIDTH: bw, CHARGE } = STORM;
+    const charging = w.state === "charge", striking = w.state === "strike";
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (charging) {
+      // The air that will be struck, filling from the cloud down as the charge builds.
+      const k = 1 - w.timer / CHARGE;
+      ctx.fillStyle = "rgba(255,214,31,0.2)";
+      ctx.fillRect(w.x - bw, w.y, bw * 2, GROUND - w.y);
+      ctx.fillStyle = "rgba(255,150,20,0.3)";
+      ctx.fillRect(w.x - bw, w.y, bw * 2, (GROUND - w.y) * k);
+      ctx.setLineDash([14, 10]);
+      ctx.lineDashOffset = -t * 60;
+      ctx.strokeStyle = "#8a3b00";
+      ctx.lineWidth = 4;
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(w.x + side * bw, w.y + hh);
+        ctx.lineTo(w.x + side * bw, GROUND);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+    if (striking) bolt(ctx, w.x, w.y + hh * 0.5, GROUND, bw);
+
+    ctx.translate(w.x + (charging ? Math.sin(t * 30) * 2 : 0), w.y);
+    const lumps = [[-0.62, 0.15, 0.4], [-0.25, -0.35, 0.48], [0.22, -0.45, 0.44], [0.62, 0.08, 0.4], [0.05, 0.2, 0.5]];
+    const shape = (grow, fill) => {
+      ctx.beginPath();
+      for (const [x, y, r] of lumps) {
+        ctx.moveTo(x * hw + r * hw * 0.9 + grow, y * hh);
+        ctx.arc(x * hw, y * hh, r * hw * 0.9 + grow, 0, TAU);
+      }
+      ctx.fillStyle = fill;
+      ctx.fill();
+    };
+    const lit = charging && Math.sin(t * 15) > 0; // under three flashes a second
+    shape(4, "#2b2540");
+    shape(0, w.state === "spent" ? "#a7a9bd" : lit ? "#8d83ad" : "#5f5880");
+    // A yellow flash on its front marks it out from the harmless clouds.
+    if (w.state !== "spent") {
+      ctx.beginPath();
+      for (const [x, y] of [[6, -26], [-14, 4], [-1, 4], [-8, 28], [16, -6], [3, -6], [12, -26]]) ctx.lineTo(x, y);
+      ctx.closePath();
+      ctx.fillStyle = "#ffd21f";
+      ctx.fill();
+      ctx.strokeStyle = "#2b2540";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function sail(ctx, x, y, hw, h) {
+    const waist = y + h * 0.4;
+    const panels = [[x, y, x - hw, waist, "#e5484d"], [x, y, x + hw, waist, "#ffc400"], [x - hw, waist, x, y + h, "#ffc400"], [x + hw, waist, x, y + h, "#e5484d"]];
+    for (const [ax, ay, bx, by, colour] of panels) {
+      ctx.beginPath();
+      ctx.moveTo(x, waist);
+      ctx.lineTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.closePath();
+      ctx.fillStyle = colour;
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + hw, waist);
+    ctx.lineTo(x, y + h);
+    ctx.lineTo(x - hw, waist);
+    ctx.closePath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + h);
+    ctx.moveTo(x - hw, waist);
+    ctx.lineTo(x + hw, waist);
+    ctx.strokeStyle = "#3b1530";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  function kite(ctx, game, w, t) {
+    const { LENGTH, SAIL, HALF_WIDTH } = KITE;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (w.state === "warn") {
+      // A bracket showing the whole height it will take up.
+      const x = game.viewW - CONFIG.SKY.WARN_INSET;
+      ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 12);
+      ctx.beginPath();
+      for (const y of [w.y, w.y + LENGTH]) {
+        ctx.moveTo(x - 18, y);
+        ctx.lineTo(x + 18, y);
+      }
+      ctx.moveTo(x, w.y);
+      ctx.lineTo(x, w.y + LENGTH);
+      ctx.strokeStyle = "#fff8ea";
+      ctx.lineWidth = 9;
+      ctx.stroke();
+      ctx.strokeStyle = "#c4103f";
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      sail(ctx, x, w.y + 4, HALF_WIDTH * 0.8, SAIL * 0.8);
+      ctx.globalAlpha = 1;
+      label(ctx, "Kite!", x - 28, w.y + LENGTH / 2, 32);
+    } else {
+      // The string and its bows, down to the loose end.
+      const at = y => w.x + Math.sin(t * 5 + y * 0.05) * 4;
+      ctx.beginPath();
+      for (let y = w.y + SAIL; y <= w.y + LENGTH; y += 10) ctx.lineTo(at(y), y);
+      ctx.strokeStyle = "#3b1530";
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      for (let y = w.y + SAIL + 30; y <= w.y + LENGTH; y += 36) {
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(at(y), y);
+          ctx.lineTo(at(y) + side * 12, y - 7);
+          ctx.lineTo(at(y) + side * 12, y + 7);
+          ctx.closePath();
+          ctx.fillStyle = "#7b3fd1";
+          ctx.fill();
+        }
+      }
+      sail(ctx, w.x, w.y, HALF_WIDTH, SAIL);
+    }
+    ctx.restore();
+  }
+
+  function behind(ctx, game, t) {
+    const w = game.sky.now;
+    if (w && w.kind === "gust" && w.state === "blow") gust(ctx, game, w, t);
+  }
+
+  // The dangers. A thing still waiting its turn is not shown.
+  function ahead(ctx, game, t) {
+    const w = game.sky.now;
+    if (!w || w.state === "wait") return;
+    // A warning goes in front of the balloons; the band itself stays behind them.
+    if (w.kind === "gust") {
+      if (w.state === "warn") gust(ctx, game, w, t);
+    } else if (w.kind === "cloud") cloud(ctx, game, w, t);
+    else if (w.kind === "kite") kite(ctx, game, w, t);
+  }
+
+  return { behind, ahead };
+})();
+
+// ---------------------------------------------------------------------------
 // Effects: pooled particles, floating score text and camera shake.
 // ---------------------------------------------------------------------------
 const Effects = (() => {
@@ -2406,6 +2811,15 @@ const Effects = (() => {
     nearMiss(e) {
       say(e.x, e.y - 34, "Close!", 24, "#d6006c", 0.8);
       if (e.points) say(e.x, e.y - 10, "+" + e.points, 17, "#5a1650", 0.8);
+    },
+    strike() {
+      kick(5);
+    },
+    hazardHit(e) {
+      burst("scrap", e.x, e.y, 12, 250, (i) => ({ colour: i % 2 ? "#ffd21f" : "#fff", g: 200, drag: 2.2, max: rand(0.5, 0.9), size: rand(5, 9) }));
+      spawn("ring", e.x, e.y, { colour: "#ff5340", size: 55, max: 0.22 });
+      say(e.x, e.y - 34, e.kind === "cloud" ? "Zap!" : "Tangled!", 28, "#5a1650", 0.9);
+      kick(8);
     },
     shrug(e) {
       spawn("ring", e.x, e.y, { colour: "#fff", size: 80, max: 0.35 });
@@ -2802,6 +3216,20 @@ const Sound = (function () {
     release([thud], [body, out]);
   }
 
+  // Weather. All soft: young ears, and the picture already says what is coming.
+  function rumble(length, peak, from, to) {
+    const t0 = ctx.currentTime;
+    const stop = t0 + length;
+    const out = stage();
+    envelope(out, t0, peak, length * 0.3, length);
+    const air = noise(t0, stop);
+    const low = filter('lowpass', from, 0.8);
+    ramp(low.frequency, from, to, t0, stop);
+    air.connect(low);
+    low.connect(out);
+    release([air], [low, out]);
+  }
+
   // Comic raspberry: a buzzy sawtooth with a wobbling pitch, under breathy noise.
   // `deep` is the cow's: lower and longer.
   function burp(deep) {
@@ -3089,6 +3517,11 @@ const Sound = (function () {
         break;
       case 'burp': burp(flyer === 'cow'); break;
       case 'shrug': eatIce(); break;
+      case 'windWarn': nearMiss(); break;
+      case 'hazardWarn': softClick(); break;
+      case 'charge': rumble(1.3, 0.35, 160, 420); break;
+      case 'strike': rumble(0.6, 0.6, 1800, 120); break;
+      case 'hazardHit': birdHit(); break;
       case 'burpFail': burpFail(); break;
       case 'birdWarn': birdWarn(); break;
       case 'birdHit': birdHit(); break;
@@ -3609,7 +4042,9 @@ const Input = (function () {
     const shake = Effects.shake;
     ctx.save();
     ctx.translate(shake.x, shake.y);
+    Weather.behind(ctx, game, clock);
     for (const balloon of game.balloons) Actors.drawBalloon(ctx, balloon, clock);
+    Weather.ahead(ctx, game, clock);
     for (const bird of game.birds) Actors.drawBird(ctx, bird, clock, game);
     Actors.drawPlayer(ctx, game, clock);
     Scenery.drawForeground(ctx, game, clock);
