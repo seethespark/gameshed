@@ -136,7 +136,7 @@ One pure function resolves a gate, in the order in `spec.md` §6.
 | `title` | text | From the page |
 | `released_at` | timestamptz | When its gate was first opened. Decides "new" |
 
-**`game_vote`** (migration 0012, **awaiting Nick's review**): one account's star on one game.
+**`game_vote`**: one account's star on one game.
 
 | Column | Type | Notes |
 |---|---|---|
