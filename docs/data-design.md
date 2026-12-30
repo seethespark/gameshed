@@ -142,13 +142,15 @@ One pure function resolves a gate, in the order in `spec.md` §6.
 
 ### Usage
 
-Written constantly and never edited by people, so *exempt from the log*, with extract views instead.
+Written constantly and never edited by people, so *exempt from the log*. No extract views yet. Visits and errors keep only
+the UK day, in every time column.
 
 **`play_visit`**: one row per page opened, updated by its own running total.
 
 | Column | Type | Notes |
 |---|---|---|
-| `play_visit_id` | uuid | Made in the browser's memory and never stored there |
+| `play_visit_id` | uuid | Random, made in the browser's memory and never stored there |
+| `visited_on` | date | The UK day |
 | `game_id`, `build` | | |
 | `audience` | text | `visitor`, `player` or `child` |
 | `account_id` | uuid | For `player` only, so that people coming back can be counted. Always null for `visitor` and `child`, by check constraint |
@@ -160,9 +162,9 @@ Deleted for real after 90 days, once rolled up: this departs from logical delete
 
 **`game_usage`**: totals, kept for good: `game_id`, `period` (`day`, `week`, `month`), `period_start`, `audience`, visits,
 distinct accounts, accounts also seen in the period before, total and median seconds, median and 95th-percentile ready
-time, visits with errors, rooms started and finished. Weeks and months are worked out from the visits, not from the days.
+time, visits with errors, rooms started and finished. Figures for fewer than 5 are left empty. Weeks and months are worked out from the visits, not from the days.
 
-**`client_error`**: one row per distinct fault: `fingerprint`, `game_id`, `message` (cut to 300 characters), `position`,
+**`client_error`**: one row per distinct fault, at most 500: `fingerprint`, `game_id` (null for the server), `message` (cut to 300 characters), `position`,
 `browser_family`, `build`, `occurrence_count`, `first_seen_at`, `last_seen_at`, `resolved_at`.
 
 ### Something's wrong

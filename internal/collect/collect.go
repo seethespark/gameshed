@@ -41,14 +41,22 @@ func (g *Gate) Allowed(ctx context.Context) bool {
 	if err != nil || s.Source(Key) != settings.SourceRow || !s.Bool(Key) {
 		return false
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if !g.checked {
-		if err := g.ready(ctx); err != nil {
-			slog.Error("collecting is on but the database isn't ready, so nothing is collected", "err", err)
-			return false
-		}
-		g.checked = true
+	if err := g.check(ctx); err != nil {
+		// Logged with nothing held: the server counts its errors, and asks this gate if it may.
+		slog.Error("collecting is on but the database isn't ready, so nothing is collected", "err", err)
+		return false
 	}
 	return true
+}
+
+// check asks ready until it says yes.
+func (g *Gate) check(ctx context.Context) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.checked {
+		return nil
+	}
+	err := g.ready(ctx)
+	g.checked = err == nil
+	return err
 }

@@ -7,6 +7,9 @@ const port = process.env.E2E_PORT || '8123';
 module.exports = defineConfig({
   testDir: './tests',
   forbidOnly: !!process.env.CI,
+  // One at a time: the account tests of both projects share a database and a port, so two at once
+  // would answer each other's browsers and lose the links they email.
+  workers: 1,
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
