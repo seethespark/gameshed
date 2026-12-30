@@ -1807,6 +1807,8 @@ const Duet = (() => {
       if (!then) return; // only just started, or too long ago to know
       fix = { x: theirs.x - then.x, y: theirs.y - then.y };
       const off = { vx: theirs.vx - then.vx, vy: theirs.vy - then.vy, buoyancy: theirs.buoyancy - then.buoyancy };
+      // A burp's dash starts all at once. Caught a step apart, "correcting" it would throw us back and then on.
+      if (theirs.burpTimer > 0 || then.burpTimer > 0) off.vx = 0;
       for (const key in off) {
         mine[key] += off[key];
         for (const h of history) h[key] += off[key];
@@ -1844,7 +1846,7 @@ const Duet = (() => {
         fix.x -= dx; fix.y -= dy;
         for (const h of history) { h.x += dx; h.y += dy; }
       }
-      history.push({ step: steps & 0xffff, x: mine.x, y: mine.y, vx: mine.vx, vy: mine.vy, buoyancy: mine.buoyancy });
+      history.push({ step: steps & 0xffff, x: mine.x, y: mine.y, vx: mine.vx, vy: mine.vy, buoyancy: mine.buoyancy, burpTimer: mine.burpTimer });
       if (history.length > KEPT) history.shift();
       drawOther(running);
       hideEaten();
