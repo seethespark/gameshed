@@ -31,6 +31,7 @@ import (
 	"gameshed/internal/settings"
 	"gameshed/internal/tidy"
 	"gameshed/internal/usage"
+	"gameshed/internal/votes"
 )
 
 //go:embed pages/*
@@ -55,6 +56,8 @@ type Pages struct {
 	Usage  *usage.Service
 	// Feedback is what players say, and what they say is wrong.
 	Feedback *feedback.Service
+	// Stars are counted beside the feedback figures, and nowhere else. Optional.
+	Stars *votes.Service
 	// Runs are what the daily deleting did. Optional.
 	Runs interface {
 		Recent(ctx context.Context, limit int) ([]tidy.Run, error)

@@ -40,8 +40,8 @@ func TestHandler(t *testing.T) {
 		contains string
 	}{
 		{"/", http.StatusOK, `<img src="/balloons/shed.svg"`},
-		{"/", http.StatusOK, `<span>Up &amp; Away</span>`},
-		{"/", http.StatusOK, `<a href="/plain/">Plain</a>`},
+		{"/", http.StatusOK, `<span class="name">Up &amp; Away</span>`},
+		{"/", http.StatusOK, `<a href="/plain/"><span class="name">Plain</span></a>`},
 		{"/balloons/shed.svg", http.StatusOK, "<svg/>"},
 		{"/balloons/", http.StatusOK, "game"},
 		{"/balloons", http.StatusMovedPermanently, ""},

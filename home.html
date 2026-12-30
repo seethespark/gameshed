@@ -442,9 +442,9 @@ svg { display: block; overflow: visible; }
         <ul class="shelves" aria-label="Games">
           {{- range .Games}}
           {{- if .HasArt}}
-          <li class="hero{{if .Locked}} locked{{end}}"><a href="/{{.Folder}}/"{{with .Description}} title="{{.}}"{{end}}><img src="/{{.Folder}}/shed.svg" alt="" width="200" height="170"><span>{{.Title}}</span>{{if .Locked}}{{template "lock"}}<small>{{.Locked}}</small>{{end}}</a></li>
+          <li class="hero{{if .Locked}} locked{{end}}"><a href="/{{.Folder}}/"{{with .Description}} title="{{.}}"{{end}}><img src="/{{.Folder}}/shed.svg" alt="" width="200" height="170" decoding="async"><span class="name">{{.Title}}</span>{{if .Locked}}{{template "lock"}}<small>{{.Locked}}</small>{{end}}</a>{{if .StarLabel}}{{template "star" .}}{{end}}</li>
           {{- else}}
-          <li{{if .Locked}} class="locked"{{end}}><a href="/{{.Folder}}/"{{with .Description}} title="{{.}}"{{end}}>{{.Title}}{{if .Locked}}{{template "lock"}}<small>{{.Locked}}</small>{{end}}</a></li>
+          <li{{if .Locked}} class="locked"{{end}}><a href="/{{.Folder}}/"{{with .Description}} title="{{.}}"{{end}}><span class="name">{{.Title}}</span>{{if .Locked}}{{template "lock"}}<small>{{.Locked}}</small>{{end}}</a>{{if .StarLabel}}{{template "star" .}}{{end}}</li>
           {{- end}}
           {{- else}}
           <li class="empty"><p>No games yet. Add a folder with an index.html and refresh.</p></li>
@@ -949,4 +949,5 @@ svg { display: block; overflow: visible; }
 </script>
 </body>
 </html>
+{{define "star"}}<form class="star" method="post" action="/star" id="star-{{.Folder}}"><input type="hidden" name="game" value="{{.Folder}}"><input type="hidden" name="star" value="{{if .Starred}}no{{else}}yes{{end}}"><button{{if .Starred}} class="given"{{end}} aria-label="{{.StarLabel}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6-5.9-3.2-5.9 3.2 1.2-6.6-4.8-4.6 6.6-.9z"/></svg><span aria-hidden="true">{{.StarWord}}</span></button></form>{{end}}
 {{define "lock"}}<svg class="lock" viewBox="0 0 40 46" aria-hidden="true"><path fill="none" stroke="#2b1710" stroke-width="9" d="M11 22V13a9 9 0 0 1 18 0v9"/><path fill="none" stroke="#c9ccd2" stroke-width="4" d="M11 22V13a9 9 0 0 1 18 0v9"/><path fill="#f0b13c" stroke="#2b1710" stroke-width="3" stroke-linejoin="round" d="M5 21l30-1 1 22-32 1z"/><path fill="#2b1710" d="M20 27a3.4 3.4 0 0 1 2 6l1 5h-6l1-5a3.4 3.4 0 0 1 2-6z"/></svg>{{end}}
