@@ -1364,6 +1364,9 @@ const Duet = (() => {
   const SILENCE = 36;                      // steps without a word before the sky waits
   const BEHIND = 6;                        // steps the other flyer is drawn behind
   const MOST_LEAD = 24;                    // steps the guest will run ahead
+  // The guest's controls take a while to arrive, so the host's own wait too, or it would always win.
+  // Raising MOST_WAIT: fairer over a slow network, and the host's flyer answers later.
+  const MOST_WAIT = 6, WAIT_SHARE = 0.55;   // steps at most, and the share of the round trip
   const MOST_BALLOONS = 34, MOST_BIRDS = 8, MOST_EVENTS = 8, EVENT_LIFE = 30, KEPT = 90;
 
   // ---- Numbers small ----
@@ -1526,9 +1529,9 @@ const Duet = (() => {
     let steps = 0;
     // The host's.
     let tick = 0, count = 0, waited = false, friend = null, friendAt = -1e9, burps = null, trail = [], ring = [], seq = 0;
-    let between = 0, asked = -1e9;
+    let between = 0, asked = -1e9, held = [];
     // The guest's.
-    let last = null, lastAt = -1e9, offset = null, lead = 6, sentBurps = 0, pendingBurp = false;
+    let last = null, lastAt = -1e9, offset = null, lead = 6, sentBurps = 0, pendingBurp = false, sent = { x: 0, y: 0 };
     let history = [], fix = { x: 0, y: 0 }, others = [], seen = new Set(), eaten = new Map();
 
     function fresh() { return { flyers: [null, null], round: 0, results: [], phase: 'wait', again: [false, false] }; }
@@ -1619,11 +1622,12 @@ const Duet = (() => {
       trail = [];
       burps = null;
       friend = null;
+      held = [];
       resetGuest();
     }
 
     function resetGuest() {
-      last = null; offset = null; history = []; fix = { x: 0, y: 0 }; others = []; eaten = new Map();
+      last = null; pendingBurp = false; sent = { x: 0, y: 0 }; offset = null; history = []; fix = { x: 0, y: 0 }; others = []; eaten = new Map();
     }
 
     const present = () => connected && players.length > 1 && players.every(p => p.state === 'here');
@@ -1658,7 +1662,16 @@ const Duet = (() => {
           const theirs = { x: friend.x, y: friend.y, burp: false };
           if (burps !== null && friend.burps !== burps) theirs.burp = true;
           burps = friend.burps;
-          const inputs = seat === 0 ? [input, theirs] : [theirs, input];
+          held.push({ x: input.x || 0, y: input.y || 0, burp: !!input.burp });
+          const wait = Math.min(MOST_WAIT, Math.round(friend.lead * WAIT_SHARE));
+          let mine = held.length > wait ? held.shift() : { x: 0, y: 0, burp: false };
+          // If the wait has grown shorter, catch up, losing no burp.
+          while (held.length > wait) {
+            const burp = mine.burp;
+            mine = held.shift();
+            mine.burp = mine.burp || burp;
+          }
+          const inputs = seat === 0 ? [mine, theirs] : [theirs, mine];
           // The guest aims a shove at where it sees the host's flyer, which is a little in the past.
           const then = trail[Math.max(0, trail.length - 1 - friend.lead - BEHIND)];
           g.seen = [];
@@ -1760,7 +1773,8 @@ const Duet = (() => {
         history = [];
         return;
       }
-      const at = (w.ack + w.age) & 0xffff;
+      // What we had after the step the host has now reached, counting from the one it last heard.
+      const at = (w.ack + w.age - 1) & 0xffff;
       const then = w.age < 60 && history.find(h => h.step === at);
       if (!then) return; // only just started, or too long ago to know
       fix = { x: theirs.x - then.x, y: theirs.y - then.y };
@@ -1773,9 +1787,15 @@ const Duet = (() => {
 
     function guestStep(input) {
       const inPlay = g && gRound === match.round && match.phase === 'play';
-      if (input.burp) sentBurps++;
+      // We fly on exactly what we have sent, as the host will: a burp waits for the next sending.
+      pendingBurp = pendingBurp || !!input.burp;
+      let burping = false;
       if (room && steps % CONTROL_EVERY === 0) {
-        room.cast(encodeControls(pack, { round: match.round, step: steps, x: input.x || 0, y: input.y || 0, burps: sentBurps, lead: Math.round(lead), hidden }));
+        burping = pendingBurp;
+        pendingBurp = false;
+        if (burping) sentBurps++;
+        sent = { x: Math.round((input.x || 0) * 127) / 127, y: Math.round((input.y || 0) * 127) / 127 };
+        room.cast(encodeControls(pack, { round: match.round, step: steps, ...sent, burps: sentBurps, lead: Math.round(lead), hidden }));
       }
       if (!g || !last) return;
       if (!inPlay) return;
@@ -1784,7 +1804,7 @@ const Duet = (() => {
       const mine = g.players[seat];
       if (running) Sim.coast(g, STEP);
       if (running && g.mode !== 'over' && !mine.popped && !mine.out) {
-        Sim.predict(g, mine, input, STEP);
+        Sim.predict(g, mine, { ...sent, burp: burping }, STEP);
         for (const e of g.events) onEvent(e, g);
         g.events.length = 0;
       }
@@ -1842,7 +1862,7 @@ const Duet = (() => {
         if (g.mode === 'playing') count = COUNTDOWN;
         seq = last.events.reduce((n, e) => Math.max(n, e.n + 1), 0);
       }
-      friend = null; friendAt = -1e9; burps = null; ring = []; trail = []; asked = -1e9; waited = false;
+      friend = null; friendAt = -1e9; burps = null; ring = []; trail = []; held = []; asked = -1e9; waited = false;
       resetGuest();
     }
 
