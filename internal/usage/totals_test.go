@@ -124,10 +124,7 @@ func TestOnlyWhollyHeldPeriodsAreWorkedOut(t *testing.T) {
 	if _, ok := find(ts, usage.Month, "2026-10-01", usage.All); ok {
 		t.Error("October, part of which is gone, was worked out again")
 	}
-	if _, ok := find(ts, usage.Week, "2026-10-05", usage.All); ok {
-		t.Error("a week whose week before is partly gone would lose who came back")
-	}
-	for _, c := range [][2]string{{usage.Day, "2026-10-05"}, {usage.Month, "2026-12-01"}} {
+	for _, c := range [][2]string{{usage.Day, "2026-10-05"}, {usage.Week, "2026-10-05"}, {usage.Month, "2026-12-01"}} {
 		if _, ok := find(ts, c[0], c[1], usage.All); !ok {
 			t.Errorf("no %s from %s", c[0], c[1])
 		}

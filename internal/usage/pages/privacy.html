@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{t "usage.privacy.title"}} · Game Shed</title>
+<style>
+  body { margin: 0; background: #6f4a2c; color: #33241a; font: 1.0625rem/1.6 "Trebuchet MS", Verdana, sans-serif; }
+  main { box-sizing: border-box; max-width: 38rem; margin: 0 auto; min-height: 100vh; padding: 2rem 1.5rem 3rem; background: #f7ecd6; }
+  h1 { margin: 0 0 .5rem; font-size: 2rem; line-height: 1.2; }
+  h2 { margin: 2rem 0 .25rem; font-size: 1.25rem; }
+  a { color: #7a2e12; display: inline-block; min-height: 2.75rem; line-height: 2.75rem; }
+  label { display: flex; gap: .625rem; align-items: center; min-height: 2.75rem; font-weight: bold; }
+  input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0; accent-color: #7a2e12; }
+</style>
+</head>
+<body>
+<main>
+<a href="/">{{t "members.back"}}</a>
+<h1>{{t "usage.privacy.title"}}</h1>
+<p>{{t "site.privacy_testing"}}</p>
+<h2>{{t "usage.privacy.statistics"}}</h2>
+<p>{{t "usage.privacy.what"}}</p>
+<label><input type="checkbox" data-shed-statistics>{{t "usage.privacy.switch"}}</label>
+<div role="status">
+<p data-shed-says="on" hidden>{{t "usage.privacy.on"}}</p>
+<p data-shed-says="off" hidden>{{t "usage.privacy.off"}}</p>
+<p data-shed-says="gpc" hidden>{{t "usage.privacy.gpc"}}</p>
+<p data-shed-says="unsaved" hidden>{{t "usage.privacy.unsaved"}}</p>
+</div>
+<noscript><p>{{t "usage.privacy.noscript"}}</p></noscript>
+</main>
+{{.}}
+</body>
+</html>

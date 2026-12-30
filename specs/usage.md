@@ -101,7 +101,9 @@ from the visits, keeps them, then deletes visits more than 90 days old and error
 number of times. It runs when an administrator opens a usage or errors page, on the first new visit each day that a server
 sees, and should be called by the daily job (GS39).
 
-A period is only worked out again while it and the one before it are wholly held, so old totals are never shrunk.
+A period is only worked out again while every visit in it is held. Once some of the period before has gone, its total
+stands unless it is behind (there are visits it hasn't counted). So old totals are never shrunk. If nothing at all ran
+for 89 days, "came back" for such a period would be counted from what was left of the one before, and be low.
 
 **Small numbers** (`MinimumGroup`, 5):
 

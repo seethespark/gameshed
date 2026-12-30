@@ -1,0 +1,48 @@
+{{define "content"}}
+{{- with .Data}}
+{{- if .Back}}<p><a href="{{.Back}}">{{t "admin.usage.all_games"}}</a></p>{{end}}
+<nav class="choose" aria-label="{{t "admin.usage.choose"}}">
+{{- range .Periods}}<a href="{{.Path}}"{{if .Here}} aria-current="true"{{end}}>{{.Name}}</a>{{end}}
+</nav>
+<nav class="choose" aria-label="{{t "admin.usage.move"}}"><a href="{{.Earlier}}">{{t "admin.usage.earlier"}}</a><strong>{{.Label}}</strong>{{if .Later}}<a href="{{.Later}}">{{t "admin.usage.later"}}</a>{{end}}</nav>
+{{- if .Game}}
+<h2>{{.Heading}}</h2>
+{{- with .Chart}}
+<svg class="chart" viewBox="0 0 {{.Width}} {{.Height}}" role="img" aria-label="{{t "admin.usage.chart"}}">
+{{- $c := .}}
+{{- range .Grid}}
+<line x1="{{$c.Left}}" x2="{{$c.Right}}" y1="{{.Y}}" y2="{{.Y}}" stroke="#d3bd98" stroke-width="1"/>
+<text x="{{$c.Left}}" dx="-6" y="{{.Y}}" dy="4" text-anchor="end">{{.Text}}</text>
+{{- end}}
+{{- range .Bars}}
+<path d="{{.Path}}" fill="#a8481f"><title>{{.Text}}</title></path>
+{{- end}}
+{{- range .Labels}}
+<text x="{{.X}}" y="{{.Y}}" text-anchor="{{.Anchor}}">{{.Text}}</text>
+{{- end}}
+</svg>
+{{- end}}
+{{- end}}
+{{- if .None}}
+<p>{{t "admin.usage.nothing"}}</p>
+{{- else}}
+<div class="wide"><table>
+<thead><tr><th>{{if .Game}}{{t "admin.usage.period"}}{{else}}{{t "admin.usage.game"}}{{end}}</th><th>{{t "admin.usage.visits"}}</th><th>{{t "admin.usage.who"}}</th><th>{{t "admin.usage.players"}}</th><th>{{t "admin.usage.returning"}}</th><th>{{t "admin.usage.mean"}}</th><th>{{t "admin.usage.median"}}</th><th>{{t "admin.usage.ready"}}</th><th>{{t "admin.usage.slow"}}</th><th>{{t "admin.usage.errors"}}</th></tr></thead>
+<tbody>
+{{- range .Rows}}
+<tr><td><strong>{{if .Path}}<a href="{{.Path}}">{{.Name}}</a>{{else}}{{.Name}}{{end}}</strong></td>
+<td data-is="{{t "admin.usage.visits"}}">{{.Visits}}</td>
+<td data-is="{{t "admin.usage.who"}}">{{.Split}}</td>
+<td data-is="{{t "admin.usage.players"}}">{{.Players}}</td>
+<td data-is="{{t "admin.usage.returning"}}">{{.Returning}}</td>
+<td data-is="{{t "admin.usage.mean"}}">{{.Mean}}</td>
+<td data-is="{{t "admin.usage.median"}}">{{.Mid}}</td>
+<td data-is="{{t "admin.usage.ready"}}">{{.Ready}}</td>
+<td data-is="{{t "admin.usage.slow"}}">{{.Slow}}</td>
+<td data-is="{{t "admin.usage.errors"}}">{{.Errors}}</td></tr>
+{{- end}}
+</tbody></table></div>
+{{- end}}
+<p class="why">{{t "admin.usage.about"}}</p>
+{{- end}}
+{{end}}

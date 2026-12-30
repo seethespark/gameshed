@@ -28,6 +28,7 @@ import (
 	"gameshed/internal/passkey"
 	"gameshed/internal/rbac"
 	"gameshed/internal/settings"
+	"gameshed/internal/usage"
 )
 
 //go:embed pages/*
@@ -49,6 +50,7 @@ type Pages struct {
 	}
 	Limits *limit.Limiter
 	Gates  *gate.Live
+	Usage  *usage.Service
 	// Fixed are settings that can only be turned off here.
 	Fixed []string
 
@@ -85,7 +87,7 @@ type Route struct {
 type section struct{ Path, Permission string }
 
 // The menu, in the standard's order.
-var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"audit", AuditRead}}
+var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"usage", UsageRead}, {"errors", ErrorsRead}, {"audit", AuditRead}}
 
 // New prepares the pages.
 func New(p Pages) *Pages {
@@ -121,6 +123,8 @@ func New(p Pages) *Pages {
 		"POST /admin/groups/remove":     {GroupsManage, false, p.endMember},
 		"GET /admin/settings":           {SettingsManage, false, p.settings},
 		"POST /admin/settings":          {SettingsManage, false, p.changeSetting},
+		"GET /admin/usage":              {UsageRead, false, p.usage},
+		"GET /admin/errors":             {ErrorsRead, false, p.errors},
 		"GET /admin/audit":              {AuditRead, false, p.audit},
 	}
 	p.layout = map[string]*template.Template{}
@@ -129,7 +133,7 @@ func New(p Pages) *Pages {
 		"day": func(t time.Time) string { return t.Format("2 Jan 2006") },
 		"at":  func(t time.Time) string { return t.In(london).Format("2 Jan 2006, 15:04") },
 	}
-	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups"} {
+	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups", "usage", "errors"} {
 		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
 	}
 	p.mux = http.NewServeMux()

@@ -8,9 +8,8 @@ import (
 	"gameshed/internal/ids"
 )
 
-// Totals works out every period that can be worked out from these visits. held is the first day
-// that is wholly held: a period is left alone unless the one before it starts on or after that day, so
-// that a total already kept is never shrunk by what has since been deleted.
+// Totals works out every period that starts on or after held, the first day of which every visit is
+// still there: an earlier one has lost some, and what was kept for it must stand.
 //
 // It is pure: the same visits always give the same totals.
 func Totals(visits []Visit, held time.Time) []Total {
@@ -27,11 +26,10 @@ func Totals(visits []Visit, held time.Time) []Total {
 	}
 	var out []Total
 	for k, vs := range in {
-		before := Step(k.period, k.start, -1)
-		if before.Before(held) {
+		if k.start.Before(held) {
 			continue
 		}
-		earlier := accounts(in[key{k.game, k.period, before}])
+		earlier := accounts(in[key{k.game, k.period, Step(k.period, k.start, -1)}])
 		row := func(audience string, vs []Visit) Total {
 			t := total(vs, earlier)
 			t.Game, t.Period, t.Start, t.Audience = k.game, k.period, k.start, audience
