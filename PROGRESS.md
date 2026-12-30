@@ -105,6 +105,14 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS15 and GS37 (PR 35) built by an agent, reviewed and merged with their tables. None of the three is in the shadow log,
   which would keep comments past their two years. A concern keeps the names it was about after an account is deleted, until two years
   after it is dealt with.
+- **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
+  Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
+- **2026-12-30** GS45: the preview has its own database roles (`gameshed_app_preview`), because PostgreSQL's roles belong to the whole server.
+  With shared ones, a preview could have read live records, and resetting its password would have locked the live site out. `make migrate`
+  refuses a database set up for another environment.
+- **2026-12-30** GS45: the multiplayer server asks GitHub for changes instead of being told, so it holds no secret and GitHub has no way in.
+- **2026-12-30** GS16 (PR 39) built by an agent, reviewed and merged with its table. With stars showing, shelves are taller and scroll from
+  three games. The order is read once a minute; if it can't be, the shelf keeps its default order.
 - **2026-12-30** GS22 (PR 37) built by an agent, reviewed and merged. Somebody joining isn't told whose game it is until they have asked, as
   the server tells a stranger nothing. Reconnections that succeed aren't counted anywhere yet, so half its success signal waits for GS17.
 - **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and

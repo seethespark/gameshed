@@ -14,6 +14,7 @@ import (
 	"gameshed/internal/limit"
 	"gameshed/internal/messages"
 	"gameshed/internal/usage"
+	"gameshed/internal/votes"
 )
 
 // familyChange limits everything a parent can do here, as some of it takes real work.
@@ -355,6 +356,9 @@ func (p *Pages) download(w http.ResponseWriter, r *http.Request, a account.Accou
 		played, err = p.Played(r.Context(), a.ID)
 	}
 	out := holding{Held: h, Played: played}
+	if err == nil && p.Stars != nil {
+		out.Starred, err = p.Stars.Held(r.Context(), a.ID)
+	}
 	if err == nil && p.Feedback != nil {
 		out.Given, out.Said, err = p.Feedback.Held(r.Context(), a.ID)
 	}
@@ -371,6 +375,8 @@ type holding struct {
 	Played []usage.Played   `json:"games_played_in_the_last_90_days,omitempty"`
 	Given  []feedback.Given `json:"feedback,omitempty"`
 	Said   []feedback.Said  `json:"said_something_was_wrong,omitempty"`
+	// Starred is the games they have given a star and not taken back.
+	Starred []votes.Given `json:"games_starred,omitempty"`
 }
 
 func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.Account) {
@@ -383,6 +389,9 @@ func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.
 		h, err = p.Accounts.HeldAboutChild(r.Context(), a.ID, id)
 	}
 	out := holding{Held: h}
+	if err == nil && p.Stars != nil {
+		out.Starred, err = p.Stars.Held(r.Context(), id)
+	}
 	if err == nil && p.Feedback != nil {
 		out.Given, out.Said, err = p.Feedback.Held(r.Context(), id)
 	}

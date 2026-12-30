@@ -14,6 +14,21 @@
 {{- end}}
 </tbody></table></div>
 {{- end}}
+{{- if .Data.Counted}}
+<h2>{{t "admin.feedback.stars"}}</h2>
+<p class="why">{{t "admin.feedback.stars.why"}}</p>
+{{- if .Data.Stars}}
+<div class="wide"><table>
+<thead><tr><th>{{t "admin.usage.game"}}</th><th>{{t "admin.feedback.stars.count"}}</th></tr></thead>
+<tbody>
+{{- range .Data.Stars}}
+<tr><td><a href="{{.Path}}">{{.Name}}</a></td><td data-is="{{t "admin.feedback.stars.count"}}">{{.Count}}</td></tr>
+{{- end}}
+</tbody></table></div>
+{{- else}}
+<p>{{t "admin.feedback.stars.none"}}</p>
+{{- end}}
+{{- end}}
 <h2>{{t "admin.feedback.trend"}}</h2>
 <div class="wide"><table>
 <thead><tr><th>{{t "admin.feedback.month"}}</th><th>{{t "admin.feedback.average"}}</th><th>{{t "admin.feedback.faces"}}</th></tr></thead>
