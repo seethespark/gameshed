@@ -184,6 +184,40 @@ const CONFIG = {
     }
   },
 
+  // Two in one sky (SPEC.md §11). None of this touches the game played alone.
+  DUEL: {
+    WIDTH: 720,                // px. The same view for both, as in today's sky.
+    ROUNDS_TO_WIN: 2,          // rounds.
+    ROUNDS_MOST: 5,            // rounds, draws included.
+    FULL_AT: 2200,             // m. Raising: a gentler ramp.
+    SCROLL: 1,                 // multiplier on the usual scroll speed. Raising: less reaction time.
+    GAP: 0.55,                 // multiplier on the space between balloon patterns. Raising: fiercer contest.
+    THIN_FROM: 90,             // s. Raising: balloons stay plentiful for longer.
+    THIN_OVER: 60,             // s for the space between patterns to double after that. Raising: longer rounds.
+    NO_MORE_FROM: 160,         // s. No balloons after this, so a round ends.
+    START_X_FRACTION: 0.32,    // fraction of width, both flyers.
+    START_HIGH: 0.36,          // fraction of height, one flyer. They swap each round.
+    START_LOW: 0.6,            // fraction of height, the other.
+    DRAW_WITHIN: 0.5,          // s. Both out within this is a draw.
+    FLOURISH: 3,               // s the winner flies on.
+    PARACHUTE_SPEED: 110,      // px/s the loser floats down.
+    SHOVE_SPEED: 520,          // px/s sideways. Raising: shoves carry further.
+    SHOVE_LIFT: 240,           // px/s up or down. Raising: as above, vertically.
+    SHOVE_SHIELD: 2.5,         // s before the same flyer can be shoved again. Raising: less shoving.
+    SHOVE_EDGE: 200,           // px. A shove never pushes towards an edge closer than this.
+    // Numbers in PLAYER that are different for everybody in a shared sky: burping is what the contest
+    // is made of, so it costs less, and there is less to go round, so helium lasts longer.
+    ALL: { BURP_COST: 0.08, LEAK: { start: 0.027, end: 0.037 } },
+    MERCY_BELOW: 0.45,         // helium. A rescue balloon comes below this, until balloons thin.
+    MERCY_COOLDOWN: 4,         // s between rescues for one flyer.
+    // And per flyer, on top of its own numbers: bursts and size count for more against a rival, so
+    // without these the cow wins too often and the hedgehog too seldom. Proved by test/duelbot.js.
+    TUNE: {
+      cow: { BLAST_RANGE: 92, LEAK_SCALE: 1.03, HEAT_SCALE: 0.85 },
+      hedgehog: { LEAK_SCALE: 0.98, RADIUS_MAX: 43, HEAT_SCALE: 1.15 }
+    }
+  },
+
   HEAT: {
     MAX: 100,                  // heat. Raising: tolerates longer in the sun.
     RATE_LINE: 22,             // heat/s at the heat line. Raising: skimming the zone is riskier.
@@ -337,7 +371,7 @@ const CONFIG = {
 const Sim = (() => {
   const C = CONFIG;
   const W = C.WORLD, P = C.PLAYER, H = C.HEAT, B = C.BALLOONS, R = C.BIRDS, S = C.SCORING, D = C.DIFFICULTY;
-  const SKY = C.SKY, WIND = C.WIND, STORM = C.STORM, KITE = C.KITE;
+  const SKY = C.SKY, WIND = C.WIND, STORM = C.STORM, KITE = C.KITE, DUEL = C.DUEL;
   const HEAT_LINE = W.HEIGHT * W.HEAT_ZONE_FRACTION;
   const GROUND_LINE = W.HEIGHT - W.GROUND_HEIGHT;
   const TAU = Math.PI * 2;
@@ -352,45 +386,95 @@ const Sim = (() => {
   const known = id => Object.hasOwn(C.CHARACTERS, id) ? id : 'puffer';
 
   // Everything that differs between flyers lives on the player, so two can share a sky later.
-  function makePlayer(g, id) {
-    const stats = Object.assign({ HEAT_SCALE: 1, LEAK_SCALE: 1, KNOCKS: 0 }, P, C.CHARACTERS[id].tune);
+  // What a flyer has to show for a run. Each has its own heat, chain and so on; alone in the sky
+  // they can be read and set on the game too (`g.heat`), which is how the shell and tests know them.
+  const tally = () => ({ heat: 0, iceTimer: 0, inHeatZone: false, chain: 0, chainTimer: 0, bonus: 0,
+    balloonsEaten: 0, deathReason: null, deathMessage: '', dyingTimer: 0 });
+  const TALLY = Object.keys(tally());
+
+  function makePlayer(g, id, extra) {
+    const stats = Object.assign({ HEAT_SCALE: 1, LEAK_SCALE: 1, KNOCKS: 0 }, P, C.CHARACTERS[id].tune, extra);
     return {
-      character: id, stats, knocks: stats.KNOCKS,
+      ...tally(), character: id, stats, knocks: stats.KNOCKS,
       x: g.viewW * stats.START_X_FRACTION, y: W.HEIGHT * stats.START_Y_FRACTION, vx: 0, vy: 0,
       r: radiusFor(stats, stats.START_BUOYANCY), buoyancy: stats.START_BUOYANCY, invuln: 0,
       burpCooldown: 0, burpTimer: 0, eatTimer: 99, angle: 0, popped: false
     };
   }
   const emit = (g, type, x, y, extra) => g.events.push(Object.assign({ type, x, y }, extra));
+  // Something that happened to one flyer. In a shared sky it says whose seat.
+  const emitFor = (g, p, type, x, y, extra) => emit(g, type, x, y, p.seat === undefined ? extra : { ...extra, seat: p.seat });
+
+  // Still in the air and able to steer: not popped, and not out of a shared round.
+  const flying = p => !p.popped && !p.out;
+
+  // The game's own names for what belongs to the first flyer.
+  function ownNames(g) {
+    for (const name of TALLY) {
+      Object.defineProperty(g, name, { get: () => g.player[name], set: v => { g.player[name] = v; }, enumerable: true });
+    }
+  }
+  function seat(g, players) {
+    g.players = players;
+    g.player = players[0];
+  }
 
   // `day` makes it that day's sky: everything random comes from it, and the width is set.
   function create(viewW, rng = Math.random, character = 'puffer', day = null) {
     const width = day ? C.DAILY.WIDTH : clamp(viewW, W.MIN_WIDTH, W.MAX_WIDTH);
-    const g = { viewW: width, rng, events: [], characterId: known(character), day, course: null, owed: 0 };
+    const g = { viewW: width, rng, events: [], characterId: known(character), day, course: null, owed: 0, duel: null };
+    ownNames(g);
     reset(g);
     g.mode = 'start';
     return g;
   }
 
+  // Two in one sky. `characters` are the flyers in seat order.
+  function createDuel(characters, rng = Math.random) {
+    const g = { viewW: DUEL.WIDTH, rng, events: [], characterId: null, day: null, course: null, owed: 0,
+      duel: { characters: characters.map(known), round: 0, results: [] } };
+    ownNames(g);
+    reset(g);
+    g.mode = 'start';
+    return g;
+  }
+
+  function duellist(g, id, n) {
+    const p = makePlayer(g, id, { ...DUEL.ALL, ...DUEL.TUNE[id] });
+    const high = (n + g.duel.round) % 2 === 0;
+    Object.assign(p, { seat: n, shoveShield: 0, mercyTimer: 0, out: false, lostAt: null,
+      x: g.viewW * DUEL.START_X_FRACTION, y: W.HEIGHT * (high ? DUEL.START_HIGH : DUEL.START_LOW) });
+    return p;
+  }
+
+  // Best of three: who has won what, and whether there is more to play.
+  function match(results) {
+    const wins = [0, 0];
+    for (const winner of results) if (winner >= 0) wins[winner]++;
+    const over = Math.max(...wins) >= DUEL.ROUNDS_TO_WIN || results.length >= DUEL.ROUNDS_MOST;
+    return { wins, over, winner: !over || wins[0] === wins[1] ? -1 : wins[0] > wins[1] ? 0 : 1 };
+  }
+
   function reset(g) {
+    seat(g, g.duel ? g.duel.characters.map((id, n) => duellist(g, id, n)) : [makePlayer(g, g.characterId)]);
     Object.assign(g, {
-      time: 0, scrollX: 0, scrollSpeed: P.IDLE_SCROLL, distance: 0, score: 0, bonus: 0,
-      balloonsEaten: 0, mercySpawns: 0, chain: 0, chainTimer: 0, difficulty: 0,
-      heat: 0, iceTimer: 0, inHeatZone: false, deathReason: null, deathMessage: '',
+      time: 0, scrollX: 0, scrollSpeed: P.IDLE_SCROLL, distance: 0, score: 0, mercySpawns: 0, difficulty: 0,
+      winner: null, wonAt: null,
       balloons: [], birds: [], events: [],
       nextId: 1, nextSpawnAt: 0, lastAltitude: W.HEIGHT / 2, mercyTimer: 0,
-      gullTimer: 0, hawkTimer: 0, dyingTimer: 0,
+      gullTimer: 0, hawkTimer: 0,
       // `now` is the one gust, cloud or kite in the sky, if any.
       sky: { now: null, due: SKY.FROM.gust, met: {} }
     });
-    g.player = makePlayer(g, g.characterId);
   }
 
   // Only before or between runs: a flyer is not swapped in mid-air.
   function choose(g, id) {
     if (g.mode === 'playing' || g.mode === 'dying') return;
     g.characterId = known(id);
-    g.player = makePlayer(g, g.characterId);
+    // What the last run came to stays until the next one starts.
+    const last = Object.fromEntries(TALLY.map(name => [name, g.player[name]]));
+    seat(g, [Object.assign(makePlayer(g, g.characterId), last)]);
   }
 
   function start(g) {
@@ -400,8 +484,10 @@ const Sim = (() => {
     if (g.day) g.rng = stream(g.day, 'opening');
     // A line of easy snacks, so the first lesson is "eating lifts you" rather than "you died".
     let x = g.player.x + B.EASY_FIRST;
+    // In a shared sky there is one at each of the two heights, so that nobody starts behind.
+    const heights = g.duel ? [W.HEIGHT * DUEL.START_HIGH, W.HEIGHT * DUEL.START_LOW] : [g.player.y];
     for (let i = 0; i < B.EASY_COUNT; i++, x += B.EASY_GAP) {
-      addBalloon(g, 'normal', x, g.player.y + between(g, -B.EASY_WOBBLE, B.EASY_WOBBLE), -B.DRIFT_MIN);
+      for (const y of heights) addBalloon(g, 'normal', x, y + between(g, -B.EASY_WOBBLE, B.EASY_WOBBLE), -B.DRIFT_MIN);
     }
     g.nextSpawnAt = Math.max(0, x - g.viewW - B.SPAWN_AHEAD);
     g.gullTimer = R.GULL_EVERY.start;
@@ -440,7 +526,7 @@ const Sim = (() => {
   // What generating needs to know about a place on the course: nothing about the player.
   const place = (g, at, rng, extra) => Object.assign({
     rng, viewW: g.viewW, scrollX: at, distance: at / W.PX_PER_METRE,
-    difficulty: clamp(at / W.PX_PER_METRE / D.FULL_AT, 0, 1), heat: 0, events: []
+    difficulty: clamp(at / W.PX_PER_METRE / D.FULL_AT, 0, 1), players: [], events: []
   }, extra);
   // The usual scroll speed there. Things that move are moved by distance, at their pace against this.
   const paceAt = place => ramp(D.SCROLL, place);
@@ -542,7 +628,8 @@ const Sim = (() => {
   }
 
   function rollType(g) {
-    const hot = g.heat > B.ICE_HOT_HEAT ? B.ICE_HOT_FACTOR : 1;
+    const heat = g.players.reduce((most, p) => flying(p) ? Math.max(most, p.heat) : most, 0);
+    const hot = heat > B.ICE_HOT_HEAT ? B.ICE_HOT_FACTOR : 1;
     const ice = ramp(B.ICE_CHANCE, g) * hot;
     const lead = g.distance >= B.LEAD_FROM ? ramp(B.LEAD_CHANCE, g) : 0;
     const roll = g.rng();
@@ -577,9 +664,9 @@ const Sim = (() => {
     g.nextSpawnAt = g.scrollX + width + jitter(g, ramp(B.GAP, g), B.GAP_JITTER);
   }
 
-  // Where the player would be after t seconds holding the given vertical input.
-  function predictY(g, inputY, t) {
-    const p = g.player, step = 0.1;
+  // Where a flyer would be after t seconds holding the given vertical input.
+  function predictY(g, p, inputY, t) {
+    const step = 0.1;
     const stats = p.stats;
     let y = p.y, vy = p.vy, buoyancy = p.buoyancy;
     for (let s = 0; s < t; s += step) {
@@ -592,27 +679,28 @@ const Sim = (() => {
     return y;
   }
 
-  const arrival = (g, x, vx) => (x - g.player.x) / (g.scrollSpeed - vx);
+  const arrival = (g, p, x, vx) => (x - p.x) / (g.scrollSpeed - vx);
 
-  function reachable(g, b) {
+  function reachable(g, p, b) {
     // Ice gives no lift, so it is no rescue.
-    if (b.type === 'lead' || b.type === 'ice' || b.x <= g.player.x) return false;
-    const t = arrival(g, b.x, b.vx);
-    const grab = g.player.r + b.r * B.EAT_SCALE;
-    return b.y >= predictY(g, -1, t) - grab && b.y <= predictY(g, 1, t) + grab;
+    if (b.type === 'lead' || b.type === 'ice' || b.x <= p.x) return false;
+    const t = arrival(g, p, b.x, b.vx);
+    const grab = p.r + b.r * B.EAT_SCALE;
+    return b.y >= predictY(g, p, -1, t) - grab && b.y <= predictY(g, p, 1, t) + grab;
   }
 
-  function mercy(g, dt) {
-    g.mercyTimer -= dt;
-    if (g.mercyTimer > 0 || g.player.buoyancy >= B.MERCY_BUOYANCY) return;
-    if (g.balloons.some(b => reachable(g, b))) return;
+  // A rescue balloon for a flyer running low. `wait` holds how long until that flyer may have another.
+  function mercy(g, p, wait, dt, below = B.MERCY_BUOYANCY, cooldown = B.MERCY_COOLDOWN) {
+    wait.mercyTimer -= dt;
+    if (wait.mercyTimer > 0 || p.buoyancy >= below) return;
+    if (g.balloons.some(b => reachable(g, p, b))) return;
     const x = g.viewW + B.SPAWN_AHEAD, vx = -B.DRIFT_MAX;
-    const t = arrival(g, x, vx);
-    const high = predictY(g, -1, t), low = Math.min(predictY(g, 1, t), GROUND_LINE - B.GROUND_MARGIN);
+    const t = arrival(g, p, x, vx);
+    const high = predictY(g, p, -1, t), low = Math.min(predictY(g, p, 1, t), GROUND_LINE - B.GROUND_MARGIN);
     const y = clamp(lerp(high, Math.max(high, low), B.MERCY_BIAS), HEAT_LINE + B.HEAT_MARGIN, GROUND_LINE - B.GROUND_MARGIN);
     if (addBalloon(g, 'normal', x, y, vx)) {
       g.mercySpawns++;
-      g.mercyTimer = B.MERCY_COOLDOWN;
+      wait.mercyTimer = cooldown;
     }
   }
 
@@ -630,52 +718,66 @@ const Sim = (() => {
     g.balloons = g.balloons.filter(b => b.x > -b.r * 2);
   }
 
-  function eat(g, b) {
-    const p = g.player;
+  function eat(g, p, b) {
     let points = 0;
     if (b.type === 'lead') {
       p.buoyancy = Math.max(0, p.buoyancy - B.LEAD_DRAIN);
       p.vy += B.LEAD_KICK;
-      g.chain = 0;
-      g.chainTimer = 0;
+      p.chain = 0;
+      p.chainTimer = 0;
     } else {
-      g.chain = g.chainTimer > 0 ? g.chain + 1 : 1;
-      g.chainTimer = S.CHAIN_WINDOW;
+      p.chain = p.chainTimer > 0 ? p.chain + 1 : 1;
+      p.chainTimer = S.CHAIN_WINDOW;
       const base = b.type === 'gold' ? S.GOLD : b.type === 'ice' ? S.ICE : S.NORMAL;
-      points = base + Math.min(S.CHAIN_CAP, (g.chain - 1) * S.CHAIN_STEP);
-      g.bonus += points;
+      points = base + Math.min(S.CHAIN_CAP, (p.chain - 1) * S.CHAIN_STEP);
+      p.bonus += points;
       if (b.type === 'ice') {
-        g.heat = Math.max(0, g.heat - H.ICE_RELIEF);
-        g.iceTimer = H.ICE_PAUSE;
+        p.heat = Math.max(0, p.heat - H.ICE_RELIEF);
+        p.iceTimer = H.ICE_PAUSE;
       } else {
         p.buoyancy = Math.min(1, p.buoyancy + (b.type === 'gold' ? B.LIFT_GOLD : B.LIFT_NORMAL));
         p.vy = Math.max(-B.MAX_RISE, p.vy - B.KICK);
       }
     }
-    g.balloonsEaten++;
+    p.balloonsEaten++;
     p.eatTimer = 0;
-    emit(g, 'eat', b.x, b.y, { kind: b.type, points, chain: g.chain, hue: b.hue });
+    emitFor(g, p, 'eat', b.x, b.y, { kind: b.type, points, chain: p.chain, hue: b.hue });
   }
 
+  // A balloon two can reach goes to whoever is further into it; a dead heat is tossed for.
   function eatBalloons(g) {
-    const p = g.player;
     g.balloons = g.balloons.filter(b => {
-      const reach = p.r + b.r * (b.type === 'lead' ? B.LEAD_SCALE : B.EAT_SCALE);
-      if (Math.hypot(b.x - p.x, b.y - p.y) >= reach) return true;
-      eat(g, b);
+      let eater = null, best = 1;
+      for (const p of g.players) {
+        if (!flying(p)) continue;
+        const reach = p.r + b.r * (b.type === 'lead' ? B.LEAD_SCALE : B.EAT_SCALE);
+        const near = Math.hypot(b.x - p.x, b.y - p.y) / reach;
+        if (near >= 1) continue;
+        if (near < best || (near === best && g.rng() < 0.5)) { eater = p; best = near; }
+      }
+      if (!eater) return true;
+      eat(g, eater, b);
       return false;
     });
   }
 
   // ---- Birds ----
 
-  function addBird(g, type, x, y, vx, state) {
+  // `aim` is the seat a hawk has its eye on.
+  function addBird(g, type, x, y, vx, state, aim) {
     g.birds.push({
       id: g.nextId++, type, state, x, y, vx, vy: 0,
       r: type === 'hawk' ? R.RADIUS_HAWK : R.RADIUS_GULL,
       phase: g.rng() * TAU, warnTimer: state === 'warn' ? R.HAWK_WARN : 0,
-      targetY: y, scored: false, angle: 0, gap: Infinity
+      targetY: y, scored: false, angle: 0, gap: Infinity, ...(aim === undefined ? null : { aim })
     });
+  }
+
+  // Which of a shared sky's flyers something picks on; none when flying alone, so as to draw nothing from the dice.
+  function pick(g) {
+    if (!g.duel) return undefined;
+    const up = g.players.filter(flying);
+    return up.length ? up[Math.floor(g.rng() * up.length)].seat : 0;
   }
 
   function spawnBirds(g, dt) {
@@ -692,8 +794,9 @@ const Sim = (() => {
     }
     if (g.distance >= R.HAWK_FROM && (g.hawkTimer -= dt) <= 0 && count('hawk') < R.MAX_HAWKS) {
       const x = g.viewW - R.HAWK_WARN_INSET;
-      addBird(g, 'hawk', x, g.player.y, 0, 'warn');
-      emit(g, 'birdWarn', x, g.player.y);
+      const aim = pick(g), mark = g.players[aim || 0];
+      addBird(g, 'hawk', x, mark.y, 0, 'warn', aim);
+      emit(g, 'birdWarn', x, mark.y);
       g.hawkTimer = jitter(g, ramp(R.HAWK_EVERY, g), R.INTERVAL_JITTER);
     }
   }
@@ -711,7 +814,7 @@ const Sim = (() => {
     if (b.state === 'warn') {
       b.warnTimer -= dt;
       // It commits to a height before launching, so moving late still counts as a dodge.
-      if (b.warnTimer > R.HAWK_LOCK) b.y = b.targetY = g.player.y;
+      if (b.warnTimer > R.HAWK_LOCK) b.y = b.targetY = g.players[b.aim || 0].y;
       if (b.warnTimer <= 0) {
         b.state = 'fly';
         b.x = g.viewW + b.r * 2; // from off screen, never on top of a player at the right edge
@@ -732,47 +835,53 @@ const Sim = (() => {
   const onScreen = g => b => b.x > -b.r * 3 && b.x < g.viewW + R.SPAWN_AHEAD * 3 && b.y < W.HEIGHT + b.r * 3;
 
   function updateBirds(g, dt) {
-    const p = g.player;
     for (const b of g.birds) {
       moveBird(g, b, dt, 1);
       if (b.state !== 'fly') continue;
-      const d = Math.hypot(b.x - p.x, b.y - p.y);
-      if (p.burpTimer > 0 && d < p.r + p.stats.BLAST_RANGE) {
-        b.state = 'blasted';
-        b.vx = (b.x >= p.x ? 1 : -1) * R.BLAST_VX;
-        b.vy = R.BLAST_VY;
-        g.bonus += S.BLAST;
-        emit(g, 'birdBlasted', b.x, b.y, { points: S.BLAST });
-        continue;
-      }
-      const gap = d - (p.r * p.stats.BIRD_HIT_SCALE + b.r * R.HIT_SCALE);
-      b.gap = Math.min(b.gap, gap);
-      if (gap < 0 && p.invuln <= 0) {
-        b.scored = true; // a hit can never also count as a dodge
-        knock(g, 'birdHit');
-      } else if (!b.scored && b.x + b.r < p.x - p.r) {
-        b.scored = true;
-        if (b.gap >= 0 && b.gap < R.NEAR_MISS_GAP) {
-          g.bonus += S.NEAR_MISS;
-          emit(g, 'nearMiss', p.x, p.y, { points: S.NEAR_MISS });
-        }
-      }
+      for (const p of g.players) if (flying(p) && b.state === 'fly') meet(g, p, b);
     }
     g.birds = g.birds.filter(onScreen(g));
   }
 
+  function meet(g, p, b) {
+    const d = Math.hypot(b.x - p.x, b.y - p.y);
+    if (p.burpTimer > 0 && d < p.r + p.stats.BLAST_RANGE) {
+      b.state = 'blasted';
+      b.vx = (b.x >= p.x ? 1 : -1) * R.BLAST_VX;
+      b.vy = R.BLAST_VY;
+      p.bonus += S.BLAST;
+      emitFor(g, p, 'birdBlasted', b.x, b.y, { points: S.BLAST });
+      return;
+    }
+    const gap = d - (p.r * p.stats.BIRD_HIT_SCALE + b.r * R.HIT_SCALE);
+    if (g.duel) { // no points for a near miss, and one bird may bump both
+      if (gap < 0 && p.invuln <= 0) knock(g, p, 'birdHit');
+      return;
+    }
+    b.gap = Math.min(b.gap, gap);
+    if (gap < 0 && p.invuln <= 0) {
+      b.scored = true; // a hit can never also count as a dodge
+      knock(g, p, 'birdHit');
+    } else if (!b.scored && b.x + b.r < p.x - p.r) {
+      b.scored = true;
+      if (b.gap >= 0 && b.gap < R.NEAR_MISS_GAP) {
+        p.bonus += S.NEAR_MISS;
+        emit(g, 'nearMiss', p.x, p.y, { points: S.NEAR_MISS });
+      }
+    }
+  }
+
   // One knock, whatever did it. A shield takes it if there is one left.
-  function knock(g, type, extra) {
-    const p = g.player;
+  function knock(g, p, type, extra) {
     p.invuln = p.stats.INVULN_TIME;
     if (p.knocks > 0) {
       p.knocks--;
-      emit(g, 'shrug', p.x, p.y);
+      emitFor(g, p, 'shrug', p.x, p.y);
       return;
     }
     p.vy = R.KNOCK;
     p.buoyancy = Math.max(0, p.buoyancy - R.DRAIN);
-    emit(g, type, p.x, p.y, extra);
+    emitFor(g, p, type, p.x, p.y, extra);
   }
 
   // ---- Wind and weather ----
@@ -797,6 +906,7 @@ const Sim = (() => {
     } else {
       now = { kind, state: 'wait', timer: 0, x: edge, y: between(g, KITE.TOP, KITE.BOTTOM) };
     }
+    if (kind === 'cloud' && g.duel) now.aim = pick(g);
     g.sky.now = now;
     g.sky.met[kind] = true;
     if (kind === 'gust') emit(g, 'windWarn', edge, now.y, { dir: now.dir });
@@ -829,7 +939,7 @@ const Sim = (() => {
   const late = (g, w) => g.course ? g.scrollX - w.at - w.lead : 0;
 
   function updateSky(g, dt) {
-    const sky = g.sky, p = g.player, w = sky.now;
+    const sky = g.sky, w = sky.now;
     if (!w) {
       if (!g.course && g.distance >= sky.due) arrive(g, nextKind(g));
       return;
@@ -861,7 +971,7 @@ const Sim = (() => {
         return;
       }
       w.x -= g.scrollSpeed * dt;
-      if (p.invuln <= 0 && kiteGap(w, p) < 0) knock(g, 'hazardHit', { kind: 'kite' });
+      for (const p of g.players) if (flying(p) && p.invuln <= 0 && kiteGap(w, p) < 0) knock(g, p, 'hazardHit', { kind: 'kite' });
       if (w.x < -KITE.HALF_WIDTH) leave(g);
       return;
     }
@@ -870,8 +980,9 @@ const Sim = (() => {
       // On the day's course it drifts in by distance, like everything else there.
       if (g.course && w.state === 'drift') w.x = g.viewW + STORM.HALF_WIDTH - (g.scrollX - w.at);
       else w.x -= g.scrollSpeed * dt;
-      if (w.state === 'drift' && w.x <= Math.max(STORM.MIN_X, p.x)) {
-        w.x = Math.max(STORM.MIN_X, p.x);
+      const under = g.players[w.aim || 0];
+      if (w.state === 'drift' && w.x <= Math.max(STORM.MIN_X, under.x)) {
+        w.x = Math.max(STORM.MIN_X, under.x);
         w.state = 'charge';
         w.timer = STORM.CHARGE;
         emit(g, 'charge', w.x, w.y);
@@ -888,36 +999,37 @@ const Sim = (() => {
       }
       return;
     }
-    if (p.invuln <= 0 && p.y > w.y && Math.abs(p.x - w.x) < STORM.BOLT_HALF_WIDTH + p.r * STORM.HIT_SCALE) {
-      knock(g, 'hazardHit', { kind: 'cloud' });
+    for (const p of g.players) {
+      if (flying(p) && p.invuln <= 0 && p.y > w.y && Math.abs(p.x - w.x) < STORM.BOLT_HALF_WIDTH + p.r * STORM.HIT_SCALE) {
+        knock(g, p, 'hazardHit', { kind: 'cloud' });
+      }
     }
     if (w.timer <= 0) w.state = 'spent';
   }
 
   // ---- Player ----
 
-  function burp(g) {
-    const p = g.player;
-    if (p.burpCooldown > 0) return;
+  function burp(g, p) {
+    if (p.burpCooldown > 0) return false;
     if (p.buoyancy < p.stats.BURP_COST) {
-      emit(g, 'burpFail', p.x, p.y);
-      return;
+      emitFor(g, p, 'burpFail', p.x, p.y);
+      return false;
     }
     p.buoyancy -= p.stats.BURP_COST;
     p.burpCooldown = p.stats.BURP_COOLDOWN;
     p.burpTimer = p.stats.BURP_DASH_TIME;
-    emit(g, 'burp', p.x, p.y);
+    emitFor(g, p, 'burp', p.x, p.y);
+    return true;
   }
 
-  function keepOnScreen(g) {
-    const p = g.player;
+  function keepOnScreen(g, p) {
     const lo = p.r + P.MARGIN_X, hi = g.viewW - p.r - P.MARGIN_X;
     if (p.x < lo || p.x > hi) { p.x = clamp(p.x, lo, hi); p.vx = 0; }
     if (p.y < p.r) { p.y = p.r; p.vy = Math.max(0, p.vy); }
   }
 
-  function movePlayer(g, input, dt) {
-    const p = g.player, stats = p.stats;
+  function movePlayer(g, p, input, dt) {
+    const stats = p.stats;
     const ix = clamp(input.x || 0, -1, 1), iy = clamp(input.y || 0, -1, 1);
     p.vx += (ix * stats.THRUST_X - stats.DRAG_X * p.vx) * dt;
     if (p.burpTimer > 0) p.vx = Math.max(p.vx, stats.BURP_DASH_SPEED);
@@ -926,19 +1038,31 @@ const Sim = (() => {
     p.y += p.vy * dt;
     if (inGust(g, p)) p.x += g.sky.now.dir * WIND.PUSH * dt;
     p.r += (radiusFor(stats, p.buoyancy) - p.r) * Math.min(1, stats.RADIUS_EASE * dt);
-    keepOnScreen(g);
+    keepOnScreen(g, p);
   }
 
-  function updateHeat(g, dt) {
-    const p = g.player;
+  function updateHeat(g, p, dt) {
     const inside = p.y < HEAT_LINE;
-    if (inside && !g.inHeatZone) emit(g, 'heatEnter', p.x, p.y);
-    g.inHeatZone = inside;
-    if (!inside) g.heat = Math.max(0, g.heat - H.COOL * dt);
-    else if (g.iceTimer <= 0) {
+    if (inside && !p.inHeatZone) emitFor(g, p, 'heatEnter', p.x, p.y);
+    p.inHeatZone = inside;
+    if (!inside) p.heat = Math.max(0, p.heat - H.COOL * dt);
+    else if (p.iceTimer <= 0) {
       const depth = clamp((HEAT_LINE - p.y) / (HEAT_LINE - p.r), 0, 1);
-      g.heat = Math.min(H.MAX, g.heat + lerp(H.RATE_LINE, H.RATE_TOP, depth) * p.stats.HEAT_SCALE * dt);
+      p.heat = Math.min(H.MAX, p.heat + lerp(H.RATE_LINE, H.RATE_TOP, depth) * p.stats.HEAT_SCALE * dt);
     }
+  }
+
+  // Timers, leaking and burping: what a flyer does in a step before it moves. True if it burped.
+  function breathe(g, p, input, wind, dt) {
+    p.invuln = Math.max(0, p.invuln - dt);
+    p.burpCooldown = Math.max(0, p.burpCooldown - dt);
+    p.burpTimer = Math.max(0, p.burpTimer - dt);
+    p.eatTimer += dt;
+    p.iceTimer = Math.max(0, p.iceTimer - dt);
+    p.chainTimer = Math.max(0, p.chainTimer - dt);
+    if (p.chainTimer === 0) p.chain = 0;
+    p.buoyancy = Math.max(0, p.buoyancy - ramp(p.stats.LEAK, g) * p.stats.LEAK_SCALE * (wind > 0 ? WIND.TAIL_LEAK : 1) * dt);
+    return !!input.burp && burp(g, p);
   }
 
   function die(g, reason) {
@@ -973,28 +1097,20 @@ const Sim = (() => {
     g.scrollX += g.scrollSpeed * dt;
     g.distance = g.scrollX / W.PX_PER_METRE;
 
-    p.invuln = Math.max(0, p.invuln - dt);
-    p.burpCooldown = Math.max(0, p.burpCooldown - dt);
-    p.burpTimer = Math.max(0, p.burpTimer - dt);
-    p.eatTimer += dt;
-    g.iceTimer = Math.max(0, g.iceTimer - dt);
-    g.chainTimer = Math.max(0, g.chainTimer - dt);
-    if (g.chainTimer === 0) g.chain = 0;
-    p.buoyancy = Math.max(0, p.buoyancy - ramp(p.stats.LEAK, g) * p.stats.LEAK_SCALE * (wind > 0 ? WIND.TAIL_LEAK : 1) * dt);
-    if (input.burp) burp(g);
+    breathe(g, p, input, wind, dt);
 
-    movePlayer(g, input, dt);
+    movePlayer(g, p, input, dt);
     moveBalloons(g, dt, g.scrollSpeed);
     if (g.course) followCourse(g);
     else {
       if (g.scrollX >= g.nextSpawnAt) spawnPattern(g);
-      mercy(g, dt);
+      mercy(g, p, g, dt);
     }
     eatBalloons(g);
     updateSky(g, dt);
     if (!g.course) spawnBirds(g, dt);
     updateBirds(g, dt);
-    updateHeat(g, dt);
+    updateHeat(g, p, dt);
     g.score = Math.floor(g.distance) + g.bonus;
 
     if (touchingGround(p)) {
@@ -1011,11 +1127,11 @@ const Sim = (() => {
     }
   }
 
-  function updateDying(g, dt) {
-    const p = g.player;
-    g.dyingTimer += dt;
+  // The whizz of a popped flyer, round the sky and down.
+  function deflate(g, p, dt) {
+    p.dyingTimer += dt;
     p.angle += P.POP_SPIN * dt;
-    if (g.dyingTimer < P.POP_WHIZ_TIME) {
+    if (p.dyingTimer < P.POP_WHIZ_TIME) {
       const heading = Math.atan2(p.vy, p.vx) + between(g, -1, 1) * P.POP_TURN_RATE * dt;
       p.vx = Math.cos(heading) * P.POP_WHIZ_SPEED;
       p.vy = Math.sin(heading) * P.POP_WHIZ_SPEED;
@@ -1031,6 +1147,11 @@ const Sim = (() => {
     if (p.y < p.r) p.vy = Math.abs(p.vy);
     p.x = clamp(p.x, lo, hi);
     p.y = clamp(p.y, p.r, GROUND_LINE - p.r * P.GROUND_HIT_SCALE);
+  }
+
+  function updateDying(g, dt) {
+    const p = g.player;
+    deflate(g, p, dt);
     drift(g, dt);
     if (g.dyingTimer >= P.POP_WHIZ_TIME && touchingGround(p)) finish(g);
   }
@@ -1042,10 +1163,139 @@ const Sim = (() => {
     g.birds = g.birds.filter(onScreen(g));
   }
 
+  // ---- Two in one sky ----
+
+  // A burp pushes a rival within the burper's blast range away from it, but never towards an edge
+  // they are already near, and not again for a while.
+  function shove(g, from, to) {
+    if (!flying(to) || to.shoveShield > 0) return;
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const d = Math.hypot(dx, dy);
+    if (d >= from.r + to.r + from.stats.BLAST_RANGE) return;
+    let ux = d ? dx / d : to.seat ? 1 : -1, uy = d ? dy / d : 0;
+    const E = DUEL.SHOVE_EDGE;
+    if ((ux < 0 && to.x < E) || (ux > 0 && to.x > g.viewW - E)) ux = 0;
+    if ((uy < 0 && to.y < HEAT_LINE + E) || (uy > 0 && to.y > GROUND_LINE - E)) uy = 0;
+    to.vx = ux * DUEL.SHOVE_SPEED;
+    to.vy += uy * DUEL.SHOVE_LIFT;
+    to.burpTimer = 0; // or their own dash would carry them straight back
+    to.shoveShield = DUEL.SHOVE_SHIELD;
+    emitFor(g, to, 'shoved', to.x, to.y, { by: from.seat });
+  }
+
+  function lose(g, p, reason) {
+    p.deathReason = reason;
+    p.lostAt = g.time;
+    p.chain = 0;
+    if (reason === 'sun') {
+      p.popped = true;
+      p.burpTimer = p.invuln = 0;
+      emitFor(g, p, 'pop', p.x, p.y);
+    } else {
+      p.out = true;
+      p.y = GROUND_LINE - p.r * p.stats.GROUND_HIT_SCALE;
+      p.vx = p.vy = 0;
+      emitFor(g, p, 'grounded', p.x, p.y);
+    }
+  }
+
+  // The popped whizz and fall, and after the round the loser's parachute.
+  function fall(g, p, dt) {
+    if (!p.popped || p.out) return;
+    deflate(g, p, dt);
+    if (p.dyingTimer >= P.POP_WHIZ_TIME) p.vy = Math.min(p.vy, DUEL.PARACHUTE_SPEED);
+    if (p.dyingTimer >= P.POP_WHIZ_TIME && touchingGround(p)) {
+      p.out = true;
+      p.vx = p.vy = 0;
+    }
+  }
+
+  function endRound(g) {
+    const [a, b] = g.players;
+    if (a.lostAt === null && b.lostAt === null) return;
+    const first = Math.min(a.lostAt ?? Infinity, b.lostAt ?? Infinity);
+    if (g.time - first < DUEL.DRAW_WITHIN && (a.lostAt === null || b.lostAt === null)) return;
+    let winner = a.lostAt === null ? 0 : b.lostAt === null ? 1 : -1;
+    if (a.lostAt !== null && b.lostAt !== null && Math.abs(a.lostAt - b.lostAt) >= DUEL.DRAW_WITHIN) {
+      winner = a.lostAt > b.lostAt ? 0 : 1;
+    }
+    g.winner = winner;
+    g.wonAt = g.time;
+    g.mode = 'won';
+    g.duel.results.push(winner);
+    emit(g, 'roundOver', g.viewW / 2, W.HEIGHT / 2, { winner });
+  }
+
+  function moveWorld(g, dt) {
+    g.difficulty = clamp(g.distance / DUEL.FULL_AT, 0, 1);
+    g.scrollSpeed = ramp(D.SCROLL, g) * DUEL.SCROLL;
+    g.scrollX += g.scrollSpeed * dt;
+    g.distance = g.scrollX / W.PX_PER_METRE;
+  }
+
+  function updateDuel(g, inputs, dt) {
+    moveWorld(g, dt);
+    const burped = [];
+    for (const p of g.players) {
+      if (!flying(p)) continue;
+      p.shoveShield = Math.max(0, p.shoveShield - dt);
+      const wind = inGust(g, p) ? g.sky.now.dir : 0;
+      if (breathe(g, p, inputs[p.seat] || {}, wind, dt)) burped.push(p);
+    }
+    // Both burps are had before either shoves, so neither seat goes first.
+    for (const from of burped) for (const to of g.players) if (to !== from) shove(g, from, to);
+    for (const p of g.players) {
+      if (flying(p)) movePlayer(g, p, inputs[p.seat] || {}, dt);
+      else fall(g, p, dt);
+    }
+    moveBalloons(g, dt, g.scrollSpeed);
+    if (g.scrollX >= g.nextSpawnAt && g.time < DUEL.NO_MORE_FROM) {
+      spawnPattern(g);
+      const thin = 1 + Math.max(0, g.time - DUEL.THIN_FROM) / DUEL.THIN_OVER;
+      g.nextSpawnAt = g.scrollX + (g.nextSpawnAt - g.scrollX) * DUEL.GAP * thin;
+    }
+    // Rescues stop when the balloons start to thin, or a round would not end.
+    if (g.time < DUEL.THIN_FROM) for (const p of g.players) if (flying(p)) mercy(g, p, p, dt, DUEL.MERCY_BELOW, DUEL.MERCY_COOLDOWN);
+    eatBalloons(g);
+    updateSky(g, dt);
+    spawnBirds(g, dt);
+    updateBirds(g, dt);
+    for (const p of g.players) {
+      if (!flying(p)) continue;
+      updateHeat(g, p, dt);
+      if (touchingGround(p)) lose(g, p, 'ground');
+      else if (p.heat >= H.MAX) lose(g, p, 'sun');
+    }
+    endRound(g);
+  }
+
+  // The winner flies on, safe from everything, and then the round is over.
+  function updateWon(g, inputs, dt) {
+    moveWorld(g, dt);
+    for (const p of g.players) {
+      if (flying(p)) movePlayer(g, p, inputs[p.seat] || {}, dt);
+      else fall(g, p, dt);
+    }
+    moveBalloons(g, dt, g.scrollSpeed);
+    for (const b of g.birds) moveBird(g, b, dt, 1);
+    g.birds = g.birds.filter(onScreen(g));
+    if (g.time - g.wonAt >= DUEL.FLOURISH) g.mode = 'over';
+  }
+
+  // The next round of the match, or a whole new match once it is decided.
+  function nextRound(g) {
+    if (match(g.duel.results).over) g.duel.results = [];
+    g.duel.round++;
+    start(g);
+  }
+
   function update(g, input, dt) {
     const step = clamp(dt, 0, W.MAX_STEP);
     g.time += step;
-    if (g.mode === 'playing') updatePlaying(g, input, step);
+    if (g.duel) {
+      if (g.mode === 'playing') updateDuel(g, input, step);
+      else if (g.mode === 'won') updateWon(g, input, step);
+    } else if (g.mode === 'playing') updatePlaying(g, input, step);
     else if (g.mode === 'dying') updateDying(g, step);
     else if (g.mode === 'over') drift(g, step);
     else {
@@ -1054,7 +1304,7 @@ const Sim = (() => {
     }
   }
 
-  return { create, choose, start, update, due, ukDay };
+  return { create, createDuel, nextRound, match, choose, start, update, due, ukDay };
 })();
 
 /*

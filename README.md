@@ -10,9 +10,9 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 
 1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
-3. **Database (GS38):** set up and connected on 30 December. Three things left:
-   - In Vercel, set `APP_ENV`, `DATABASE_URL` and `ENCRYPTION_KEY` to **Production only**. They also apply to Preview now, so every
-     pull request's copy of the site can reach the live database. Marking the last two **Sensitive** stops them being read back.
+3. **Database (GS38):** set up and connected on 30 December. Left to do:
+   - In Vercel, mark `DATABASE_URL` and `ENCRYPTION_KEY` **Sensitive**, which stops them being read back.
+   - Run `make production` after each new migration. Two are waiting: 0008 and 0010.
    - In Vercel's domains, make `gameshed.fun` the main address and `www` redirect to it. It is the other way round now, and passkeys
      and the multiplayer service expect `gameshed.fun`.
    - Back it up: encrypted, and kept 30 days at most.
