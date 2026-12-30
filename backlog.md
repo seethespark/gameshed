@@ -8,10 +8,10 @@ L a week or more of agent and review time.
 
 Agent drafts the assessment against the Children's code, a child's privacy page and an adult's one. Nick reviews, decides on the ICO fee, and signs off. **Blocks any public account.**
 
-### GS38 Choose where the production database runs
-**Status:** todo · **Size:** S · **Plan:** stage 1 · **For:** person
+### GS38 The production database
+**Status:** in progress · **Size:** S · **Plan:** stage 1 · **For:** person
 
-Needed before accounts go live, not before they are built. The always-on VM is one choice, with backups to arrange. Then measure how long the first request takes, and settle who runs migrations.
+Nick has one, on his own server. The agent's workspace can't reach it, so `make production` runs on bear (README). Then: backups, encrypted and kept 30 days at most; how long a first request takes from Vercel; and who runs `make production` after a deployment that brings a migration.
 
 ### GS39 Delete what has had its time
 **Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
