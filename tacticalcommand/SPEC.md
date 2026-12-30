@@ -3,7 +3,7 @@
 A turn-based strategy game on a small map of connected territories. Pick a theatre, pick a nation, and take every enemy capital.
 Original brief: [PROMPT.md](PROMPT.md). Deliverable: a single `index.html` with no dependencies.
 
-**Setting:** a stylised, alternate 1930s, closer to a board game than to history. Personalities come from military doctrine, terrain and supply, not from jokes about national character. That keeps the door open for the other theatres.
+**Setting:** closer to a board game than to history. Europe is a stylised, alternate 1930s. The other theatres use powers from long ago (§11). Personalities come from doctrine, terrain and supply, not from jokes about national character, religion or peoples. No modern conflicts, no living leaders, no present-day disputes.
 
 ## 1. What makes it fun
 
@@ -87,14 +87,15 @@ Everything that belongs to a theatre is in its one `THEATRES` entry:
 
 - `territories` (the regions, with starting forces) and `routes` (which are neighbours);
 - `nations`, in turn order, each with its numbers, its unique rule and its `ai` personality;
-- `backdrop`, the map drawing;
-- `rule`, the theatre's own rule. Three optional hooks: `income`, `modifiers` and `startTurn`. They depend only on the state. Europe has none.
+- `kinds`, what each sort of route does: an attack modifier and its label, how much of a move a leg uses, and a `gate` territory that must be held to use it;
+- `backdrop` and `waters`, the map drawing;
+- `rule`: its `name`, `text` and `key` for players, `status(state)`, `gateWorth` for the AI, and three optional hooks, `income`, `modifiers` and `startTurn`. They depend only on the state.
 
-Set `locked: false`. A rule that changes which routes are open will need a new hook, and the AI will need telling about any rule it should plan around.
+Set `locked: false`, then add the theatre's id to `PLAYED` in `test/run.js`. The AI reads routes, their modifiers and gates for itself. It needs telling about any other kind of rule.
 
 ## 9. Later iterations
 
-1. **The other four theatres**, each with a rule of its own (canals, jungle supply, long coastlines).
+1. **The Americas and SE Asia**, each with a rule of its own.
 2. **Diplomacy:** short truces, with a price for breaking them.
 3. **Event cards:** one surprise a round.
 4. **Generals:** a named commander who can lead one stack.
@@ -121,24 +122,36 @@ Chosen on the set-up screen and remembered. A level changes how well the AI play
 
 Hard never sees the real dice: it imagines others. It decides only from the state, so every browser and every reload gets the same moves.
 
-### Measured (`node tacticalcommand/test/run.js`)
+## 11. The Middle East
 
-Win rate of a fixed, simple player (`test/bot.js`) against two AI rivals:
+Egypt, Babylon and Persia, about the sixth century BC, when a canal joined the Nile to the Red Sea. Ships could go from Egypt round to the Persian Gulf. The map is stylised. 14 territories: three homes each, and Bubastis, Tyre, Carchemish, Tayma and Parthia.
 
-| Nation | Easy | Medium | Hard |
-|---|---|---|---|
-| Britain | 51% | 39% | 16% |
-| Germany | 60% | 34% | 21% |
-| France | 67% | 39% | 23% |
+**The rule: only the nation holding Bubastis may sail the canal.** From Bubastis its holder can attack Uruk or Pasargadae, far behind the front, at −10% (*Canal voyage*). Nobody can sail back the other way. While Bubastis is neutral the canal is closed. There are few roads: each pair of powers meets in one or two places.
 
-A game not finished after 60 rounds is not a win. That happens to this player as Britain at medium in 85 games of 600.
+The AI counts Bubastis as worth more to take and to keep, sails from it, and guards against a rival who can.
 
-Wins when the AI plays all three sides:
+| Nation | Strength | Catch |
+|---|---|---|
+| **Egypt** | +10% defence. Reinforcements travel two steps | −10% attack, units 10% dearer, 5% less supply, less to start with |
+| **Babylon** | +15% supply, +10% defence. Stronger forts that grow by themselves | Units 5% dearer, less to start with |
+| **Persia** | +20% attack and flanking, cheaper units, two steps, and can withdraw after one round | 15% less supply |
 
-| Level | Britain | Germany | France | Unfinished at round 60 | Average rounds |
-|---|---|---|---|---|---|
-| Easy | 35% | 49% | 16% | 0% | 10 |
-| Medium | 44% | 27% | 26% | 4% | 13 |
-| Hard | 15% | 35% | 34% | 16% | 25 |
+## 12. Central Africa
 
-Europe's balance depends on how well it is played: Britain gains most from careful opponents at medium, and least at hard. Three careful AIs also wait each other out more often.
+Kongo, Luba and Lunda, three kingdoms of about the seventeenth century. Territories are named for their lands, provinces and neighbours. The map is stylised: distances and river courses are not to scale. 13 territories: three homes each, and Teke, Matamba, Kuba and Songye.
+
+**The rule: units travel two steps along a river, but an attack across one is 25% weaker.** Blue lines are rivers to travel along. A blue wave marks a road that crosses one. Two steps means two river legs: a road is one step.
+
+The AI moves along rivers, counts the crossing penalty in its own odds, and counts it in an enemy's threat, so it leans on rivers for shelter.
+
+| Nation | Strength | Catch |
+|---|---|---|
+| **Kongo** | +15% supply, +15% attack, +20% defence | Starts with 20% less supply |
+| **Luba** | +35% counter-attack, +25% defence, can withdraw after one round | Units 5% dearer |
+| **Lunda** | Units 15% cheaper, +20% defence, momentum (§4) | 15% less supply, and momentum is lost off the line |
+
+## 13. Measured
+
+`node tacticalcommand/test/run.js` prints these and checks them. At Medium, with the AI on all sides, each nation must win 22% to 45% and under 5% of games may be unfinished at round 60. The fixed simple player must win less often at each harder level.
+
+MEASURED
