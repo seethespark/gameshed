@@ -1,0 +1,7 @@
+{{define "content"}}
+<p>{{.Data.Body}}</p>
+{{- range .Data.Values}}
+<p class="secret">{{.}}</p>
+{{- end}}
+<p><br><a href="{{.Data.Back}}">{{.Data.BackTo}}</a></p>
+{{end}}

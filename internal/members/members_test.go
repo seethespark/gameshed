@@ -68,7 +68,7 @@ func open(t *testing.T) *visitor {
 	}
 	m := members.New(members.Pages{Accounts: svc, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: time.Now}, Secure: true, BehindProxy: true,
 		Address: func(context.Context) (string, error) { return "https://gameshed.fun", nil }})
-	h := site.New(site.Options{Games: fstest.MapFS{}, Home: "{{if .Members}}members{{end}}", Privacy: []byte("nothing"), Members: m,
+	h := site.New(site.Options{Games: fstest.MapFS{}, Home: "{{if .Members}}members{{end}}", Privacy: []byte("nothing"), Members: []site.Pages{m},
 		Collecting: func(context.Context) bool { return allowed }})
 	return &visitor{t: t, h: h, post: p, allowed: &allowed, cookies: map[string]string{}, ip: "192.0.2.1", origin: "same-origin"}
 }

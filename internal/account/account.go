@@ -47,6 +47,9 @@ var (
 	// ErrSignedOut is a missing, unknown or expired session.
 	ErrSignedOut = code.New("account.signed_out")
 
+	// ErrLastAdmin is stopping or deleting the only account that can give out roles.
+	ErrLastAdmin = code.New("account.last_admin")
+
 	ErrTaken    = code.New("account.taken")
 	ErrNotFound = code.New("account.not_found")
 )
@@ -417,6 +420,58 @@ func (s *Service) ChangeNickname(ctx context.Context, id ids.UUID, name string) 
 		return err
 	}
 	return s.Store.SetNickname(ctx, id, name)
+}
+
+// People finds accounts, for administrators.
+func (s *Service) People(ctx context.Context, name string, limit int) ([]Person, error) {
+	return s.Store.People(ctx, strings.TrimSpace(name), limit)
+}
+
+// Named finds the account that signs in with an address, for administrators.
+func (s *Service) Named(ctx context.Context, email string) (Account, error) {
+	email, err := CleanEmail(email)
+	if err != nil {
+		return Account{}, err
+	}
+	m, err := s.Store.MethodByEmail(ctx, email)
+	if err != nil {
+		return Account{}, err
+	}
+	if m.VerifiedAt == nil {
+		return Account{}, ErrNotFound
+	}
+	return s.Store.Account(ctx, m.AccountID)
+}
+
+// Stop signs somebody out everywhere and refuses them from then on.
+func (s *Service) Stop(ctx context.Context, id ids.UUID) error {
+	return s.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Store.SetActive(ctx, id, false); err != nil {
+			return err
+		}
+		if err := s.Store.EndSessions(ctx, id); err != nil {
+			return err
+		}
+		return s.Store.Record(ctx, "stopped", &id, s.Now())
+	})
+}
+
+// Allow undoes Stop.
+func (s *Service) Allow(ctx context.Context, id ids.UUID) error {
+	return s.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Store.SetActive(ctx, id, true); err != nil {
+			return err
+		}
+		return s.Store.Record(ctx, "allowed", &id, s.Now())
+	})
+}
+
+// PlainNickname is what somebody is called until they choose, or when a name had to go.
+const PlainNickname = "New player"
+
+// ResetNickname takes away an unsuitable name.
+func (s *Service) ResetNickname(ctx context.Context, id ids.UUID) error {
+	return s.Store.SetNickname(ctx, id, PlainNickname)
 }
 
 // Delete removes an account and everything personal in it, for good. Children nobody else looks
