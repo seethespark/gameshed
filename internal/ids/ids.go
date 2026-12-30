@@ -162,6 +162,11 @@ func (u UUID) String() string {
 // IsV7 is true for version 7 with the RFC 9562 variant.
 func (u UUID) IsV7() bool { return u[6]>>4 == 7 && u[8]>>6 == 0b10 }
 
+// Time is when a UUIDv7 was made, to the millisecond.
+func (u UUID) Time() time.Time {
+	return time.UnixMilli(int64(binary.BigEndian.Uint64(u[:8]) >> 16)).UTC()
+}
+
 // IsZero reports the all-zero uuid, which no minted id is.
 func (u UUID) IsZero() bool { return u == UUID{} }
 

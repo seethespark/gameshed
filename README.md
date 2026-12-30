@@ -21,6 +21,12 @@ git add intent.md notes.md && git commit -m "Add intent and notes"
 git pull --no-rebase && git push
 ```
 
+**To try and accept,** on your own machine with `make db`, `make migrate`, then `go run ./cmd/gameshed-admin collect on`. Emails go to the
+server's log:
+
+- **GS6** joining, signing in, a forgotten password and deleting.
+- **GS8** a child's login at `/family`, and what the child sees.
+
 **Small things:** delete the branch `spike/gs3-throwaway`; decide on GSB1 in `bugs.md`.
 
 ## Play

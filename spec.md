@@ -123,7 +123,7 @@ A parent is any adult with a verified email who says they are 18 or over and hol
 - **At 13** nothing changes by itself. The parent can hand the account over by adding the young person's email.
 - **Deleting the parent's account** deletes their children's accounts too, after saying so.
 
-A child's account has no email address anywhere, not even a made-up one.
+A child's account has no email address anywhere, not even a made-up one. The details are in `specs/families.md`.
 
 ### What everyone gets, because some of them are children
 

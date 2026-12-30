@@ -22,10 +22,10 @@
   form { margin: 0; }
   label, legend { display: block; padding: 0; font-weight: bold; }
   .why { margin: 0 0 .375rem; font-size: .9375rem; color: #5b4636; }
-  input:not([type=radio]) { width: 100%; margin: 0 0 1.125rem; padding: .625rem .75rem; font: inherit; color: inherit; background: #fffaf0; border: 2px solid #2b1710; border-radius: .25rem; }
+  input:not([type=radio], [type=checkbox]) { width: 100%; margin: 0 0 1.125rem; padding: .625rem .75rem; font: inherit; color: inherit; background: #fffaf0; border: 2px solid #2b1710; border-radius: .25rem; }
   fieldset { margin: 0 0 1.125rem; padding: 0; border: 0; }
   fieldset label { display: flex; gap: .625rem; align-items: center; min-height: 2.75rem; font-weight: normal; }
-  input[type=radio] { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #7a2e12; }
+  input[type=radio], input[type=checkbox] { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #7a2e12; }
   button { width: 100%; min-height: 3rem; padding: .625rem 1rem; font: inherit; font-weight: bold; color: #2b1710; background: #f0b13c; border: 3px solid #2b1710; border-radius: .375rem; cursor: pointer; }
   button:hover { background: #f8c560; }
   button.plain { background: #fffaf0; }
@@ -36,6 +36,16 @@
   .problem, .done { padding: .75rem; border: 2px solid #2b1710; border-radius: .25rem; }
   .problem { background: #f6cdbf; }
   .done { background: #d3e4b4; }
+  .tick { display: flex; gap: .625rem; align-items: center; margin: 0 0 1.125rem; font-weight: normal; }
+  .tick input { flex: none; }
+  .name { font-size: 1.375rem; font-weight: bold; }
+  .secret { padding: .75rem; font: bold 1.25rem/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; background: #fffaf0; border: 2px dashed #2b1710; border-radius: .25rem; user-select: all; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .75rem; margin: 0 0 .75rem; }
+  dt { font-weight: bold; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  ul { margin: 0 0 1rem; padding-left: 1.25rem; }
+  form + form { margin-top: .75rem; }
+  section.child:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
   .also { margin: 1.25rem 0 0; }
   section { margin: 1.75rem 0 0; padding: 1.5rem 0 0; border-top: 2px dashed #b79c78; }
   summary { min-height: 2.75rem; padding: .5rem 0; font-weight: bold; cursor: pointer; }

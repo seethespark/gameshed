@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 
 	"gameshed/internal/account"
@@ -47,11 +48,15 @@ type Pages struct {
 	Secure bool
 	// BehindProxy is true where the host's own proxy says who is asking, as on Vercel.
 	BehindProxy bool
+	// Address is this site's own, for a link somebody passes on themselves. It comes from the
+	// settings, never from the request.
+	Address func(context.Context) (string, error)
 	// Settle is the least time joining and asking for a new password take, so that how long the
 	// answer took doesn't say whether an email was sent.
 	Settle time.Duration
 
 	mux    *http.ServeMux
+	paths  map[string]bool
 	guard  http.Handler
 	layout map[string]*template.Template
 }
@@ -60,10 +65,10 @@ type Pages struct {
 func New(p Pages) *Pages {
 	p.layout = map[string]*template.Template{}
 	funcs := template.FuncMap{"t": func(id string) string { return messages.Text(id, nil) }}
-	for _, name := range []string{"join", "note", "confirm", "sign-in", "forgot", "reset", "account"} {
+	for _, name := range []string{"join", "note", "confirm", "sign-in", "forgot", "reset", "account", "child", "family", "once", "family-join"} {
 		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
 	}
-	p.mux = http.NewServeMux()
+	p.mux, p.paths = http.NewServeMux(), map[string]bool{}
 	for route, h := range map[string]http.HandlerFunc{
 		"GET /join": p.show("join"), "POST /join": p.join,
 		"GET /confirm": p.openLink("confirm", account.Verify), "POST /confirm": p.confirm,
@@ -72,12 +77,28 @@ func New(p Pages) *Pages {
 		"GET /reset": p.openLink("reset", account.Reset), "POST /reset": p.reset,
 		"POST /sign-out":                    p.signOut,
 		"GET /account":                      p.signedIn(p.account),
-		"POST /account/nickname":            p.signedIn(p.changeNickname),
-		"POST /account/password":            p.signedIn(p.changePassword),
-		"POST /account/sign-out-everywhere": p.signedIn(p.signOutEverywhere),
-		"POST /account/delete":              p.signedIn(p.delete),
+		"POST /account/nickname":            p.adult(p.changeNickname),
+		"POST /account/password":            p.adult(p.changePassword),
+		"POST /account/sign-out-everywhere": p.adult(p.signOutEverywhere),
+		"POST /account/delete":              p.adult(p.delete),
+		"GET /account/download":             p.adult(p.download),
+		"GET /family":                       p.adult(p.family),
+		"POST /family/add":                  p.adult(p.addChild),
+		"POST /family/nickname":             p.child("nickname", p.renameChild),
+		"POST /family/passphrase":           p.adult(p.newPassphrase),
+		"POST /family/sign-out":             p.child("sign-out", p.signOutChild),
+		"POST /family/friends":              p.child("friends", p.letPlay),
+		"POST /family/delete":               p.child("delete", p.deleteChild),
+		"POST /family/download":             p.adult(p.downloadChild),
+		"POST /family/invite":               p.adult(p.invite),
+		"POST /family/remove":               p.adult(p.removeAdult),
+		"POST /family/leave":                p.adult(p.leave),
+		"GET /family/join":                  p.openInvitation,
+		"POST /family/join":                 p.adult(p.acceptInvitation),
 	} {
 		p.mux.HandleFunc(route, h)
+		_, path, _ := strings.Cut(route, " ")
+		p.paths[path] = true
 	}
 	// Refuses a form posted from any other site.
 	cross := http.NewCrossOriginProtection()
@@ -87,14 +108,7 @@ func New(p Pages) *Pages {
 }
 
 // Has reports whether a request is for one of these pages.
-func (p *Pages) Has(r *http.Request) bool {
-	switch r.URL.Path {
-	case "/join", "/confirm", "/sign-in", "/forgot", "/reset", "/sign-out", "/account",
-		"/account/nickname", "/account/password", "/account/sign-out-everywhere", "/account/delete":
-		return true
-	}
-	return false
-}
+func (p *Pages) Has(r *http.Request) bool { return p.paths[r.URL.Path] }
 
 func (p *Pages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
@@ -110,13 +124,19 @@ type view struct {
 	Page     string
 	Problem  string // what went wrong, in words
 	Done     string // what went right
-	Email    string
+	Email    string // or a child's username, at the sign-in page
 	Nickname string
+	Username string
 	Over13   bool
 	Link     string
 	Title    string
 	Body     string
 	Min, Max int
+
+	Family   *familyView // on the family page
+	Children int         // who would go with a deleted account
+	Friends  bool        // whether a child may play with them
+	Shown    []shown     // on the page that shows something once
 }
 
 func (p *Pages) render(w http.ResponseWriter, status int, page string, v view) {
@@ -157,7 +177,8 @@ var expected = map[string]bool{}
 
 func init() {
 	for _, e := range []*code.Error{account.ErrWrong, account.ErrUnconfirmed, account.ErrLink, account.ErrEmail,
-		password.ErrTooShort, password.ErrKnown, nickname.ErrShape, nickname.ErrBlocked} {
+		password.ErrTooShort, password.ErrKnown, nickname.ErrShape, nickname.ErrBlocked,
+		account.ErrUsername, account.ErrUsernameTaken, account.ErrDeclare, account.ErrFull, account.ErrTwoAdults, account.ErrInFamily, account.ErrOwnLink} {
 		expected[e.Code] = true
 	}
 }
@@ -292,8 +313,8 @@ func (p *Pages) withLink(w http.ResponseWriter, r *http.Request, page string, do
 }
 
 func (p *Pages) signIn(w http.ResponseWriter, r *http.Request) {
-	v := view{Email: r.PostFormValue("email")}
-	who, err := account.CleanEmail(v.Email)
+	v := view{Email: r.PostFormValue("who")}
+	who, err := account.CleanWho(v.Email)
 	if err != nil {
 		who = "malformed"
 	}
@@ -379,8 +400,44 @@ func (p *Pages) signedIn(h func(http.ResponseWriter, *http.Request, account.Acco
 	}
 }
 
+// adult is for pages a child's login doesn't have.
+func (p *Pages) adult(h func(http.ResponseWriter, *http.Request, account.Account)) http.HandlerFunc {
+	return p.signedIn(func(w http.ResponseWriter, r *http.Request, a account.Account) {
+		if a.Child {
+			p.note(w, http.StatusNotFound, "members.ask_parent")
+			return
+		}
+		h(w, r, a)
+	})
+}
+
+// accountView is the account page as it stands.
+func (p *Pages) accountView(ctx context.Context, a account.Account) (v view, err error) {
+	v.Nickname = a.Nickname
+	f, err := p.Accounts.Family(ctx, a.ID)
+	if errors.Is(err, account.ErrNotFound) {
+		return v, nil
+	} else if err != nil {
+		return v, err
+	}
+	for _, c := range f.Children() {
+		if len(f.Guardians(c.ID)) == 1 {
+			v.Children++
+		}
+	}
+	return v, nil
+}
+
 func (p *Pages) account(w http.ResponseWriter, r *http.Request, a account.Account) {
-	v := view{Nickname: a.Nickname}
+	if a.Child {
+		p.childAccount(w, r, a)
+		return
+	}
+	v, err := p.accountView(r.Context(), a)
+	if err != nil {
+		p.failed(w, err)
+		return
+	}
 	switch d := r.URL.Query().Get("done"); d {
 	case "confirm", "reset", "nickname", "password":
 		v.Done = messages.Text("members.done."+d, nil)
@@ -395,7 +452,13 @@ func (p *Pages) changed(w http.ResponseWriter, r *http.Request, a account.Accoun
 		if errors.Is(err, account.ErrWrong) {
 			words = messages.Text("members.account.wrong", nil)
 		}
-		p.render(w, status, "account", view{Nickname: a.Nickname, Problem: words})
+		v, err := p.accountView(r.Context(), a)
+		if err != nil {
+			p.failed(w, err)
+			return
+		}
+		v.Problem = words
+		p.render(w, status, "account", v)
 		return
 	}
 	http.Redirect(w, r, "/account?done="+done, http.StatusSeeOther)

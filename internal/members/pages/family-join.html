@@ -1,0 +1,9 @@
+{{define "content"}}
+<p>{{.Body}}</p>
+<p>{{t "members.family-join.effect"}}</p>
+<form method="post" action="/family/join">
+<input type="hidden" name="link" value="{{.Link}}">
+<label class="tick"><input type="checkbox" name="declare" value="yes" required>{{t "members.declare"}}</label>
+<button>{{t "members.family-join.go"}}</button>
+</form>
+{{end}}

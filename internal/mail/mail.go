@@ -59,23 +59,35 @@ type Sender struct {
 	Client      *http.Client
 }
 
-// Send sends a template from the message catalogue. link is a path on this site.
-func (s *Sender) Send(ctx context.Context, template, to string, account ids.UUID, link string) error {
+// Address is this site's own, without a slash at the end. It comes from the settings, never from the
+// request, which a stranger could forge to have a link point at them.
+func (s *Sender) Address(ctx context.Context) (string, error) {
 	conf, err := s.Settings.Snapshot(ctx)
 	if err != nil {
-		return fmt.Errorf("%w: reading the settings: %v", ErrNotSent, err)
+		return "", fmt.Errorf("%w: reading the settings: %v", ErrNotSent, err)
 	}
-	// The site's own address comes from the settings, never from the request, which a stranger
-	// could forge to have the link point at them.
 	address := conf.String(KeyAddress)
 	if s.Development && address == defaultAddress {
 		address = "http://localhost:8080"
 	}
 	base, err := url.Parse(address)
 	if err != nil || base.Host == "" {
-		return fmt.Errorf("%w: %s isn't set", ErrNotSent, KeyAddress)
+		return "", fmt.Errorf("%w: %s isn't set", ErrNotSent, KeyAddress)
 	}
-	link = strings.TrimSuffix(base.String(), "/") + link
+	return strings.TrimSuffix(base.String(), "/"), nil
+}
+
+// Send sends a template from the message catalogue. link is a path on this site.
+func (s *Sender) Send(ctx context.Context, template, to string, account ids.UUID, link string) error {
+	conf, err := s.Settings.Snapshot(ctx)
+	if err != nil {
+		return fmt.Errorf("%w: reading the settings: %v", ErrNotSent, err)
+	}
+	address, err := s.Address(ctx)
+	if err != nil {
+		return err
+	}
+	link = address + link
 	subject := messages.Text("email."+template+".subject", nil)
 	body := messages.Text("email."+template+".body", map[string]string{"link": link}) + "\n\n" + messages.Text("email.footer", nil)
 
