@@ -342,17 +342,37 @@ test('attacking across a river is weaker, and the forecast says why', () => {
   assert.ok(!Rules.modifiers(state, 'lulua', 'kuba').attack.some(m => m.label === 'River crossing'));
 });
 
-test('the AI takes the gate when it can, and sails the canal when it holds it', () => {
-  // Two neutrals the same in every way but that one of them is the gate.
-  const state = setUp('middleEast', 'egypt', { memphis: ['egypt', 16], bubastis: [null, 4], tayma: [null, 4] });
-  const places = THEATRES.middleEast.territories;
-  const same = { ...places.tayma };
-  places.tayma.supply = places.bubastis.supply;
-  try {
-    assert.strictEqual(AI.nextAction(state).to, 'bubastis');
-  } finally {
-    places.tayma.supply = same.supply;
+test('the AI values the gate, to take and to keep, and sails the canal when it holds it', () => {
+  // The same game read by an AI that sees no worth in Bubastis.
+  const blind = loadCore(process.env.TACTICAL_FILE || GAME);
+  blind.THEATRES.middleEast.rule.gateWorth = 0;
+
+  // Two neighbouring neutrals, alike but for the canal. Each seed gives the AI other moods.
+  const takes = core => {
+    let chosen = 0;
+    core.THEATRES.middleEast.territories.sais.supply = core.THEATRES.middleEast.territories.bubastis.supply;
+    for (let seed = 1; seed <= 200; seed++) {
+      const state = setUp('middleEast', 'egypt', { memphis: ['egypt', 16], sais: [null, 7], bubastis: [null, 7] });
+      state.seed = seed;
+      if (core.AI.nextAction(state).to === 'bubastis') chosen++;
+    }
+    core.THEATRES.middleEast.territories.sais.supply = 10;
+    return chosen;
+  };
+  const seeing = takes(G), unseeing = takes(blind);
+  assert.ok(seeing > unseeing + 10, `took Bubastis ${seeing} times of 200, ${unseeing} without seeing its worth`);
+
+  // Holding it: what to build or raise changes. Its own land is never a prize, so this is the holding worth.
+  let kept = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const game = Rules.create('middleEast', 'egypt', seed);
+    while (!game.over && game.round <= ROUND_CAP) {
+      if (game.phase === 'supply' && !game.battle && game.territories.bubastis.owner === game.turn
+        && JSON.stringify(AI.nextAction(game)) !== JSON.stringify(blind.AI.nextAction(game))) kept++;
+      Rules.apply(game, AI.nextAction(game));
+    }
   }
+  assert.ok(kept > 0, 'holding the canal never changed a supply decision');
   let voyages = 0;
   for (let seed = 1; seed <= 40; seed++) {
     const game = Rules.create('middleEast', 'egypt', seed);
