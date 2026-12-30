@@ -17,6 +17,7 @@
   #stick, #knob { position: fixed; left: 0; top: 0; border-radius: 50%; pointer-events: none; }
   #stick { width: 120px; height: 120px; margin: -60px 0 0 -60px; background: rgba(255,248,234,.3); }
   #knob { width: 48px; height: 48px; margin: -24px 0 0 -24px; background: rgba(255,248,234,.8); }
+  .corner button[hidden] { display: none; }
   .corner { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
   .corner button { width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 50%; background: rgba(255,248,234,.88); color: var(--ink); cursor: pointer; }
   .corner svg { display: block; width: 24px; height: 24px; }
@@ -67,6 +68,7 @@
 
 <div class="corner">
   <button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  <button id="quit" aria-label="Leave the game" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <button id="mute" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
 </div>
 
@@ -85,6 +87,7 @@
   <div class="actions">
     <button class="play" id="startBtn">Play</button>
     <button class="other" id="todayBtn">Today's sky <span id="todayBest"></span></button>
+    <button class="other" id="friendsBtn" hidden>Play with a friend</button>
   </div>
 </div></section>
 
@@ -106,6 +109,23 @@
     <button class="other" id="changeBtn">Change flyer</button>
     <button class="other" id="copyBtn" hidden>Copy result</button>
   </div>
+</div></section>
+
+<section class="panel" id="duelPanel" hidden><div class="card">
+  <h2 id="duelTitle" role="status"></h2>
+  <p id="duelNote"></p>
+  <button class="play" id="duelAgain">Play again</button>
+  <div class="actions">
+    <button class="other" id="duelFlyer"></button>
+    <button class="other" id="duelLeave">Leave</button>
+  </div>
+</div></section>
+
+<section class="panel" id="leavePanel" hidden><div class="card">
+  <h2>Leave this game?</h2>
+  <p>You can't come back into it.</p>
+  <button class="play" id="stayBtn">Keep playing</button>
+  <div class="actions"><button class="other" id="leaveBtn">Leave</button></div>
 </div></section>
 
 <script>
@@ -1271,11 +1291,18 @@ const Sim = (() => {
     endRound(g);
   }
 
+  // Flying after the round is won: the ground holds you up, whatever your helium.
+  function hover(g, p, input, dt) {
+    movePlayer(g, p, input, dt);
+    const floor = GROUND_LINE - p.r * p.stats.GROUND_HIT_SCALE - 1;
+    if (p.y > floor) { p.y = floor; p.vy = Math.min(0, p.vy); }
+  }
+
   // The winner flies on, safe from everything, and then the round is over.
   function updateWon(g, inputs, dt) {
     moveWorld(g, dt);
     for (const p of g.players) {
-      if (flying(p)) movePlayer(g, p, inputs[p.seat] || {}, dt);
+      if (flying(p)) hover(g, p, inputs[p.seat] || {}, dt);
       else fall(g, p, dt);
     }
     moveBalloons(g, dt, g.scrollSpeed);
@@ -1327,7 +1354,7 @@ const Sim = (() => {
     if (w.state === 'blow' || w.state === 'fly' || w.state === 'drift' || w.state === 'spent') w.x -= g.scrollSpeed * dt;
   }
 
-  return { movePlayer, predict, coast, create, createDuel, nextRound, match, choose, start, update, due, ukDay };
+  return { movePlayer, hover, predict, coast, create, createDuel, nextRound, match, choose, start, update, due, ukDay };
 })();
 
 /* ======================================================================
@@ -1545,7 +1572,8 @@ const Duet = (() => {
     }
 
     function load(bytes) {
-      if (!bytes) { match = fresh(); g = null; gRound = -1; return; }
+      // A sky already flying is kept: after a break the same actions come again, and must not restart it.
+      if (!bytes) { match = fresh(); return; }
       const r = pack.reader(bytes);
       const next = { round: r.u8(), phase: oneOf(PHASES, r.u8()) };
       next.flyers = [r.u8(), r.u8()].map(i => i === 255 ? null : oneOf(FLYERS, i));
@@ -1556,7 +1584,7 @@ const Duet = (() => {
       const world = r.u8() ? r.rest() : null;
       match = next;
       // A sky already running here is newer than a saved one.
-      if (match.phase !== 'wait' && gRound !== match.round) {
+      if (match.phase !== 'wait' && match.round && gRound !== match.round) {
         newSky();
         if (world && world.length) {
           const w = decodeWorld(pack, world);
@@ -1588,7 +1616,7 @@ const Duet = (() => {
         if (!ready || n !== (match.round + 1) % 256) return;
         match.round = n;
         match.phase = 'play';
-        newSky();
+        if (gRound !== n) newSky();
       } else if (what === RESULT) {
         const n = r.u8(), winner = r.u8() - 1;
         if (match.phase !== 'play' || n !== match.round || winner > 1) return;
@@ -1804,7 +1832,8 @@ const Duet = (() => {
       const mine = g.players[seat];
       if (running) Sim.coast(g, STEP);
       if (running && g.mode !== 'over' && !mine.popped && !mine.out) {
-        Sim.predict(g, mine, { ...sent, burp: burping }, STEP);
+        if (g.mode === 'won') Sim.hover(g, mine, sent, STEP);
+        else Sim.predict(g, mine, { ...sent, burp: burping }, STEP);
         for (const e of g.events) onEvent(e, g);
         g.events.length = 0;
       }
@@ -3885,6 +3914,11 @@ const Effects = (() => {
       say(e.x, e.y - 34, e.kind === "cloud" ? "Zap!" : "Tangled!", 28, "#5a1650", 0.9);
       kick(8);
     },
+    shoved(e) {
+      spawn("ring", e.x, e.y, { colour: "#fff", size: 70, max: 0.3 });
+      say(e.x, e.y - 40, "Bump!", 28, "#5a1650", 0.8);
+      kick(4);
+    },
     shrug(e) {
       spawn("ring", e.x, e.y, { colour: "#fff", size: 80, max: 0.35 });
       say(e.x, e.y - 40, "Boing!", 28, "#3d2a7a", 0.9);
@@ -4862,7 +4896,7 @@ const Input = (function () {
   const $ = (id) => document.getElementById(id);
   const canvas = $("game");
   const ctx = canvas.getContext("2d");
-  const panels = { start: $("startPanel"), pause: $("pausePanel"), over: $("overPanel") };
+  const panels = { start: $("startPanel"), pause: $("pausePanel"), over: $("overPanel"), duel: $("duelPanel"), leave: $("leavePanel") };
 
   const view = { scale: 1, width: MIN_VIEW_W, dpr: 1 };
   let game;
@@ -4971,7 +5005,7 @@ const Input = (function () {
   }
 
   function pickByKey(e) {
-    if (game.mode !== "start" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (duet || game.mode !== "start" || e.ctrlKey || e.metaKey || e.altKey) return;
     const at = FLYERS.indexOf(flyer);
     const focused = $("flyers").contains(document.activeElement);
     let next = null;
@@ -5006,7 +5040,7 @@ const Input = (function () {
   function resize() {
     const cssW = window.innerWidth, cssH = window.innerHeight;
     const H = CONFIG.WORLD.HEIGHT;
-    view.width = game?.day ? CONFIG.DAILY.WIDTH : Math.min(MAX_VIEW_W, Math.max(MIN_VIEW_W, H * cssW / cssH));
+    view.width = duet ? CONFIG.DUEL.WIDTH : game?.day ? CONFIG.DAILY.WIDTH : Math.min(MAX_VIEW_W, Math.max(MIN_VIEW_W, H * cssW / cssH));
     view.scale = Math.min(cssW / view.width, cssH / H);
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.style.width = `${view.width * view.scale}px`;
@@ -5062,7 +5096,7 @@ const Input = (function () {
   }
 
   function setPaused(value) {
-    if (game.mode !== "playing" || paused === value) return;
+    if (duet || game.mode !== "playing" || paused === value) return;
     paused = value;
     Input.reset();
     if (paused) Sound.silence();
@@ -5072,6 +5106,7 @@ const Input = (function () {
   /** Space, Enter or a tap: means whatever the current screen needs. */
   function onAction() {
     Sound.unlock();
+    if (duet) return;            // a burp is all these keys mean then, and Input sends it
     if (paused) setPaused(false);
     else if (game.mode === "start") startRun();
     else if (game.mode === "over" && clock - overAt > RESTART_GUARD) again();
@@ -5127,6 +5162,203 @@ const Input = (function () {
     put("knob", s?.x, s?.y);
   }
 
+  /* ---- Two in one sky (SPEC.md §11). Duet does the playing; this shows it. ---- */
+  const DUEL = CONFIG.DUEL;
+  // Never told apart by colour alone: the first seat wears a circle, the second a diamond.
+  const BADGE = [{ colour: "#1d5fae", shape: "circle", mark: "●" }, { colour: "#c2410c", shape: "diamond", mark: "◆" }];
+  let duet = null, joined = false, owed = 0, shown = null;
+
+  const short = (name) => name.length > 12 ? `${name.slice(0, 11)}…` : name;
+
+  // The game as one flyer sees it: the pictures and effects all ask about "the player".
+  function seenBy(g, p) {
+    const one = (value) => ({ value, enumerable: true });
+    return Object.create(g, {
+      player: one(p), heat: one(p.heat), iceTimer: one(p.iceTimer), inHeatZone: one(p.inHeatZone),
+      deathReason: one(p.deathReason), balloons: one(g.balloons), scrollSpeed: one(g.scrollSpeed), mode: one(g.mode)
+    });
+  }
+
+  function duelEvent(event, g) {
+    const s = duet.status();
+    const who = g.players[event.seat ?? s.seat];
+    Effects.handle(event, seenBy(g, who));
+    // Only our own noises, and those meant for everybody.
+    if (event.seat === undefined || event.seat === s.seat || event.type === "pop" || event.type === "shoved") {
+      Sound.handle(event.type === "shoved" ? { ...event, type: "burp" } : event, who.character);
+    }
+  }
+
+  async function startDuel() {
+    if (duet) return;
+    Sound.unlock();
+    const mine = duet = Duet.create({ shed: window.Shed, flyer, onEvent: duelEvent });
+    Input.reset();
+    Effects.reset();
+    show(null);
+    resize();
+    joined = false;
+    let ok = false;
+    try { ok = await mine.open(); } catch (e) { console.error(e); }
+    if (duet !== mine) return;
+    if (!ok) { endDuel(); return; }
+    joined = true;
+    owed = 0;
+    shown = null;
+    $("quit").hidden = false;
+    document.activeElement?.blur();
+  }
+
+  function endDuel() {
+    duet = null;
+    joined = false;
+    $("quit").hidden = true;
+    Sound.silence();
+    backToStart();
+  }
+
+  // Which panel, if any, goes over the sky.
+  function duelScreen(s) {
+    if (shown === "leave") return;
+    const want = s.left || s.phase === "done" && s.count === 0 ? "duel" : null;
+    if (want !== shown) {
+      shown = want;
+      show(want);
+      Input.reset();
+    }
+    if (want !== "duel") return;
+    const friend = short(s.friend);
+    const title = s.left ? `${friend} has left` : s.matchWinner < 0 ? "It's a draw!" : s.matchWinner === s.seat ? "You stayed up!" : `${friend} stayed up!`;
+    if ($("duelTitle").textContent !== title) $("duelTitle").textContent = title;
+    $("duelNote").textContent = s.left ? "Make a new game to fly together again."
+      : s.readyAgain[s.seat] ? `Waiting for ${friend}…`
+      : s.readyAgain[1 - s.seat] ? `${friend} wants another game.`
+      : `Rounds: you ${s.wins[s.seat]}, ${friend} ${s.wins[1 - s.seat]}.`;
+    $("duelAgain").hidden = s.left;
+    $("duelAgain").disabled = !!s.readyAgain[s.seat];
+    $("duelFlyer").hidden = s.left;
+    $("duelFlyer").textContent = `Flyer: ${CONFIG.CHARACTERS[flyer].name} (change)`;
+  }
+
+  function duelStep() {
+    duet.step(Input.read());
+    const s = duet.status();
+    if (s.over) { endDuel(); return; }
+    const g = duet.view();
+    if (g) {
+      game = seenBy(g, g.players[s.seat]);
+      Effects.update(STEP, game);
+    }
+    duelScreen(s);
+  }
+
+  function badge(x, y, seat, size) {
+    const b = BADGE[seat];
+    ctx.beginPath();
+    if (b.shape === "circle") ctx.arc(x, y, size, 0, Math.PI * 2);
+    else {
+      ctx.moveTo(x, y - size * 1.3); ctx.lineTo(x + size * 1.3, y); ctx.lineTo(x, y + size * 1.3); ctx.lineTo(x - size * 1.3, y);
+      ctx.closePath();
+    }
+    ctx.fillStyle = b.colour;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#fff8ea";
+    ctx.stroke();
+  }
+
+  function parachute(p, seat) {
+    const top = p.y - p.r - 62, w = p.r * 1.5;
+    ctx.save();
+    ctx.strokeStyle = "#17363b";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (const dx of [-w, 0, w]) { ctx.moveTo(p.x + dx, top + 4); ctx.lineTo(p.x, p.y - p.r * 0.4); }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(p.x, top + 6, w + 4, 34, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.fillStyle = BADGE[seat].colour;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#fff8ea";
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawDuellists(s) {
+    // Ours last, so that it is on top.
+    for (const seat of [1 - s.seat, s.seat]) {
+      const p = game.players[seat];
+      const mine = seat === s.seat;
+      if (p.popped && !p.out && p.dyingTimer >= CONFIG.PLAYER.POP_WHIZ_TIME) parachute(p, seat);
+      if (mine && !p.out && !p.popped) {
+        ctx.save();
+        ctx.setLineDash([12, 8]);
+        ctx.lineDashOffset = -clock * 30;
+        for (const [width, colour] of [[8, "#fff8ea"], [4, "#17363b"]]) {
+          ctx.lineWidth = width;
+          ctx.strokeStyle = colour;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 14, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+      }
+      Actors.drawPlayer(ctx, seenBy(game, p), clock);
+      const y = Math.max(22, p.y - p.r - (p.popped ? 112 : 36));
+      badge(p.x, y, seat, 13);
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.textBaseline = "middle";
+      text(mine ? "You" : short(s.friend), p.x + 22, y + 1, 24);
+      ctx.restore();
+    }
+  }
+
+  // The top middle is left for the line that says who is away.
+  function drawDuelHud(s) {
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.textBaseline = "alphabetic";
+    [s.seat, 1 - s.seat].forEach((seat, i) => {
+      const y = 44 + i * 38;
+      badge(34, y - 9, seat, 11);
+      text(`${seat === s.seat ? "You" : short(s.friend)}  ${s.wins[seat]}`, 58, y, 28);
+    });
+    const p = game.players[s.seat];
+    const w = 190, h = 16, x = 24, y = 104;
+    const heat = p.heat / 100;
+    ctx.fillStyle = "rgba(23,54,59,.75)";
+    ctx.beginPath(); ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 12); ctx.fill();
+    if (heat > 0.01) {
+      ctx.fillStyle = p.iceTimer > 0 ? "#7fd4f5" : heat > 0.6 && Math.sin(clock * 16) > 0 ? "#fff1c2" : `hsl(${45 - heat * 42} 95% 56%)`;
+      ctx.beginPath(); ctx.roundRect(x, y, Math.max(h, w * heat), h, 8); ctx.fill();
+    }
+    text(p.iceTimer > 0 ? "Chilled" : heat > 0.6 ? "Too hot!" : "Heat", x, y + h + 26, 18);
+
+    const middle = view.width / 2;
+    const say = (first, second) => {
+      text(first, middle, 270, first.length < 3 ? 110 : 46, "center");
+      if (second) text(second, middle, 322, 28, "center");
+    };
+    const friend = short(s.friend);
+    if (s.left || s.phase === "done" && s.count === 0) { /* the panel says it */ }
+    else if (s.waiting === "you") say("Lost the connection", "Trying again…");
+    else if (s.waiting === "friend") say(`Waiting for ${friend}…`, "The sky has stopped");
+    else if (game.mode === "won" || game.mode === "over") {
+      const winner = game.winner;
+      say(winner < 0 ? "Both at once!" : winner === s.seat ? "You stayed up!" : `${friend} stayed up!`,
+        s.phase === "done" ? "" : winner < 0 ? "That one again" : "Next round soon");
+    } else if (s.count > 0) say(String(Math.ceil(s.count / 60)), `Round ${s.round}: last one up wins`);
+    ctx.restore();
+  }
+
+  function drawWaiting() {
+    ctx.save();
+    ctx.lineJoin = "round";
+    text("Getting ready…", view.width / 2, 300, 42, "center");
+    ctx.restore();
+  }
+
   /* ---- Main loop ---- */
   function step() {
     Sim.update(game, Input.read(), STEP);
@@ -5152,13 +5384,17 @@ const Input = (function () {
     for (const balloon of game.balloons) Actors.drawBalloon(ctx, balloon, clock);
     Weather.ahead(ctx, game, clock);
     for (const bird of game.birds) Actors.drawBird(ctx, bird, clock, game);
-    Actors.drawPlayer(ctx, game, clock);
+    const sky = duet && game.players.length === 2 ? duet.status() : null;
+    if (sky) drawDuellists(sky);
+    else if (!duet) Actors.drawPlayer(ctx, game, clock);
     Scenery.drawForeground(ctx, game, clock);
     Effects.draw(ctx);
     ctx.restore();
 
-    if (game.mode === "playing" || game.mode === "dying") drawHud();
-    if (game.mode === "start") drawChoices();
+    if (sky) drawDuelHud(sky);
+    else if (duet) drawWaiting();
+    else if (game.mode === "playing" || game.mode === "dying") drawHud();
+    if (game.mode === "start" && !duet) drawChoices();
     showTouchStick();
   }
 
@@ -5166,7 +5402,10 @@ const Input = (function () {
   function frame(now) {
     const elapsed = Math.min(MAX_FRAME, Math.max(0, (now - last) / 1000));
     last = now;
-    if (!paused) {
+    if (duet) {
+      clock += elapsed;
+      for (owed += elapsed; joined && duet && owed >= STEP; owed -= STEP) duelStep();
+    } else if (!paused) {
       clock += elapsed;
       for (let n = Sim.due(game, elapsed); n > 0; n--) step();
     }
@@ -5183,7 +5422,10 @@ const Input = (function () {
   window.addEventListener("keydown", pickByKey, true);
   window.addEventListener("resize", resize);
   window.addEventListener("blur", () => setPaused(true));
-  document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
+  document.addEventListener("visibilitychange", () => {
+    if (duet) duet.setHidden(document.hidden);
+    else if (document.hidden) setPaused(true);
+  });
   Input.attach($("stage"), { onAction, onPause: () => setPaused(!paused), onMute: toggleMute });
   $("startBtn").addEventListener("click", startRun);
   $("restartBtn").addEventListener("click", again);
@@ -5193,6 +5435,24 @@ const Input = (function () {
   showToday();
   $("changeBtn").addEventListener("click", backToStart);
   $("resumeBtn").addEventListener("click", () => setPaused(false));
+  $("friendsBtn").addEventListener("click", startDuel);
+  $("duelAgain").addEventListener("click", () => { duet?.choose(flyer); duet?.again(); document.activeElement?.blur(); });
+  $("duelFlyer").addEventListener("click", () => {
+    flyer = FLYERS[(FLYERS.indexOf(flyer) + 1) % FLYERS.length];
+    save(FLYER_KEY, flyer);
+    duet?.choose(flyer);
+  });
+  $("duelLeave").addEventListener("click", () => { const d = duet; d?.leave(); if (duet === d) endDuel(); });
+  $("quit").addEventListener("click", () => { shown = "leave"; show("leave"); });
+  $("stayBtn").addEventListener("click", () => { shown = null; show(null); document.activeElement?.blur(); });
+  $("leaveBtn").addEventListener("click", () => { const d = duet; shown = null; d?.leave(); if (duet === d) endDuel(); });
+  // Playing together needs the shed, a signed-in friend and a server: opened from disk there is no button.
+  window.addEventListener("load", async () => {
+    let can = false;
+    try { can = !!await window.Shed?.multiplayer?.available(); } catch { /* play alone */ }
+    $("friendsBtn").hidden = !can;
+    if (can && location.hash.startsWith("#room=")) startDuel();
+  });
   $("pause").addEventListener("click", () => setPaused(true));
   $("mute").addEventListener("click", (e) => { toggleMute(); e.currentTarget.blur(); });
   refreshMute();
