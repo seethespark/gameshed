@@ -32,9 +32,23 @@
   .play { margin-top: 20px; min-height: 48px; padding: 12px 32px; border: 0; border-radius: 999px; background: var(--ink); color: var(--cream); font: inherit; font-size: 1.15rem; font-weight: 700; cursor: pointer; }
   .play:hover { background: #245058; }
   .rotate { display: none; font-weight: 700; }
+  .flyers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 14px; }
+  .flyers button { min-width: 0; padding: 4px 2px 6px; border: 3px solid transparent; border-radius: 16px; background: rgba(23,54,59,.07); color: var(--ink); font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
+  .flyers button[aria-checked="true"] { border-color: var(--ink); background: #fff; }
+  .flyers canvas { width: 100%; max-width: 64px; height: 56px; margin: 0 auto; }
+  .traits { margin-top: 8px; font-size: .95rem; }
+  .traits span { display: block; }
+  .other { display: block; margin: 8px auto 0; min-height: 44px; padding: 8px 20px; border: 2px solid var(--ink); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
   @media (orientation: portrait) and (max-width: 600px) { .rotate { display: block; } }
+  @media (min-height: 461px) { .short { display: none; } }
+  @media (orientation: portrait) and (max-height: 700px) { #startPanel .blurb { display: none; } h1 { font-size: 2.2rem; } }
   button:focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
-  @media (max-height: 460px) { .card { padding: 14px 24px; } h1 { font-size: 2rem; } h2 { font-size: 1.5rem; } p { margin-top: 6px; } dl { margin-top: 10px; gap: 2px 14px; font-size: .9rem; } .play { margin-top: 10px; min-height: 44px; padding: 8px 28px; } }
+  @media (max-height: 460px) { .card { padding: 14px 24px; } h1 { font-size: 2rem; } h2 { font-size: 1.5rem; } p { margin-top: 6px; } dl { margin-top: 10px; gap: 2px 14px; font-size: .9rem; } .play { margin-top: 10px; min-height: 44px; padding: 8px 28px; }
+    #startPanel .card { width: min(100%, 34rem); padding-block: 10px; }
+    #startPanel .blurb, #startPanel dl { display: none; }
+    .flyers { margin-top: 8px; } .flyers canvas { height: 46px; }
+    .traits { margin-top: 4px; font-size: .9rem; }
+    .stats { margin-top: 6px; } .other { margin-top: 6px; } }
 </style>
 </head>
 <body>
@@ -47,7 +61,10 @@
 
 <section class="panel" id="startPanel"><div class="card">
   <h1>Helium High</h1>
-  <p>Eat balloons to stay up. Eat too many and you'll meet the sun.</p>
+  <p class="blurb">Eat balloons to stay up. Eat too many and you'll meet the sun.</p>
+  <div class="flyers" id="flyers" role="radiogroup" aria-label="Choose your flyer"></div>
+  <p class="traits" aria-live="polite"><span id="strength"></span><span id="weakness"></span></p>
+  <p class="short traits">Drag on the left to steer. Tap on the right to burp.</p>
   <dl>
     <dt>Steer</dt><dd>Arrows or WASD, or drag on the left</dd>
     <dt>Burp</dt><dd>Space, or tap on the right. Dumps helium and blasts birds</dd>
@@ -71,6 +88,7 @@
     <div><dt>Best</dt><dd id="overBest"></dd></div>
   </dl>
   <button class="play" id="restartBtn">Restart</button>
+  <button class="other" id="changeBtn">Change flyer</button>
 </div></section>
 
 <script>
@@ -119,6 +137,33 @@ const CONFIG = {
     POP_TURN_RATE: 16,         // rad/s. Raising: twistier deflating flight.
     POP_FALL_GRAVITY: 1200,    // px/s². Raising: popped creature drops faster.
     POP_SPIN: 18               // rad/s. Raising: faster tumbling.
+  },
+
+  // The flyers. `tune` replaces numbers in PLAYER (or the three extras below) for that flyer only;
+  // the puffer replaces nothing, so it flies on the numbers above. Balance is proved by test/flybot.js.
+  // Extras: HEAT_SCALE (raising: cooks faster), LEAK_SCALE (raising: loses helium faster),
+  // KNOCKS (bird hits shrugged off in each run).
+  CHARACTERS: {
+    puffer: {
+      name: 'Puff', kind: 'pufferfish',
+      strength: 'Steady all-rounder', weakness: 'No special trick',
+      tune: {}
+    },
+    hedgehog: {
+      name: 'Bramble', kind: 'hedgehog',
+      strength: 'Small and nimble', weakness: 'Prickles catch passing birds',
+      tune: { RADIUS_MIN: 22, RADIUS_MAX: 40, THRUST_X: 1500, THRUST_Y: 285, BIRD_HIT_SCALE: 1.2, LEAK_SCALE: 1.05 }
+    },
+    cow: {
+      name: 'Clover', kind: 'cow',
+      strength: 'Floats well, mighty burps', weakness: 'Big and slow to steer',
+      tune: { RADIUS_MIN: 30, RADIUS_MAX: 54, THRUST_X: 700, THRUST_Y: 250, LEAK_SCALE: 0.9, BLAST_RANGE: 130 }
+    },
+    jellyfish: {
+      name: 'Mallow', kind: 'jellyfish',
+      strength: 'Shrugs off one bird', weakness: 'Drifts and turns slowly',
+      tune: { THRUST_X: 600, DRAG_X: 1.4, THRUST_Y: 255, KNOCKS: 1 }
+    }
   },
 
   HEAT: {
@@ -233,12 +278,25 @@ const Sim = (() => {
   const ramp = (pair, g) => lerp(pair.start, pair.end, g.difficulty);
   const between = (g, lo, hi) => lerp(lo, hi, g.rng());
   const jitter = (g, v, f) => v * between(g, 1 - f, 1 + f);
-  const radiusFor = buoyancy => lerp(P.RADIUS_MIN, P.RADIUS_MAX, buoyancy);
+  const radiusFor = (stats, buoyancy) => lerp(stats.RADIUS_MIN, stats.RADIUS_MAX, buoyancy);
+  // Object.hasOwn: a remembered choice comes from storage and could say anything, "toString" included.
+  const known = id => Object.hasOwn(C.CHARACTERS, id) ? id : 'puffer';
+
+  // Everything that differs between flyers lives on the player, so two can share a sky later.
+  function makePlayer(g, id) {
+    const stats = Object.assign({ HEAT_SCALE: 1, LEAK_SCALE: 1, KNOCKS: 0 }, P, C.CHARACTERS[id].tune);
+    return {
+      character: id, stats, knocks: stats.KNOCKS,
+      x: g.viewW * stats.START_X_FRACTION, y: W.HEIGHT * stats.START_Y_FRACTION, vx: 0, vy: 0,
+      r: radiusFor(stats, stats.START_BUOYANCY), buoyancy: stats.START_BUOYANCY, invuln: 0,
+      burpCooldown: 0, burpTimer: 0, eatTimer: 99, angle: 0, popped: false
+    };
+  }
   const emit = (g, type, x, y, extra) => g.events.push(Object.assign({ type, x, y }, extra));
 
-  function create(viewW, rng = Math.random) {
+  function create(viewW, rng = Math.random, character = 'puffer') {
     const width = clamp(viewW, W.MIN_WIDTH, W.MAX_WIDTH);
-    const g = { viewW: width, rng, events: [] };
+    const g = { viewW: width, rng, events: [], characterId: known(character) };
     reset(g);
     g.mode = 'start';
     return g;
@@ -253,11 +311,14 @@ const Sim = (() => {
       nextId: 1, nextSpawnAt: 0, lastAltitude: W.HEIGHT / 2, mercyTimer: 0,
       gullTimer: 0, hawkTimer: 0, dyingTimer: 0
     });
-    g.player = {
-      x: g.viewW * P.START_X_FRACTION, y: W.HEIGHT * P.START_Y_FRACTION, vx: 0, vy: 0,
-      r: radiusFor(P.START_BUOYANCY), buoyancy: P.START_BUOYANCY, invuln: 0,
-      burpCooldown: 0, burpTimer: 0, eatTimer: 99, angle: 0, popped: false
-    };
+    g.player = makePlayer(g, g.characterId);
+  }
+
+  // Only before or between runs: a flyer is not swapped in mid-air.
+  function choose(g, id) {
+    if (g.mode === 'playing' || g.mode === 'dying') return;
+    g.characterId = known(id);
+    g.player = makePlayer(g, g.characterId);
   }
 
   function start(g) {
@@ -325,11 +386,12 @@ const Sim = (() => {
   // Where the player would be after t seconds holding the given vertical input.
   function predictY(g, inputY, t) {
     const p = g.player, step = 0.1;
+    const stats = p.stats;
     let y = p.y, vy = p.vy, buoyancy = p.buoyancy;
     for (let s = 0; s < t; s += step) {
-      vy += (P.GRAVITY - P.LIFT * buoyancy + inputY * P.THRUST_Y - P.DRAG_Y * vy) * step;
+      vy += (stats.GRAVITY - stats.LIFT * buoyancy + inputY * stats.THRUST_Y - stats.DRAG_Y * vy) * step;
       y += vy * step;
-      buoyancy = Math.max(0, buoyancy - ramp(P.LEAK, g) * step);
+      buoyancy = Math.max(0, buoyancy - ramp(stats.LEAK, g) * stats.LEAK_SCALE * step);
       if (y < p.r) { y = p.r; vy = 0; }
       if (y > GROUND_LINE) return y;
     }
@@ -467,7 +529,7 @@ const Sim = (() => {
       moveBird(g, b, dt, 1);
       if (b.state !== 'fly') continue;
       const d = Math.hypot(b.x - p.x, b.y - p.y);
-      if (p.burpTimer > 0 && d < p.r + P.BLAST_RANGE) {
+      if (p.burpTimer > 0 && d < p.r + p.stats.BLAST_RANGE) {
         b.state = 'blasted';
         b.vx = (b.x >= p.x ? 1 : -1) * R.BLAST_VX;
         b.vy = R.BLAST_VY;
@@ -475,10 +537,15 @@ const Sim = (() => {
         emit(g, 'birdBlasted', b.x, b.y, { points: S.BLAST });
         continue;
       }
-      const gap = d - (p.r * P.BIRD_HIT_SCALE + b.r * R.HIT_SCALE);
+      const gap = d - (p.r * p.stats.BIRD_HIT_SCALE + b.r * R.HIT_SCALE);
       b.gap = Math.min(b.gap, gap);
-      if (gap < 0 && p.invuln <= 0) {
-        p.invuln = P.INVULN_TIME;
+      if (gap < 0 && p.invuln <= 0 && p.knocks > 0) {
+        p.knocks--;
+        p.invuln = p.stats.INVULN_TIME;
+        b.scored = true;
+        emit(g, 'shrug', p.x, p.y);
+      } else if (gap < 0 && p.invuln <= 0) {
+        p.invuln = p.stats.INVULN_TIME;
         p.vy = R.KNOCK;
         p.buoyancy = Math.max(0, p.buoyancy - R.DRAIN);
         b.scored = true; // a hit can never also count as a dodge
@@ -499,13 +566,13 @@ const Sim = (() => {
   function burp(g) {
     const p = g.player;
     if (p.burpCooldown > 0) return;
-    if (p.buoyancy < P.BURP_COST) {
+    if (p.buoyancy < p.stats.BURP_COST) {
       emit(g, 'burpFail', p.x, p.y);
       return;
     }
-    p.buoyancy -= P.BURP_COST;
-    p.burpCooldown = P.BURP_COOLDOWN;
-    p.burpTimer = P.BURP_DASH_TIME;
+    p.buoyancy -= p.stats.BURP_COST;
+    p.burpCooldown = p.stats.BURP_COOLDOWN;
+    p.burpTimer = p.stats.BURP_DASH_TIME;
     emit(g, 'burp', p.x, p.y);
   }
 
@@ -517,14 +584,14 @@ const Sim = (() => {
   }
 
   function movePlayer(g, input, dt) {
-    const p = g.player;
+    const p = g.player, stats = p.stats;
     const ix = clamp(input.x || 0, -1, 1), iy = clamp(input.y || 0, -1, 1);
-    p.vx += (ix * P.THRUST_X - P.DRAG_X * p.vx) * dt;
-    if (p.burpTimer > 0) p.vx = Math.max(p.vx, P.BURP_DASH_SPEED);
-    p.vy += (P.GRAVITY - P.LIFT * p.buoyancy + iy * P.THRUST_Y - P.DRAG_Y * p.vy) * dt;
+    p.vx += (ix * stats.THRUST_X - stats.DRAG_X * p.vx) * dt;
+    if (p.burpTimer > 0) p.vx = Math.max(p.vx, stats.BURP_DASH_SPEED);
+    p.vy += (stats.GRAVITY - stats.LIFT * p.buoyancy + iy * stats.THRUST_Y - stats.DRAG_Y * p.vy) * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    p.r += (radiusFor(p.buoyancy) - p.r) * Math.min(1, P.RADIUS_EASE * dt);
+    p.r += (radiusFor(stats, p.buoyancy) - p.r) * Math.min(1, stats.RADIUS_EASE * dt);
     keepOnScreen(g);
   }
 
@@ -536,7 +603,7 @@ const Sim = (() => {
     if (!inside) g.heat = Math.max(0, g.heat - H.COOL * dt);
     else if (g.iceTimer <= 0) {
       const depth = clamp((HEAT_LINE - p.y) / (HEAT_LINE - p.r), 0, 1);
-      g.heat = Math.min(H.MAX, g.heat + lerp(H.RATE_LINE, H.RATE_TOP, depth) * dt);
+      g.heat = Math.min(H.MAX, g.heat + lerp(H.RATE_LINE, H.RATE_TOP, depth) * p.stats.HEAT_SCALE * dt);
     }
   }
 
@@ -549,12 +616,12 @@ const Sim = (() => {
 
   function finish(g) {
     g.mode = 'over';
-    g.player.y = GROUND_LINE - g.player.r * P.GROUND_HIT_SCALE;
+    g.player.y = GROUND_LINE - g.player.r * g.player.stats.GROUND_HIT_SCALE;
     g.player.vx = g.player.vy = 0;
     emit(g, 'gameOver', g.player.x, g.player.y, { reason: g.deathReason });
   }
 
-  const touchingGround = p => p.y + p.r * P.GROUND_HIT_SCALE >= GROUND_LINE;
+  const touchingGround = p => p.y + p.r * p.stats.GROUND_HIT_SCALE >= GROUND_LINE;
 
   // ---- Modes ----
 
@@ -573,7 +640,7 @@ const Sim = (() => {
     g.iceTimer = Math.max(0, g.iceTimer - dt);
     g.chainTimer = Math.max(0, g.chainTimer - dt);
     if (g.chainTimer === 0) g.chain = 0;
-    p.buoyancy = Math.max(0, p.buoyancy - ramp(P.LEAK, g) * dt);
+    p.buoyancy = Math.max(0, p.buoyancy - ramp(p.stats.LEAK, g) * p.stats.LEAK_SCALE * dt);
     if (input.burp) burp(g);
 
     movePlayer(g, input, dt);
@@ -643,7 +710,7 @@ const Sim = (() => {
     }
   }
 
-  return { create, start, update };
+  return { create, choose, start, update };
 })();
 
 /*
@@ -1202,7 +1269,7 @@ const Scenery = (() => {
 })();
 
 // ---------------------------------------------------------------------------
-// Actors: Puff, balloons and birds. Everything is drawn from shapes relative to
+// Actors: the flyers, balloons and birds. Everything is drawn from shapes relative to
 // a body radius, so the art follows whatever sizes the sim chooses.
 // ---------------------------------------------------------------------------
 const Actors = (() => {
@@ -1321,10 +1388,10 @@ const Actors = (() => {
     line(ctx, [x + s, y - s, x - s, y + s], C.ink, width);
   }
 
-  function eye(ctx, x, y, er, look, mood, r, side) {
+  function eye(ctx, x, y, er, look, mood, r, side, pal = C) {
     const { taut, sag, hot } = mood;
     disc(ctx, x, y, er, "#fff");
-    ctx.strokeStyle = C.line;
+    ctx.strokeStyle = pal.line;
     ctx.lineWidth = Math.max(1.2, r * 0.05);
     ctx.stroke();
 
@@ -1351,7 +1418,7 @@ const Actors = (() => {
       ctx.lineTo(x + er * 1.2, edge + slant);
       ctx.lineTo(x - er * 1.2, edge - slant);
       ctx.closePath();
-      fillStroke(ctx, C.body, C.line, Math.max(1, r * 0.045));
+      fillStroke(ctx, pal.body, pal.line, Math.max(1, r * 0.045));
       ctx.restore();
     }
 
@@ -1361,49 +1428,49 @@ const Actors = (() => {
       const by = y - er * (1.28 + 0.1 * taut);
       const lift = er * 0.36 * worry * side;
       ctx.lineCap = "round";
-      line(ctx, [x - er * 0.65, by + lift, x + er * 0.65, by - lift], C.line, Math.max(1.4, r * 0.075));
+      line(ctx, [x - er * 0.65, by + lift, x + er * 0.65, by - lift], pal.line, Math.max(1.4, r * 0.075));
     }
   }
 
-  function mouth(ctx, r, mood, open, burping, chomping) {
+  function mouth(ctx, r, mood, open, burping, chomping, pal = C) {
     const x = r * 0.47;
     const y = r * 0.3 + mood.sag * r * 0.08;
     const lw = Math.max(1.3, r * 0.065);
     ctx.lineCap = "round";
     if (burping) {
-      disc(ctx, x + r * 0.08, y + r * 0.02, r * 0.19, C.mouth);
-      ctx.strokeStyle = C.bodyLight;
+      disc(ctx, x + r * 0.08, y + r * 0.02, r * 0.19, pal.mouth);
+      ctx.strokeStyle = pal.bodyLight;
       ctx.lineWidth = r * 0.1;
       ctx.stroke();
     } else if (chomping) {
       // Full-mouthed grin straight after a bite.
-      line(ctx, [x - r * 0.22, y - r * 0.02, x, y + r * 0.2, x + r * 0.24, y - r * 0.06], C.mouth, lw * 1.3);
+      line(ctx, [x - r * 0.22, y - r * 0.02, x, y + r * 0.2, x + r * 0.24, y - r * 0.06], pal.mouth, lw * 1.3);
     } else if (open > 0.05) {
       const w = r * (0.15 + 0.12 * open);
       const h = r * (0.04 + 0.27 * open);
       ctx.save();
       ctx.beginPath();
       ctx.ellipse(x, y + h * 0.25, w, h, -0.12, 0, TAU);
-      fillStroke(ctx, C.mouth, C.line, lw * 0.8);
+      fillStroke(ctx, pal.mouth, pal.line, lw * 0.8);
       ctx.clip();
-      oval(ctx, x, y + h * 1.05, w * 0.75, h * 0.6, 0, C.tongue);
+      oval(ctx, x, y + h * 1.05, w * 0.75, h * 0.6, 0, pal.tongue);
       ctx.restore();
     } else if (mood.sag > 0.45 || mood.hot > 0.6) {
       ctx.beginPath();
       ctx.moveTo(x - r * 0.17, y + r * 0.06);
       ctx.quadraticCurveTo(x - r * 0.08, y - r * 0.04, x, y + r * 0.03);
       ctx.quadraticCurveTo(x + r * 0.08, y + r * 0.1, x + r * 0.16, y + r * 0.01);
-      ctx.strokeStyle = C.mouth;
+      ctx.strokeStyle = pal.mouth;
       ctx.lineWidth = lw;
       ctx.stroke();
     } else if (mood.taut > 0.6) {
-      oval(ctx, x, y, r * 0.09, r * 0.065, 0, C.mouth);
+      oval(ctx, x, y, r * 0.09, r * 0.065, 0, pal.mouth);
     } else {
-      line(ctx, [x - r * 0.14, y, x, y + r * 0.13, x + r * 0.14, y - r * 0.02], C.mouth, lw);
+      line(ctx, [x - r * 0.14, y, x, y + r * 0.13, x + r * 0.14, y - r * 0.02], pal.mouth, lw);
     }
   }
 
-  // What Puff is looking at, and how wide the mouth should be for it.
+  // What the flyer is looking at, and how wide the mouth should be for it.
   function lookAndAppetite(game) {
     const p = game.player;
     let best = Infinity;
@@ -1425,78 +1492,227 @@ const Actors = (() => {
     return { look: { x: dx, y: dy }, open: clamp(1 - gap / 90, 0, 1) };
   }
 
-  function deflated(ctx, p, t) {
-    const r = Math.max(p.r, 22);
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.angle || 0);
-    const flap = (k) => Math.sin(t * 17 + k) * r * 0.08;
+  // ----- The other flyers ---------------------------------------------------
+  // Each has the same moods as Puff: taut when full, sagging when empty, hot, chomping,
+  // burping and crashed.
 
-    // Limp skin: an uneven, scalloped rag with a torn lower edge.
-    ctx.beginPath();
-    ctx.moveTo(-r * 1.15, -r * 0.1 + flap(0));
-    ctx.quadraticCurveTo(-r * 0.8, -r * 0.55, -r * 0.3, -r * 0.45);
-    ctx.quadraticCurveTo(r * 0.3, -r * 0.85, r * 0.8, -r * 0.4);
-    ctx.quadraticCurveTo(r * 1.25, -r * 0.15, r * 1.05, r * 0.25 + flap(2));
-    ctx.lineTo(r * 1.2, r * 0.75 + flap(3));
-    ctx.lineTo(r * 0.65, r * 0.42);
-    ctx.lineTo(r * 0.45, r * 0.95 + flap(4));
-    ctx.lineTo(r * 0.1, r * 0.45);
-    ctx.lineTo(-r * 0.3, r * 0.7 + flap(5));
-    ctx.lineTo(-r * 0.5, r * 0.3);
-    ctx.lineTo(-r * 1.0, r * 0.55 + flap(1));
-    ctx.quadraticCurveTo(-r * 0.85, r * 0.15, -r * 1.15, -r * 0.1 + flap(0));
-    ctx.closePath();
-    ctx.lineJoin = "round";
-    fillStroke(ctx, C.body, C.line, r * 0.09);
-    oval(ctx, -r * 0.1, r * 0.2, r * 0.45, r * 0.16, 0.15, C.belly);
+  const PALETTES = {
+    puffer: C,
+    hedgehog: { body: "#c98f5a", bodyLight: "#f3d3a6", line: "#4a2a14", belly: "#f7e2bd", quill: "#7a4a26", quillTip: "#f1dcb8", cheek: "#f08a6a", mouth: "#6b2a12", tongue: "#ff8a9d" },
+    cow: { body: "#fbf1dd", bodyLight: "#fff9ec", line: "#5a3418", belly: "#ffc9c2", patch: "#b8672f", muzzle: "#f7aaa4", horn: "#e9c46a", cheek: "#f58f8a", mouth: "#7a2a2a", tongue: "#ff8a9d" },
+    jellyfish: { body: "#b39cf0", bodyLight: "#dcd0ff", line: "#3d2a7a", belly: "#efe9ff", cheek: "#f27fc4", mouth: "#3d1d5c", tongue: "#ff8ac0" }
+  };
 
-    ctx.lineCap = "round";
-    line(ctx, [-r * 0.85, 0, -r * 0.65, -r * 0.2, -r * 0.45, -r * 0.05], C.line, r * 0.05);
-    line(ctx, [-r * 0.6, r * 0.18, -r * 0.45, r * 0.02, -r * 0.3, r * 0.1], C.line, r * 0.05);
-    fin(ctx, -r * 0.55, -r * 0.2, r, 0.7 + Math.sin(t * 20) * 0.4, C.fin);
-
-    for (const [ex, ey] of [[r * 0.15, -r * 0.2], [r * 0.7, -r * 0.14]]) {
-      disc(ctx, ex, ey, r * 0.22, "#fff");
-      crossEye(ctx, ex, ey, r * 0.11, r * 0.085);
+  function face(ctx, game, m, pal, eyes, mouthX, mouthY) {
+    const { r, mood, crashed, chomping, burping } = m;
+    const { look, open } = lookAndAppetite(game);
+    const er = r * (eyes.size + 0.04 * mood.taut);
+    for (const [i, [ex, ey]] of [[eyes.x, eyes.y], [eyes.x + eyes.gap, eyes.y + 0.01]].entries()) {
+      const size = i ? er * 0.9 : er;
+      if (crashed) {
+        disc(ctx, ex * r, ey * r, size, "#fff");
+        crossEye(ctx, ex * r, ey * r, size * 0.55, r * 0.085);
+      } else {
+        eye(ctx, ex * r, ey * r, size, look, mood, r, i ? -1 : 1, pal);
+      }
     }
-    line(ctx, [r * 0.25, r * 0.2, r * 0.5, r * 0.08, r * 0.75, r * 0.2], C.mouth, r * 0.07);
-    oval(ctx, r * 0.6, r * 0.24, r * 0.09, r * 0.13, -0.3, C.tongue);
+    // mouth() draws around Puff's mouth position, so move that to where this face wants it.
+    ctx.save();
+    ctx.translate(r * (mouthX - 0.47), r * (mouthY - 0.3));
+    mouth(ctx, r, crashed ? { taut: 0, sag: 1, hot: 0 } : mood, crashed ? 0 : open, burping, chomping, pal);
     ctx.restore();
   }
 
-  function drawPlayer(ctx, game, t) {
-    const p = game.player;
+  // The body outline with a drop shadow, a flat fill, extra markings, heat flush and shine.
+  function skin(ctx, m, pal, path, markings) {
+    const { r, mood } = m;
     ctx.save();
-    if (p.popped) {
-      deflated(ctx, p, t);
-      ctx.restore();
-      return;
+    ctx.translate(r * 0.08, r * 0.12);
+    path();
+    ctx.fillStyle = C.shadow;
+    ctx.fill();
+    ctx.restore();
+    path();
+    ctx.fillStyle = pal.body;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    if (markings) markings();
+    if (mood.hot > 0) {
+      ctx.fillStyle = `rgba(226,20,10,${0.55 * mood.hot})`;
+      ctx.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 3.2);
     }
-    const r = p.r;
-    const b = clamp(p.buoyancy, 0, 1);
-    const crashed = game.deathReason === "ground";
-    const mood = {
-      taut: clamp((b - 0.65) / 0.35, 0, 1),
-      sag: clamp((0.55 - b) / 0.35, 0, 1),
-      hot: clamp((game.heat - 30) / 70, 0, 1)
-    };
+    oval(ctx, -r * 0.3, -r * 0.55, r * 0.24, r * 0.13, -0.6, "rgba(255,255,255,0.55)");
+    ctx.restore();
+    path();
+    ctx.strokeStyle = pal.line;
+    ctx.lineWidth = Math.max(1.6, r * 0.075);
+    ctx.stroke();
+  }
+
+  function quill(ctx, x, y, angle, len, r, pal) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.1, -r * 0.13);
+    ctx.lineTo(len, 0);
+    ctx.lineTo(-r * 0.1, r * 0.13);
+    ctx.closePath();
+    ctx.lineJoin = "round";
+    fillStroke(ctx, pal.quill, pal.line, Math.max(1, r * 0.04));
+    line(ctx, [len * 0.55, 0, len * 0.88, 0], pal.quillTip, Math.max(1, r * 0.04));
+    ctx.restore();
+  }
+
+  function hedgehog(ctx, game, t, m) {
+    const pal = PALETTES.hedgehog;
+    const { r, mood } = m;
+    const { taut, sag } = mood;
+    const lw = Math.max(1.4, r * 0.065);
+    // Paws paddle harder as it sinks.
+    for (const [x, phase] of [[-0.45, 0], [0.3, 2]]) {
+      const kick = Math.sin(t * (sag > 0.3 ? 16 : 8) + phase) * r * 0.14;
+      ctx.beginPath();
+      ctx.ellipse(x * r + kick, r * 0.98, r * 0.17, r * 0.13, 0.2, 0, TAU);
+      fillStroke(ctx, pal.bodyLight, pal.line, lw);
+    }
+    // Quills stand on end when full and lie back when empty.
+    for (let row = 0; row < 2; row++) {
+      for (let i = 0; i < (row ? 9 : 11); i++) {
+        const a = 2.3 + i * (row ? 0.36 : 0.31) + row * 0.15;
+        const point = bodyPoint(a, r * (row ? 0.66 : 0.9), sag);
+        const lean = a + sag * 0.5 * Math.cos(a) + Math.sin(t * 9 + i) * 0.04;
+        quill(ctx, point[0], point[1], lean, r * (0.3 + 0.2 * taut - 0.08 * sag), r, pal);
+      }
+    }
+    skin(ctx, m, pal, () => bodyPath(ctx, r, sag), () => {
+      oval(ctx, -r * 0.55, -r * 0.3, r * 0.85, r * 0.95, 0.2, pal.quill);
+      oval(ctx, r * 0.45, r * 0.22, r * 0.8, r * 0.82, -0.2, pal.belly);
+    });
+    ctx.beginPath();
+    ctx.arc(-r * 0.04, -r * 0.62, r * 0.18, 0, TAU);
+    fillStroke(ctx, pal.body, pal.line, lw);
+    disc(ctx, -r * 0.04, -r * 0.62, r * 0.08, pal.cheek);
+    // A pointed snout with a black nose.
+    ctx.beginPath();
+    ctx.moveTo(r * 0.82, -r * 0.08);
+    ctx.quadraticCurveTo(r * 1.12, r * 0.02, r * 1.26, r * 0.1);
+    ctx.quadraticCurveTo(r * 1.12, r * 0.3, r * 0.86, r * 0.34);
+    fillStroke(ctx, pal.belly, pal.line, lw);
+    disc(ctx, r * 1.25, r * 0.1, r * 0.11, C.ink);
+    oval(ctx, r * 0.14, r * 0.24, r * 0.14, r * 0.09, 0, pal.cheek);
+    face(ctx, game, m, pal, { x: 0.22, y: -0.18, gap: 0.46, size: 0.2 }, 0.62, 0.4);
+  }
+
+  function horns(ctx, x, y, r, pal) {
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x + side * r * 0.18, y);
+      ctx.quadraticCurveTo(x + side * r * 0.56, y - r * 0.18, x + side * r * 0.46, y - r * 0.55);
+      ctx.quadraticCurveTo(x + side * r * 0.3, y - r * 0.26, x + side * r * 0.04, y - r * 0.2);
+      ctx.closePath();
+      fillStroke(ctx, pal.horn, pal.line, Math.max(1.2, r * 0.05));
+    }
+  }
+
+  function cow(ctx, game, t, m) {
+    const pal = PALETTES.cow;
+    const { r, mood } = m;
+    const { taut, sag } = mood;
+    const lw = Math.max(1.4, r * 0.065);
+    // Tail with a tuft, swinging slowly.
+    const swing = Math.sin(t * 3) * r * 0.2;
+    line(ctx, [-r * 0.85, -r * 0.1, -r * 1.35, -r * 0.3 + sag * r * 0.5, -r * 1.3 + swing * 0.5, r * 0.28 + swing], pal.line, lw * 1.2);
+    oval(ctx, -r * 1.3 + swing * 0.5, r * 0.36 + swing, r * 0.11, r * 0.17, 0.3, pal.patch);
+    // Four short legs dangle.
+    for (let i = 0; i < 4; i++) {
+      const x = r * (-0.66 + i * 0.4);
+      const sway = Math.sin(t * 4 + i * 1.4) * r * 0.09;
+      const foot = r * (1.16 + 0.08 * sag);
+      ctx.lineCap = "round";
+      line(ctx, [x, r * 0.6, x + sway, foot], pal.line, r * 0.24);
+      line(ctx, [x, r * 0.6, x + sway, foot], pal.body, r * 0.24 - lw * 2);
+      disc(ctx, x + sway, foot, r * 0.11, pal.line);
+    }
+    ctx.beginPath();
+    ctx.arc(-r * 0.12, r * 0.9, r * (0.2 + 0.08 * taut), 0, TAU);
+    fillStroke(ctx, pal.belly, pal.line, lw);
+    horns(ctx, r * 0.36, -r * (0.78 - 0.08 * sag), r, pal);
+    for (const [x, turn] of [[-0.12, -0.5], [0.95, 0.5]]) {
+      ctx.beginPath();
+      ctx.ellipse(x * r, -r * (0.7 - 0.25 * sag), r * 0.28, r * 0.13, turn + Math.sign(turn) * sag * 0.6 + Math.sin(t * 5) * 0.08, 0, TAU);
+      fillStroke(ctx, pal.patch, pal.line, lw);
+    }
+    skin(ctx, m, pal, () => bodyPath(ctx, r, sag), () => {
+      oval(ctx, -r * 0.55, -r * 0.38, r * 0.46, r * 0.34, 0.5, pal.patch);
+      oval(ctx, -r * 0.42, r * 0.56, r * 0.32, r * 0.22, -0.3, pal.patch);
+      oval(ctx, r * 0.74, -r * 0.55, r * 0.34, r * 0.3, 0, pal.patch);
+    });
+    // A broad muzzle holds the mouth.
+    ctx.beginPath();
+    ctx.ellipse(r * 0.55, r * 0.34, r * (0.48 + 0.05 * taut), r * 0.34, -0.05, 0, TAU);
+    fillStroke(ctx, pal.muzzle, pal.line, lw);
+    for (const x of [0.36, 0.76]) oval(ctx, x * r, r * 0.18, r * 0.05, r * 0.075, 0, pal.line);
+    face(ctx, game, m, pal, { x: 0.18, y: -0.3, gap: 0.55, size: 0.2 }, 0.55, 0.4);
+  }
+
+  function tentacle(ctx, x, y, len, sway, r, pal) {
+    for (const [colour, width] of [[pal.line, 0.15], [pal.bodyLight, 0.07]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.bezierCurveTo(x - r * 0.1 + sway, y + len * 0.35, x - r * 0.3 - sway, y + len * 0.65, x - r * 0.25 + sway, y + len);
+      ctx.lineCap = "round";
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = Math.max(1, r * width);
+      ctx.stroke();
+    }
+  }
+
+  function jellyfish(ctx, game, t, m) {
+    const pal = PALETTES.jellyfish;
+    const { r, mood, burping } = m;
+    const { taut, sag } = mood;
+    const beat = Math.sin(t * 3.2);
+    const wide = r * (1.02 + 0.05 * beat + 0.08 * sag + (burping ? 0.06 : 0));
+    const top = -r * (1.02 - 0.16 * sag - 0.03 * beat);
+    const hem = r * (0.5 + 0.08 * sag);
+    for (let i = 0; i < 5; i++) {
+      const sway = Math.sin(t * (sag > 0.3 ? 7 : 4) + i * 1.3) * r * 0.22;
+      tentacle(ctx, r * (-0.72 + i * 0.36), hem - r * 0.1, r * (0.95 - 0.15 * taut + 0.1 * (i % 2)), sway, r, pal);
+    }
+    skin(ctx, m, pal, () => {
+      ctx.beginPath();
+      ctx.moveTo(-wide, hem);
+      ctx.bezierCurveTo(-wide * 1.08, top * 0.62, -wide * 0.62, top, 0, top);
+      ctx.bezierCurveTo(wide * 0.62, top, wide * 1.08, top * 0.62, wide, hem);
+      for (let i = 0; i < 5; i++) {
+        const x = wide - (wide * 2 * (i + 1)) / 5;
+        ctx.quadraticCurveTo(x + wide / 5, hem + r * 0.26, x, hem);
+      }
+      ctx.closePath();
+    }, () => {
+      oval(ctx, 0, hem, wide, r * 0.36, 0, pal.belly);
+      for (const [x, y, s] of [[-0.55, -0.35, 0.13], [-0.25, -0.68, 0.09], [-0.68, 0.05, 0.08]]) disc(ctx, x * r, y * r, s * r, pal.bodyLight);
+    });
+    oval(ctx, -r * 0.08, r * 0.2, r * 0.15, r * 0.09, 0, pal.cheek);
+    oval(ctx, r * 0.84, r * 0.18, r * 0.11, r * 0.08, 0, pal.cheek);
+    face(ctx, game, m, pal, { x: 0.12, y: -0.2, gap: 0.56, size: 0.24 }, 0.42, 0.24);
+    // The bubble that takes one knock for it.
+    if (game.player.knocks > 0) {
+      ctx.beginPath();
+      ctx.arc(0, r * 0.08, r * (1.34 + 0.03 * beat), 0, TAU);
+      fillStroke(ctx, "rgba(220,240,255,0.16)", "rgba(255,255,255,0.9)", Math.max(1.5, r * 0.06));
+      ctx.beginPath();
+      ctx.arc(0, r * 0.08, r * 1.2, -2.5, -1.8);
+      ctx.strokeStyle = "#fff";
+      ctx.stroke();
+    }
+  }
+
+  function puffer(ctx, game, t, m) {
+    const { r, mood, crashed, chomping, burping, alpha } = m;
     const { taut, sag, hot } = mood;
-    const eaten = p.eatTimer;
-    const chomping = eaten >= 0 && eaten < 0.28;
-    const burping = p.burpTimer > 0;
-
-    if (p.invuln > 0) ctx.globalAlpha = 0.65 + 0.35 * Math.cos(t * TAU * 8);
-    ctx.translate(p.x, p.y);
-    ctx.rotate(clamp((p.vx || 0) * 0.0006 + (p.vy || 0) * 0.0007, -0.3, 0.3));
-    if (chomping) {
-      const k = eaten / 0.28;
-      const squash = Math.sin(k * TAU) * (1 - k) * 0.28;
-      ctx.scale(1 + squash, 1 - squash);
-    }
-    if (burping) ctx.scale(1.08, 0.93);
-    if (crashed) ctx.scale(1.25, 0.72);
-
     const lw = Math.max(1.6, r * 0.075);
     const flapRate = sag > 0.3 ? 16 : 10;
     const flap = Math.sin(t * flapRate);
@@ -1551,7 +1767,7 @@ const Actors = (() => {
       line(ctx, [-r * 0.82, r * 0.24, -r * 0.55, r * 0.12, -r * 0.34, r * 0.3], C.line, w);
       line(ctx, [-r * 0.9, r * 0.52, -r * 0.62, r * 0.42, -r * 0.45, r * 0.6], C.line, w);
       line(ctx, [-r * 0.5, -r * 0.5, -r * 0.3, -r * 0.38, -r * 0.08, -r * 0.62], C.line, w);
-      ctx.globalAlpha = p.invuln > 0 ? 0.65 + 0.35 * Math.cos(t * TAU * 8) : 1;
+      ctx.globalAlpha = alpha;
     }
 
     // Cheeks bulge past the outline when full to bursting.
@@ -1580,6 +1796,93 @@ const Actors = (() => {
 
     // Near fin.
     fin(ctx, -r * 0.34, r * (0.14 + 0.1 * sag), r * 0.95, flap * 0.5 - sag * 0.3, C.fin);
+  }
+
+  function deflated(ctx, p, t) {
+    const kind = p.character || "puffer";
+    const pal = PALETTES[kind];
+    const r = Math.max(p.r, 22);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.angle || 0);
+    const flap = (k) => Math.sin(t * 17 + k) * r * 0.08;
+
+    // Limp skin: an uneven, scalloped rag with a torn lower edge.
+    ctx.beginPath();
+    ctx.moveTo(-r * 1.15, -r * 0.1 + flap(0));
+    ctx.quadraticCurveTo(-r * 0.8, -r * 0.55, -r * 0.3, -r * 0.45);
+    ctx.quadraticCurveTo(r * 0.3, -r * 0.85, r * 0.8, -r * 0.4);
+    ctx.quadraticCurveTo(r * 1.25, -r * 0.15, r * 1.05, r * 0.25 + flap(2));
+    ctx.lineTo(r * 1.2, r * 0.75 + flap(3));
+    ctx.lineTo(r * 0.65, r * 0.42);
+    ctx.lineTo(r * 0.45, r * 0.95 + flap(4));
+    ctx.lineTo(r * 0.1, r * 0.45);
+    ctx.lineTo(-r * 0.3, r * 0.7 + flap(5));
+    ctx.lineTo(-r * 0.5, r * 0.3);
+    ctx.lineTo(-r * 1.0, r * 0.55 + flap(1));
+    ctx.quadraticCurveTo(-r * 0.85, r * 0.15, -r * 1.15, -r * 0.1 + flap(0));
+    ctx.closePath();
+    ctx.lineJoin = "round";
+    fillStroke(ctx, pal.body, pal.line, r * 0.09);
+    oval(ctx, -r * 0.1, r * 0.2, r * 0.45, r * 0.16, 0.15, pal.belly);
+
+    ctx.lineCap = "round";
+    line(ctx, [-r * 0.85, 0, -r * 0.65, -r * 0.2, -r * 0.45, -r * 0.05], pal.line, r * 0.05);
+    line(ctx, [-r * 0.6, r * 0.18, -r * 0.45, r * 0.02, -r * 0.3, r * 0.1], pal.line, r * 0.05);
+    if (kind === "puffer") fin(ctx, -r * 0.55, -r * 0.2, r, 0.7 + Math.sin(t * 20) * 0.4, C.fin);
+    else if (kind === "hedgehog") {
+      for (let i = 0; i < 7; i++) quill(ctx, r * (-0.8 + i * 0.25), -r * (0.35 + 0.1 * Math.sin(i * 2)), -2.6 + i * 0.35, r * 0.4, r, pal);
+    } else if (kind === "cow") {
+      oval(ctx, -r * 0.5, -r * 0.2, r * 0.28, r * 0.17, 0.4, pal.patch);
+      horns(ctx, r * 0.35, -r * 0.55, r, pal);
+    } else {
+      for (let i = 0; i < 4; i++) tentacle(ctx, r * (-0.6 + i * 0.35), r * 0.35, r * 0.8, Math.sin(t * 17 + i) * r * 0.3, r, pal);
+    }
+
+    for (const [ex, ey] of [[r * 0.15, -r * 0.2], [r * 0.7, -r * 0.14]]) {
+      disc(ctx, ex, ey, r * 0.22, "#fff");
+      crossEye(ctx, ex, ey, r * 0.11, r * 0.085);
+    }
+    line(ctx, [r * 0.25, r * 0.2, r * 0.5, r * 0.08, r * 0.75, r * 0.2], pal.mouth, r * 0.07);
+    oval(ctx, r * 0.6, r * 0.24, r * 0.09, r * 0.13, -0.3, pal.tongue);
+    ctx.restore();
+  }
+
+  function drawPlayer(ctx, game, t) {
+    const p = game.player;
+    ctx.save();
+    if (p.popped) {
+      deflated(ctx, p, t);
+      ctx.restore();
+      return;
+    }
+    const kind = p.character || "puffer";
+    const r = p.r;
+    const b = clamp(p.buoyancy, 0, 1);
+    const crashed = game.deathReason === "ground";
+    const mood = {
+      taut: clamp((b - 0.65) / 0.35, 0, 1),
+      sag: clamp((0.55 - b) / 0.35, 0, 1),
+      hot: clamp((game.heat - 30) / 70, 0, 1)
+    };
+    const { taut, sag, hot } = mood;
+    const eaten = p.eatTimer;
+    const chomping = eaten >= 0 && eaten < 0.28;
+    const burping = p.burpTimer > 0;
+
+    const alpha = p.invuln > 0 ? 0.65 + 0.35 * Math.cos(t * TAU * 8) : 1;
+    ctx.globalAlpha *= alpha;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(clamp((p.vx || 0) * 0.0006 + (p.vy || 0) * 0.0007, -0.3, 0.3));
+    if (chomping) {
+      const k = eaten / 0.28;
+      const squash = Math.sin(k * TAU) * (1 - k) * 0.28;
+      ctx.scale(1 + squash, 1 - squash);
+    }
+    if (burping) ctx.scale(1.08, 0.93);
+    if (crashed) ctx.scale(1.25, 0.72);
+
+    BODIES[kind](ctx, game, t, { r, mood, crashed, chomping, burping, alpha });
 
     // Sweat beads fling off behind as the heat climbs.
     if (game.heat > 45) {
@@ -1601,6 +1904,9 @@ const Actors = (() => {
     }
     ctx.restore();
   }
+
+  const BODIES = { puffer, hedgehog, cow, jellyfish };
+  const paletteOf = id => PALETTES[id] || C;
 
   // ----- Balloons -----------------------------------------------------------
 
@@ -1964,7 +2270,7 @@ const Actors = (() => {
     }
   }
 
-  return { drawPlayer, drawBalloon, drawBird };
+  return { drawPlayer, drawBalloon, drawBird , paletteOf };
 })();
 
 // ---------------------------------------------------------------------------
@@ -2081,7 +2387,8 @@ const Effects = (() => {
       for (let i = 0; i < 9; i++) {
         spawn("puff", e.x - r, e.y + rand(-r, r) * 0.5, { vx: rand(-260, -80), vy: rand(-55, 55), drag: 3, max: rand(0.35, 0.65), size: rand(6, 12) });
       }
-      spawn("ring", e.x, e.y, { colour: "#fff", size: r * 3, max: 0.3 });
+      // As wide as the blast: a bigger burp looks bigger.
+      spawn("ring", e.x, e.y, { colour: "#fff", size: r * 3 * game.player.stats.BLAST_RANGE / CONFIG.PLAYER.BLAST_RANGE, max: 0.3 });
     },
     burpFail(e, game) {
       spawn("puff", e.x - game.player.r, e.y, { vx: -60, drag: 3, max: 0.3, size: 5 });
@@ -2100,8 +2407,14 @@ const Effects = (() => {
       say(e.x, e.y - 34, "Close!", 24, "#d6006c", 0.8);
       if (e.points) say(e.x, e.y - 10, "+" + e.points, 17, "#5a1650", 0.8);
     },
-    pop(e) {
-      burst("scrap", e.x, e.y, 36, 420, (i) => ({ colour: i % 3 ? "#ff5c8a" : "#fff0cf", g: 380, drag: 1.6, max: rand(0.7, 1.3), size: rand(6, 12) }));
+    shrug(e) {
+      spawn("ring", e.x, e.y, { colour: "#fff", size: 80, max: 0.35 });
+      say(e.x, e.y - 40, "Boing!", 28, "#3d2a7a", 0.9);
+      kick(4);
+    },
+    pop(e, game) {
+      const pal = Actors.paletteOf(game.player.character);
+      burst("scrap", e.x, e.y, 36, 420, (i) => ({ colour: i % 3 ? pal.body : pal.belly, g: 380, drag: 1.6, max: rand(0.7, 1.3), size: rand(6, 12) }));
       burst("puff", e.x, e.y, 10, 160, () => ({ drag: 3, max: 0.6, size: rand(10, 18) }));
       spawn("ring", e.x, e.y, { colour: "#fff", size: 120, max: 0.4 });
       say(e.x, e.y - 40, "POP!", 40, "#c4103f", 1);
@@ -2490,15 +2803,17 @@ const Sound = (function () {
   }
 
   // Comic raspberry: a buzzy sawtooth with a wobbling pitch, under breathy noise.
-  function burp() {
+  // `deep` is the cow's: lower and longer.
+  function burp(deep) {
     const t0 = ctx.currentTime;
-    const length = 0.3;
+    const pitch = deep ? 0.6 : 1;
+    const length = deep ? 0.55 : 0.3;
     const stop = t0 + length;
     const out = stage();
     envelope(out, t0, 0.45, 0.01, length);
 
-    const buzz = osc('sawtooth', 180, t0, stop);
-    ramp(buzz.frequency, 180, 60, t0, stop);
+    const buzz = osc('sawtooth', 180 * pitch, t0, stop);
+    ramp(buzz.frequency, 180 * pitch, 60 * pitch, t0, stop);
     const wob = wobble(buzz.frequency, 26, 45, t0, stop);
     const mouth = filter('lowpass', 1400, 2);
     ramp(mouth.frequency, 1400, 500, t0, stop);
@@ -2763,7 +3078,7 @@ const Sound = (function () {
     if (ctx.state === 'suspended') ctx.resume().catch(function () {});
   }
 
-  function handle(event) {
+  function handle(event, flyer) {
     if (!ctx || !event || ctx.state === 'closed') return;
     switch (event.type) {
       case 'eat':
@@ -2772,7 +3087,8 @@ const Sound = (function () {
         else if (event.kind === 'ice') eatIce();
         else if (event.kind === 'lead') eatLead();
         break;
-      case 'burp': burp(); break;
+      case 'burp': burp(flyer === 'cow'); break;
+      case 'shrug': eatIce(); break;
       case 'burpFail': burpFail(); break;
       case 'birdWarn': birdWarn(); break;
       case 'birdHit': birdHit(); break;
@@ -3040,7 +3356,9 @@ const Input = (function () {
   const MAX_FRAME = 0.1;         // longest frame to simulate, s; stops a stall turning into a jump
   const RESTART_GUARD = 0.35;    // s; ignores inputs still in flight at the moment of death
   const MIN_VIEW_W = 720, MAX_VIEW_W = 1700;
-  const BEST_KEY = "heliumhigh.best";
+  const BEST_KEY = "heliumhigh.best";        // the puffer's, from before there was a choice
+  const FLYER_KEY = "heliumhigh.flyer";
+  const FLYERS = Object.keys(CONFIG.CHARACTERS);
   const HUD_FONT = 'ui-rounded, "Arial Rounded MT Bold", Nunito, system-ui, sans-serif';
 
   const $ = (id) => document.getElementById(id);
@@ -3053,14 +3371,104 @@ const Input = (function () {
   let paused = false;
   let clock = 0;                 // always runs, drives idle animation
   let overAt = 0;
-  let best = loadBest();
+  let flyer = loadFlyer();
+  const bests = {};              // kept here too, for when storage is blocked
 
-  /* ---- Best score: storage can be blocked, e.g. in private windows ---- */
-  function loadBest() {
-    try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch { return 0; }
+  /* ---- Storage can be blocked, e.g. in private windows ---- */
+  function load(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
   }
-  function saveBest(value) {
-    try { localStorage.setItem(BEST_KEY, String(value)); } catch { /* play on without it */ }
+  function save(key, value) {
+    try { localStorage.setItem(key, String(value)); } catch { /* play on without it */ }
+  }
+  function loadFlyer() {
+    const id = load(FLYER_KEY);
+    return FLYERS.includes(id) ? id : "puffer";
+  }
+  const bestKey = (id) => id === "puffer" ? BEST_KEY : `${BEST_KEY}.${id}`;
+  const bestOf = (id) => bests[id] ?? (bests[id] = Number(load(bestKey(id))) || 0);
+
+  /* ---- The picker ---- */
+  const choices = FLYERS.map((id, i) => {
+    const button = document.createElement("button");
+    const picture = document.createElement("canvas");
+    const about = CONFIG.CHARACTERS[id];
+    button.type = "button";
+    button.setAttribute("role", "radio");
+    button.setAttribute("aria-label", `${about.name} the ${about.kind}`);
+    button.dataset.flyer = id;
+    picture.width = 128;
+    picture.height = 112;
+    picture.setAttribute("aria-hidden", "true");
+    button.append(picture, about.name);
+    button.addEventListener("click", (e) => {
+      choose(id);
+      // After a click or tap, Space should start the game, not press this button again.
+      if (e.detail) button.blur();
+    });
+    $("flyers").append(button);
+    return { id, button, picture: picture.getContext("2d"), number: i + 1 };
+  });
+
+  function choose(id) {
+    flyer = id;
+    save(FLYER_KEY, id);
+    Sim.choose(game, id);
+    showChoice();
+  }
+
+  function showChoice() {
+    const about = CONFIG.CHARACTERS[flyer];
+    for (const c of choices) {
+      c.button.setAttribute("aria-checked", String(c.id === flyer));
+      c.button.tabIndex = c.id === flyer ? 0 : -1;
+    }
+    $("strength").textContent = `Good: ${about.strength}`;
+    $("weakness").textContent = `Bad: ${about.weakness}`;
+  }
+
+  // The portraits use the game's own drawing, so they breathe and flap like the real thing.
+  function drawChoices() {
+    for (const c of choices) {
+      const tune = CONFIG.CHARACTERS[c.id].tune;
+      const radius = (tune.RADIUS_MAX || CONFIG.PLAYER.RADIUS_MAX) * 0.68;
+      const player = {
+        character: c.id, x: 62, y: c.id === "jellyfish" ? 48 : 56, r: radius, vx: 0, vy: 0,
+        buoyancy: 0.62 + 0.06 * Math.sin(clock * 2 + c.number), invuln: 0, eatTimer: 99,
+        burpTimer: 0, popped: false, knocks: 0
+      };
+      c.picture.clearRect(0, 0, 128, 112);
+      Actors.drawPlayer(c.picture, { player, heat: 0, balloons: [], deathReason: null }, clock);
+    }
+  }
+
+  function pickByKey(e) {
+    if (game.mode !== "start" || e.ctrlKey || e.metaKey || e.altKey) return;
+    const at = FLYERS.indexOf(flyer);
+    const focused = $("flyers").contains(document.activeElement);
+    let next = null;
+    if (e.code === "ArrowRight" || e.code === "KeyD") next = FLYERS[(at + 1) % FLYERS.length];
+    else if (e.code === "ArrowLeft" || e.code === "KeyA") next = FLYERS[(at + FLYERS.length - 1) % FLYERS.length];
+    else next = FLYERS[["1", "2", "3", "4"].indexOf(e.key)] || null;
+    if (next) {
+      e.preventDefault();
+      choose(next);
+      if (focused) choices[FLYERS.indexOf(next)].button.focus();
+    } else if (focused && (e.code === "Space" || e.code === "Enter")) {
+      // The start key starts, even with the picker focused.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      choose(document.activeElement.dataset.flyer);
+      startRun();
+    }
+  }
+
+  function backToStart() {
+    Input.reset();
+    Effects.reset();
+    game = Sim.create(view.width, Math.random, flyer);
+    show("start");
+    document.activeElement?.blur();
   }
 
   /* ---- Sizing: height is always 720 units, width follows the window ---- */
@@ -3097,20 +3505,21 @@ const Input = (function () {
   function endRun() {
     overAt = clock;
     Sound.silence();
-    const isBest = game.score > best;
-    if (isBest) { best = game.score; saveBest(best); }
+    const id = game.player.character;
+    const isBest = game.score > bestOf(id);
+    if (isBest) { bests[id] = game.score; save(bestKey(id), game.score); }
     $("overTitle").textContent = game.deathMessage;
     $("overNote").textContent = isBest ? "New best score!" : tipFor(game.deathReason);
     $("overScore").textContent = game.score;
     $("overDistance").textContent = `${Math.floor(game.distance)} m`;
-    $("overBest").textContent = best;
+    $("overBest").textContent = bestOf(id);
     show("over");
   }
 
   function tipFor(reason) {
     return reason === "sun"
       ? "Burp to dump helium before you drift too high."
-      : "Eat before you sag. A smaller Puff sinks faster.";
+      : `Eat before you sag. A smaller ${CONFIG.CHARACTERS[flyer].name} sinks faster.`;
   }
 
   function setPaused(value) {
@@ -3184,7 +3593,7 @@ const Input = (function () {
     Sim.update(game, Input.read(), STEP);
     for (const event of game.events) {
       Effects.handle(event, game);
-      Sound.handle(event);
+      Sound.handle(event, game.player.character);
       if (event.type === "gameOver") endRun();
       if (event.type === "pop") show(null);      // too late to pause
     }
@@ -3208,6 +3617,7 @@ const Input = (function () {
     ctx.restore();
 
     if (game.mode === "playing" || game.mode === "dying") drawHud();
+    if (game.mode === "start") drawChoices();
     drawTouchStick();
   }
 
@@ -3228,13 +3638,17 @@ const Input = (function () {
 
   /* ---- Wiring ---- */
   resize();
-  game = Sim.create(view.width);
+  game = Sim.create(view.width, Math.random, flyer);
+  showChoice();
+  // Capture, so this runs before the game's own handling of the same key.
+  window.addEventListener("keydown", pickByKey, true);
   window.addEventListener("resize", resize);
   window.addEventListener("blur", () => setPaused(true));
   document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
   Input.attach(canvas, { onAction, onPause: () => setPaused(!paused), onMute: toggleMute });
   $("startBtn").addEventListener("click", startRun);
   $("restartBtn").addEventListener("click", startRun);
+  $("changeBtn").addEventListener("click", backToStart);
   $("resumeBtn").addEventListener("click", () => setPaused(false));
   $("pause").addEventListener("click", () => setPaused(true));
   $("mute").addEventListener("click", (e) => { toggleMute(); e.currentTarget.blur(); });

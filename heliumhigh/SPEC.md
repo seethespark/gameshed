@@ -55,7 +55,7 @@ Design rules, in priority order. When two conflict, the higher one wins.
 
 **Heat** builds in the top zone, faster the higher you are, and cools slowly outside it. At 100, Puff bursts, whizzes about and falls.
 
-**Score** is one point per metre, plus balloons and near misses. Best score is kept in the browser.
+**Score** is one point per metre, plus balloons and near misses. Each flyer's best score is kept in the browser.
 
 **Difficulty** starts gentle and climbs steadily to a plateau at about 3000 m: faster scrolling, faster leak, wider balloon gaps, more birds. Target: a first run of about a minute, and several minutes for a good one.
 
@@ -66,6 +66,7 @@ Design rules, in priority order. When two conflict, the higher one wins.
 | Steer | Arrows or WASD | Drag anywhere on the left half |
 | Burp | Space | Tap the right half |
 | Start / restart | Space or Enter | Tap, or the button |
+| Choose a flyer (start screen) | Left and right, A and D, or 1 to 4 | Tap its picture |
 | Pause | P or Esc (also when the tab loses focus) | Pause button |
 | Mute | M | Sound button |
 
@@ -90,3 +91,33 @@ All tunable numbers live in `CONFIG` at the top.
 5. **Missions and hats:** small goals ("three near misses in one run") that unlock looks, not power.
 6. **Music** that thickens with chain and heat.
 7. **Gamepad support.**
+
+## 8. Flyers
+
+Four creatures. Each flies differently and none is simply better.
+
+| Flyer | What differs | Good | Bad |
+|---|---|---|---|
+| Puff the pufferfish (default) | Nothing: the numbers in `PLAYER` | Steady all-rounder | No special trick |
+| Bramble the hedgehog | Smaller, stronger thrust, prickles widen the bird hit, leaks 5% faster | Small and nimble | Prickles catch passing birds |
+| Clover the cow | Bigger, weaker sideways thrust, leaks 10% slower, wider burp blast | Floats well, mighty burps | Big and slow to steer |
+| Mallow the jellyfish | Weak sideways thrust and little drag, one bird hit per run shrugged off | Shrugs off one bird | Drifts and turns slowly |
+
+The numbers are in `CONFIG.CHARACTERS`. A flyer's `tune` replaces entries in `PLAYER`, plus `LEAK_SCALE`,
+`HEAT_SCALE` and `KNOCKS`. The flyer, its numbers and its remaining knocks are all held on the player object,
+so a second player can have their own.
+
+**Picker.** On the start screen, with a picture, a name, and one line each for the good and the bad. Choosing
+never starts the game, and the start key plays the remembered flyer at once. "Change flyer" on the game-over
+screen goes back to it. The choice is stored as `heliumhigh.flyer`. The puffer's best score stays in
+`heliumhigh.best`; the others add `.hedgehog`, `.cow` or `.jellyfish`. Blocked storage only means nothing is
+remembered.
+
+**Drawing.** Each has the same moods as Puff: taut when full, sagging when empty, flushed and sweating when
+hot, chomping, burping, crashed and popped. Mallow's bubble shows that its knock is still to come.
+
+**Balance.** `node test/flybot.js` flies every flyer with bots of three skills, in a wide view (1280) and the
+narrowest (720). Each median score must be within 15% of the puffer's. It also checks that the puffer's runs
+match `test/puffer-baseline.json`, recorded from the game before there were flyers. A change that is meant to
+alter how the puffer plays, such as a new hazard, records that file again with
+`node test/flybot.js --record index.html`. A bot is not a person: the balance should also be tried by hand.
