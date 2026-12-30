@@ -12,6 +12,11 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** choose where PostgreSQL 18 runs in production.
 4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
+5. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
+   `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
+   scopes. Make a Web application client with the redirect addresses `https://gameshed.fun/google/callback` and
+   `http://localhost:8080/google/callback`. Then `go run ./cmd/gameshed-admin set google_client_id`, and the same for
+   `google_client_secret`. The button appears once both are set.
 
 **On your machine,** when convenient. `intent.md` and `notes.md` are only on bear, and it is behind `main`:
 
@@ -19,6 +24,7 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 git stash push README.md tacticalcommand/SPEC.md   # old copies of changes already on GitHub
 git add intent.md notes.md && git commit -m "Add intent and notes"
 git pull --no-rebase && git push
+make .env      # this machine's environment variables, with a new key. `make db` does it too
 ```
 
 **To try and accept,** on your own machine with `make db`, `make migrate`, then `go run ./cmd/gameshed-admin collect on`. Emails go to the
@@ -27,10 +33,12 @@ server's log:
 - **GS6** joining, signing in, a forgotten password and deleting.
 - **GS8** a child's login at `/family`, and what the child sees.
 - **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
+- **GS10, GS11** closing a game, locking it to accounts, and a staff group that can still see it.
 
 Playable on the live site now:
 
 - **GS27** Tactical Command: carrying on a saved game, and the three levels.
+- **GS33** Helium High: wind, storm clouds and kites from 600 m. Is it still fair for a nine-year-old?
 - **GS32** Helium High: four flyers. Does one feel stronger than the others?
 
 **Small things:** delete the branch `spike/gs3-throwaway`; decide on GSB1 in `bugs.md`.
@@ -59,7 +67,7 @@ Not needed to run the site or work on a game. For accounts and everything else t
 
 | Command | Does |
 |---|---|
-| `make db` | Starts it, sets it up, and writes a `.env` for this machine. `go run .` then uses it |
+| `make db` | Starts it and sets it up. Makes a `.env` from `.env.example` if there isn't one. `go run .` then uses it |
 | `make migrate` | Applies new migrations |
 | `make test-db` | Runs every Go test against it |
 | `make db-down` | Stops it, keeping its data |

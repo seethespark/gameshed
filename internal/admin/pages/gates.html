@@ -1,0 +1,40 @@
+{{define "content"}}
+<p>{{t "admin.gates.why"}}</p>
+{{- range .Data}}
+{{- $g := .}}
+<section class="card">
+<h2>{{.Title}}</h2>
+<p><strong{{if .Stopped}} class="off"{{end}}>{{.State}}</strong></p>
+<form method="post" action="/admin/gates">
+<input type="hidden" name="gate" value="{{.Key}}">
+<label class="tick"><input type="checkbox" name="open" value="yes"{{if .Open}} checked{{end}}>{{t "admin.gates.open_it"}}</label>
+<label for="tier-{{.Key}}">{{t "admin.gates.for"}}</label>
+<select id="tier-{{.Key}}" name="tier">{{range .Tiers}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+<label class="tick"><input type="checkbox" name="stopped" value="yes"{{if .Stopped}} checked{{end}}>{{t "admin.gates.stop_it"}}</label>
+<button class="main">{{t "admin.settings.save"}}</button>
+</form>
+<details>
+<summary>{{t "admin.gates.exceptions"}}</summary>
+{{- range .Groups}}
+<form method="post" action="/admin/gates/group" class="acts">
+<input type="hidden" name="gate" value="{{$g.Key}}"><input type="hidden" name="group" value="{{.Value}}">
+<span class="tick">{{.Name}}</span>
+{{- if .On}}<button class="grave">{{t "admin.gates.group_out"}}</button>{{else}}<input type="hidden" name="on" value="yes"><button>{{t "admin.gates.group_in"}}</button>{{end}}
+</form>
+{{- end}}
+{{- range .Named}}
+<form method="post" action="/admin/gates/unname" class="acts">
+<input type="hidden" name="gate" value="{{$g.Key}}"><input type="hidden" name="account" value="{{.ID}}">
+<span class="tick">{{.Nickname}}: {{if .Allowed}}{{t "admin.gates.let_in"}}{{else}}{{t "admin.gates.kept_out"}}{{end}}</span><button>{{t "admin.gates.unname"}}</button>
+</form>
+{{- end}}
+<form method="post" action="/admin/gates/name">
+<input type="hidden" name="gate" value="{{.Key}}">
+<label for="email-{{.Key}}">{{t "admin.gates.name"}}</label>
+<input id="email-{{.Key}}" name="email" type="email" autocomplete="off" required>
+<div class="acts"><button name="allowed" value="yes">{{t "admin.gates.let_in.go"}}</button><button name="allowed" value="no" class="grave">{{t "admin.gates.keep_out.go"}}</button></div>
+</form>
+</details>
+</section>
+{{- end}}
+{{end}}

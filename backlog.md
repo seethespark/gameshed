@@ -19,9 +19,9 @@ Needed before accounts go live, not before they are built. The always-on VM is o
 A daily job for the limits in `docs/data-design.md` that signing in doesn't already see to: sign-in events and email records at 90 days, accounts never confirmed at 7 days, and accounts unused for a year, after a warning by email. Proved with a clock that can be moved. Must run before accounts go live.
 
 ### GS7 Google sign-in
-**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** S · **Plan:** stage 2 · **Waiting:** a Google OAuth client · **For:** person
 
-Copied from `plinth`: PKCE, state and nonce, matched on Google's subject, with safe linking to an existing account. The button is hidden until the credentials are set. **Needs from Nick:** a Google OAuth client.
+Built to `specs/google-sign-in.md`; never yet run against the real Google. **To check:** make a client (README), then on localhost join, connect, disconnect, add a password, and see that adding a child asks for one.
 
 ### GS8 Families and children's logins
 **Status:** built · **Size:** L · **Plan:** stage 2 · **For:** person
@@ -39,14 +39,14 @@ A parent gives the young person's email; they open a link and choose a password,
 Built to `specs/admin.md`. **To check:** on your own machine, join, run `go run ./cmd/gameshed-admin make-admin`, add a passkey on a real device, and look round `/admin`.
 
 ### GS10 Tiers and gates
-**Status:** todo · **Size:** M · **Plan:** stage 3 · **Waiting:** GS9 · **For:** agent.claude.opus
+**Status:** built · **Size:** M · **Plan:** stage 3 · **For:** person
 
-The gate function (`spec.md` §6) with a table-driven test of every line; closed games are not found; padlocks; `game.json`; safe caching; the admin page.
+Built to `spec.md` §6. **To check:** on your own machine, close a game at `/admin/gates`, open it to accounts only, and look at the shelf signed out.
 
 ### GS11 Groups
-**Status:** todo · **Size:** M · **Plan:** stage 3 · **Waiting:** GS10, GS8 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 3 · **For:** person
 
-Family and staff groups, invitations, a group's tier, opening a gate to a group. **Success:** a staff member plays an unreleased game in production and nobody else can see it.
+Staff groups at `/admin/groups`; families arrived with GS8. **To check:** a member of a staff group plays a closed game and a visitor can't see it.
 
 ### GS12 The shared script and play time
 **Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS5 · **For:** agent.claude.sonnet
@@ -164,7 +164,7 @@ As GS28, with five powers.
 Four to choose from, each flying differently, none simply better. Proved with the balance bots.
 
 ### GS33 Helium High: wind and new hazards
-**Status:** todo · **Size:** M · **Plan:** stage 6 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 6 · **For:** person
 
 Visible gusts and thermals, then storm clouds, kites and planes.
 

@@ -15,6 +15,7 @@ import (
 	"gameshed/internal/collect"
 	"gameshed/internal/db"
 	"gameshed/internal/env"
+	"gameshed/internal/google"
 	"gameshed/internal/mail"
 	"gameshed/internal/migrations"
 	"gameshed/internal/settings"
@@ -64,7 +65,7 @@ func FromEnviron() (Env, error) {
 
 // Registry is every setting Game Shed has.
 func Registry() *settings.Registry {
-	return settings.NewRegistry().Declare(collect.Declaration).Declare(mail.Declarations...)
+	return settings.NewRegistry().Declare(collect.Declaration).Declare(mail.Declarations...).Declare(google.Declarations...)
 }
 
 // Open makes the pool and the settings. It doesn't connect.
@@ -94,13 +95,19 @@ func (e Env) OpenAs(ctx context.Context, role string) (*pgxpool.Pool, *settings.
 
 // LimitKey keys the hashes that attempts are counted under. It comes from the encryption key, so
 // there is no other secret to look after.
-func (e Env) LimitKey() ([]byte, error) {
+func (e Env) LimitKey() ([]byte, error) { return e.derive("gameshed attempt limits") }
+
+// FlowKey encrypts the cookie used while signing in with Google. It comes from the encryption key
+// too.
+func (e Env) FlowKey() ([]byte, error) { return e.derive("gameshed google flow") }
+
+func (e Env) derive(use string) ([]byte, error) {
 	key, err := settings.DecodeKey(e.EncryptionKey)
 	if err != nil {
 		return nil, err
 	}
 	m := hmac.New(sha256.New, key)
-	m.Write([]byte("gameshed attempt limits"))
+	m.Write([]byte(use))
 	return m.Sum(nil), nil
 }
 

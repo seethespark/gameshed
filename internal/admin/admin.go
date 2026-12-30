@@ -21,6 +21,7 @@ import (
 	"gameshed/internal/actor"
 	"gameshed/internal/audit"
 	"gameshed/internal/code"
+	"gameshed/internal/gate"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/messages"
@@ -47,6 +48,7 @@ type Pages struct {
 		Recent(ctx context.Context, everything bool, before ids.UUID, limit int) ([]audit.Change, error)
 	}
 	Limits *limit.Limiter
+	Gates  *gate.Live
 	// Fixed are settings that can only be turned off here.
 	Fixed []string
 
@@ -83,7 +85,7 @@ type Route struct {
 type section struct{ Path, Permission string }
 
 // The menu, in the standard's order.
-var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"settings", SettingsManage}, {"audit", AuditRead}}
+var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"audit", AuditRead}}
 
 // New prepares the pages.
 func New(p Pages) *Pages {
@@ -106,6 +108,17 @@ func New(p Pages) *Pages {
 		"POST /admin/roles/take":        {rbac.RolesAssign, false, p.takeRole},
 		"POST /admin/roles/make":        {rbac.RolesManage, false, p.makeRole},
 		"POST /admin/roles/delete":      {rbac.RolesManage, false, p.deleteRole},
+		"GET /admin/gates":              {GatesManage, false, p.gates},
+		"POST /admin/gates":             {GatesManage, false, p.setGate},
+		"POST /admin/gates/name":        {GatesManage, false, p.nameAtGate},
+		"POST /admin/gates/unname":      {GatesManage, false, p.unnameAtGate},
+		"POST /admin/gates/group":       {GatesManage, false, p.groupAtGate},
+		"GET /admin/groups":             {GroupsManage, false, p.groups},
+		"POST /admin/groups/make":       {GroupsManage, false, p.makeGroup},
+		"POST /admin/groups/tier":       {GroupsManage, false, p.tierGroup},
+		"POST /admin/groups/delete":     {GroupsManage, false, p.endGroup},
+		"POST /admin/groups/add":        {GroupsManage, false, p.addMember},
+		"POST /admin/groups/remove":     {GroupsManage, false, p.endMember},
 		"GET /admin/settings":           {SettingsManage, false, p.settings},
 		"POST /admin/settings":          {SettingsManage, false, p.changeSetting},
 		"GET /admin/audit":              {AuditRead, false, p.audit},
@@ -116,7 +129,7 @@ func New(p Pages) *Pages {
 		"day": func(t time.Time) string { return t.Format("2 Jan 2006") },
 		"at":  func(t time.Time) string { return t.In(london).Format("2 Jan 2006, 15:04") },
 	}
-	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit"} {
+	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups"} {
 		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
 	}
 	p.mux = http.NewServeMux()

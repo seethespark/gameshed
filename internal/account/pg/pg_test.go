@@ -2,6 +2,7 @@ package pg_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -35,6 +36,16 @@ func TestNothingPersonalIsLeft(t *testing.T) {
 	}
 	if err := s.SetNickname(ctx, a.ID, "Unusual Egret"); err != nil {
 		t.Fatal(err)
+	}
+	// Google, connected, disconnected and connected again, by the site's own role.
+	now := time.Now()
+	for range 2 {
+		if err := s.EndGoogle(ctx, a.ID); err != nil && !errors.Is(err, account.ErrNotFound) {
+			t.Fatal(err)
+		}
+		if err := s.AddMethod(ctx, account.Method{ID: ids.New(), AccountID: a.ID, Email: "heron@gmail.example", Subject: "heron-subject", VerifiedAt: &now}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := pool.Exec(ctx, `SELECT scrub_account_log($1)`, a.ID); db.SQLState(err) != "55000" {
 		t.Errorf("scrubbing the log of a live account = %v, want a refusal", err)
