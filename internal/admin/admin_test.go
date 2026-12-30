@@ -629,7 +629,7 @@ func TestFeedbackAndConcerns(t *testing.T) {
 
 	code, body := admin.do("GET", "/admin/feedback")
 	admin.want("feedback", code, body, 200, "Better now")
-	if strings.Contains(body, "Kidname") || !strings.Contains(body, "A child") || !strings.Contains(body, "Grownname") || strings.Contains(body, "<b>Too hard") {
+	if strings.Contains(body, "Kidname") || !strings.Contains(body, "· A child ·") || !strings.Contains(body, "Grownname") || strings.Contains(body, "<b>Too hard") {
 		t.Errorf("names and words:\n%s", body)
 	}
 	if strings.Index(body, "Better now") > strings.Index(body, "Too hard") {
