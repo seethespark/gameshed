@@ -120,3 +120,10 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS17 (PR 41) built by an agent, reviewed and merged with its tables. It departs from `standards.md` §6: no SLO burn, as there are no
   targets yet; errors come without their messages, as anybody can send one saying anything; and all of it is missing while collecting is off, as
   tokens couldn't be revoked then. On a small site most counts will be held back. It reads Vercel's own `VERCEL_GIT_COMMIT_SHA`, not a setting of ours.
+  the server tells a stranger nothing. Reconnections that succeed aren't counted anywhere yet, so half its success signal waits for GS17.
+- **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
+  Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
+- **2026-12-30** GS45: the preview has its own database roles (`gameshed_app_preview`), because PostgreSQL's roles belong to the whole server.
+  With shared ones, a preview could have read live records, and resetting its password would have locked the live site out. `make migrate`
+  refuses a database set up for another environment.
+- **2026-12-30** GS45: the multiplayer server asks GitHub for changes instead of being told, so it holds no secret and GitHub has no way in.
