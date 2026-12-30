@@ -98,7 +98,8 @@
     };
 
     // A small button in a corner of the game. A game says which it would rather in its game.json.
-    // It is never put over another control or words: if no corner is clear, it waits.
+    // It is never put over another control or words. If no corner is clear, it goes under
+    // everything on a page that scrolls, and otherwise waits.
     var button = function () {
       var root = shadow(), b = document.createElement('button');
       root.innerHTML = '<style>button{position:fixed;z-index:2147483000;width:36px;height:36px;margin:0;padding:6px;border:2px solid #2b1710;border-radius:50%;' +
@@ -126,11 +127,18 @@
         try {
           b.style.visibility = 'hidden';
           b.style.display = 'block';
+          b.style.position = b.style.margin = '';
           var found = corners.some(function (c) {
             b.style.top = b.style.bottom = b.style.left = b.style.right = '';
             c.split('-').forEach(function (side) { b.style[side] = 'max(8px, env(safe-area-inset-' + side + '))'; });
             return clear();
           });
+          var doc = document.documentElement;
+          if (!found && doc.scrollHeight > doc.clientHeight + 1 && getComputedStyle(document.body).overflowY !== 'hidden') {
+            b.style.position = 'static';
+            b.style.margin = '12px auto';
+            found = true;
+          }
           if (found) b.style.visibility = ''; else b.style.display = 'none';
         } catch (e) { b.style.display = 'none'; }
       };
