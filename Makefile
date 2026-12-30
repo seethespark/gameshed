@@ -26,6 +26,7 @@ test-games: ## each game's own proof that it still plays as its SPEC.md says
 	node heliumhigh/test/flybot.js --quick
 	node heliumhigh/test/golden.js
 	node heliumhigh/test/duelbot.js --quick
+	node heliumhigh/test/netbot.js --quick
 	node tacticalcommand/test/run.js --quick
 
 test-e2e: ## Playwright: from the shed into every game, desktop and phone

@@ -5287,6 +5287,8 @@ const Input = (function () {
   }
 
   function drawDuellists(s) {
+    // Names and badges stay readable however small the screen makes the sky.
+    const grow = Math.max(1, 0.8 / view.scale);
     // Ours last, so that it is on top.
     for (const seat of [1 - s.seat, s.seat]) {
       const p = game.players[seat];
@@ -5304,14 +5306,30 @@ const Input = (function () {
         ctx.restore();
       }
       Actors.drawPlayer(ctx, seenBy(game, p), clock);
-      const y = Math.max(22, p.y - p.r - (p.popped ? 112 : 36));
-      badge(p.x, y, seat, 13);
+      // Nothing to label while they whizz about: it would only land on the score.
+      if (p.popped && !p.out && p.dyingTimer < CONFIG.PLAYER.POP_WHIZ_TIME) continue;
+      // At the very top of the sky the name goes underneath, not over the face.
+      const above = p.y - p.r - (p.popped && !p.out ? 112 : 24 + 12 * grow);
+      const y = above < 22 * grow ? p.y + p.r + 24 + 12 * grow : above;
+      badge(p.x, y, seat, 13 * grow);
       ctx.save();
       ctx.lineJoin = "round";
       ctx.textBaseline = "middle";
-      text(mine ? "You" : short(s.friend), p.x + 22, y + 1, 24);
+      text(mine ? "You" : short(s.friend), p.x + 22 * grow, y + 1, 24 * grow);
       ctx.restore();
     }
+  }
+
+  function heatBar(p) {
+    const w = 190, h = 16, x = 24, y = 104;
+    const heat = p.heat / 100;
+    ctx.fillStyle = "rgba(23,54,59,.75)";
+    ctx.beginPath(); ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 12); ctx.fill();
+    if (heat > 0.01) {
+      ctx.fillStyle = p.iceTimer > 0 ? "#7fd4f5" : heat > 0.6 && Math.sin(clock * 16) > 0 ? "#fff1c2" : `hsl(${45 - heat * 42} 95% 56%)`;
+      ctx.beginPath(); ctx.roundRect(x, y, Math.max(h, w * heat), h, 8); ctx.fill();
+    }
+    text(p.iceTimer > 0 ? "Chilled" : heat > 0.6 ? "Too hot!" : "Heat", x, y + h + 26, 18);
   }
 
   // The top middle is left for the line that says who is away.
@@ -5325,20 +5343,25 @@ const Input = (function () {
       text(`${seat === s.seat ? "You" : short(s.friend)}  ${s.wins[seat]}`, 58, y, 28);
     });
     const p = game.players[s.seat];
-    const w = 190, h = 16, x = 24, y = 104;
-    const heat = p.heat / 100;
-    ctx.fillStyle = "rgba(23,54,59,.75)";
-    ctx.beginPath(); ctx.roundRect(x - 4, y - 4, w + 8, h + 8, 12); ctx.fill();
-    if (heat > 0.01) {
-      ctx.fillStyle = p.iceTimer > 0 ? "#7fd4f5" : heat > 0.6 && Math.sin(clock * 16) > 0 ? "#fff1c2" : `hsl(${45 - heat * 42} 95% 56%)`;
-      ctx.beginPath(); ctx.roundRect(x, y, Math.max(h, w * heat), h, 8); ctx.fill();
-    }
-    text(p.iceTimer > 0 ? "Chilled" : heat > 0.6 ? "Too hot!" : "Heat", x, y + h + 26, 18);
+    // Heat is only news to somebody still flying.
+    if (!p.popped && !p.out) heatBar(p);
 
     const middle = view.width / 2;
+    // Low in the sky, clear of where a round starts, on a card so that it reads over anything.
     const say = (first, second) => {
-      text(first, middle, 270, first.length < 3 ? 110 : 46, "center");
-      if (second) text(second, middle, 322, 28, "center");
+      const big = first.length < 3 ? 110 : 46;
+      ctx.save();
+      ctx.font = `800 ${big}px ${HUD_FONT}`;
+      let wide = ctx.measureText(first).width;
+      ctx.font = `800 28px ${HUD_FONT}`;
+      wide = Math.max(wide, ctx.measureText(second || "").width) + 56;
+      ctx.fillStyle = "rgba(255,248,234,.86)";
+      ctx.beginPath();
+      ctx.roundRect(middle - wide / 2, 520 - big * 0.95, wide, big * 0.95 + (second ? 68 : 22), 24);
+      ctx.fill();
+      ctx.restore();
+      text(first, middle, 520, big, "center");
+      if (second) text(second, middle, 568, 28, "center");
     };
     const friend = short(s.friend);
     if (s.left || s.phase === "done" && s.count === 0) { /* the panel says it */ }
