@@ -24,6 +24,7 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 git stash push README.md tacticalcommand/SPEC.md   # old copies of changes already on GitHub
 git add intent.md notes.md && git commit -m "Add intent and notes"
 git pull --no-rebase && git push
+make .env      # this machine's environment variables, with a new key. `make db` does it too
 ```
 
 **To try and accept,** on your own machine with `make db`, `make migrate`, then `go run ./cmd/gameshed-admin collect on`. Emails go to the
@@ -66,7 +67,7 @@ Not needed to run the site or work on a game. For accounts and everything else t
 
 | Command | Does |
 |---|---|
-| `make db` | Starts it, sets it up, and writes a `.env` for this machine. `go run .` then uses it |
+| `make db` | Starts it and sets it up. Makes a `.env` from `.env.example` if there isn't one. `go run .` then uses it |
 | `make migrate` | Applies new migrations |
 | `make test-db` | Runs every Go test against it |
 | `make db-down` | Stops it, keeping its data |
