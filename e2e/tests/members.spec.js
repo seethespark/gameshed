@@ -188,6 +188,20 @@ test.describe('an account', () => {
     await childs.reload();
     await expect(childs.getByText('Your parent says you can play with friends')).toBeVisible();
 
+    // A child says something is wrong (GS37), and their parent is told both ways.
+    await childs.goto('/');
+    await childs.getByRole('button', { name: 'Open the shed door' }).click();
+    await childs.getByRole('link', { name: "Something's wrong" }).click();
+    await expect(childs.getByText('so will your parent or carer')).toBeVisible();
+    await childs.getByLabel("Someone I don't know").check();
+    await shot(childs, 'concern-child');
+    await childs.getByRole('button', { name: 'Tell them' }).click();
+    await expect(childs.getByRole('status')).toContainText('tell a grown-up you trust');
+    await expect.poll(() => linkTo(email)).toBe(`${base}/family`);
+    await page.goto('/family');
+    await expect(page.getByText("Someone I don't know")).toBeVisible();
+    await shot(page, 'family-concern');
+
     await page.goto('/account');
     await page.getByText('Delete your account').click();
     await expect(page.getByText("children's logins that only you look after")).toBeVisible();
@@ -362,6 +376,80 @@ test.describe('an account', () => {
     // A signed-in player's game is told who they are.
     await page.goto('/mothtoaflame/');
     expect(await page.evaluate(() => window.Shed.ready.then(() => window.Shed.player))).toEqual({ nickname: 'Shed Keeper' });
+
+    // Feedback and "Something's wrong" (GS15, GS37). The button shows once the feature is open.
+    const ask = page.getByRole('button', { name: 'Tell us what you think' });
+    const feature = page.locator('section', { has: page.getByRole('heading', { name: 'Feedback', exact: true }) });
+    const open = async yes => {
+      await page.goto('/admin/gates');
+      await feature.getByLabel('Open', { exact: true }).setChecked(yes);
+      await feature.getByRole('button', { name: 'Save' }).click();
+    };
+    // Shut it, as another run may have left it open.
+    await open(false);
+    await page.goto('/mothtoaflame/', { waitUntil: 'load' });
+    await page.evaluate(() => window.Shed.ready);
+    await expect(ask).toHaveCount(0);
+    await open(true);
+    const games = fs.readdirSync(root, { withFileTypes: true })
+      .filter(e => e.isDirectory() && fs.existsSync(path.join(root, e.name, 'index.html'))).map(e => e.name);
+    for (const each of games) {
+      await page.goto(`/${each}/`, { waitUntil: 'load' });
+      await expect(ask, `${each} has no clear corner`).toBeVisible();
+      await page.waitForTimeout(1200);
+      await shot(`button-${each}`);
+    }
+    await page.goto('/mothtoaflame/', { waitUntil: 'load' });
+    // What the game would hear.
+    await page.evaluate(() => {
+      window.heard = [];
+      ['keydown', 'keyup', 'keypress'].forEach(t => addEventListener(t, e => window.heard.push(e.key)));
+    });
+    await ask.click();
+    const dialog = page.frameLocator('dialog iframe');
+    await dialog.getByRole('radio', { name: 'Good', exact: true }).check();
+    const words = `Lovely moth ${stamp} ${info.project.name}`;
+    await dialog.getByLabel('Anything to add?').click();
+    await page.keyboard.type(words);
+    await expect(dialog.getByRole('link')).toHaveCount(0);
+    await shot('dialog-feedback');
+    await dialog.getByRole('button', { name: 'Send' }).click();
+    await expect(dialog.getByRole('status')).toContainText("We've got it");
+    expect(await page.evaluate(() => window.heard)).toEqual([]);
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.locator('[data-shed-dialog]')).toHaveCount(0);
+    // What the multiplayer lobby will call.
+    await page.evaluate(() => window.Shed.concern({ room: 'abcd2345' }));
+    await dialog.getByLabel('A bad name').check();
+    await shot('dialog-concern');
+    await dialog.getByRole('button', { name: 'Tell them' }).click();
+    await expect(dialog.getByRole('status')).toContainText('somebody will look');
+    await page.getByRole('button', { name: 'Close' }).click();
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open the shed door' }).click();
+    await page.waitForTimeout(1500);
+    await shot('shed-links');
+    await page.getByRole('link', { name: 'Feedback', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'What do you think of the shed?' })).toBeVisible();
+    await page.getByRole('radio', { name: 'Brilliant' }).check();
+    await shot('feedback-page');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByRole('status')).toContainText("We've got it");
+
+    await page.goto('/admin/feedback');
+    await expect(page.getByText(words)).toBeVisible();
+    await shot('admin-feedback');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'feedback is too wide').toBeLessThanOrEqual(0);
+    await page.goto('/admin/concerns');
+    await shot('admin-concerns');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'concerns is too wide').toBeLessThanOrEqual(0);
+    const waiting = page.getByLabel('What did you do?');
+    const left = await waiting.count();
+    await waiting.first().fill('Looked, and reset the name');
+    await page.getByRole('button', { name: 'Mark as dealt with' }).first().click();
+    await expect(page.getByRole('status')).toBeVisible();
+    await expect(waiting).toHaveCount(left - 1);
 
     // Signing in again elsewhere asks for the passkey.
     await page.goto('/account');

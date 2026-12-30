@@ -50,6 +50,10 @@ type Pages struct {
 	Build func(game string) (string, bool)
 	// Features are the names of the feature gates open to who is asking.
 	Features func(*http.Request) []string
+	// Says are the words for what the script draws, for who is asking. Optional.
+	Says func(signedIn bool, features []string) map[string]string
+	// Corner is where a game would have the script's button. Optional.
+	Corner func(game string) string
 }
 
 var routes = []string{"/lib/shed.js", "/api/player", "/api/visit", "/api/error", "/privacy"}
@@ -104,7 +108,9 @@ func (p *Pages) player(w http.ResponseWriter, r *http.Request) {
 		Player *struct {
 			Nickname string `json:"nickname"`
 		} `json:"player"`
-		Features []string `json:"features"`
+		Features []string          `json:"features"`
+		Says     map[string]string `json:"says,omitempty"`
+		Corner   string            `json:"corner,omitempty"`
 	}
 	answer.Features = []string{}
 	if err := p.Limits.Allow(r.Context(), playerFrom, p.From(r)); err == nil {
@@ -119,6 +125,12 @@ func (p *Pages) player(w http.ResponseWriter, r *http.Request) {
 		if p.Features != nil {
 			answer.Features = append(answer.Features, p.Features(r)...)
 		}
+	}
+	if p.Says != nil {
+		answer.Says = p.Says(answer.Player != nil, answer.Features)
+	}
+	if p.Corner != nil {
+		answer.Corner = p.Corner(r.URL.Query().Get("g"))
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

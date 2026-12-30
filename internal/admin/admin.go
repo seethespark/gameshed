@@ -21,6 +21,7 @@ import (
 	"gameshed/internal/actor"
 	"gameshed/internal/audit"
 	"gameshed/internal/code"
+	"gameshed/internal/feedback"
 	"gameshed/internal/gate"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
@@ -52,6 +53,8 @@ type Pages struct {
 	Limits *limit.Limiter
 	Gates  *gate.Live
 	Usage  *usage.Service
+	// Feedback is what players say, and what they say is wrong.
+	Feedback *feedback.Service
 	// Runs are what the daily deleting did. Optional.
 	Runs interface {
 		Recent(ctx context.Context, limit int) ([]tidy.Run, error)
@@ -92,7 +95,7 @@ type Route struct {
 type section struct{ Path, Permission string }
 
 // The menu, in the standard's order.
-var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"usage", UsageRead}, {"errors", ErrorsRead}, {"audit", AuditRead}}
+var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"concerns", ConcernsManage}, {"feedback", FeedbackRead}, {"usage", UsageRead}, {"errors", ErrorsRead}, {"audit", AuditRead}}
 
 // New prepares the pages.
 func New(p Pages) *Pages {
@@ -129,6 +132,9 @@ func New(p Pages) *Pages {
 		"POST /admin/groups/remove":           {GroupsManage, false, p.endMember},
 		"GET /admin/settings":                 {SettingsManage, false, p.settings},
 		"POST /admin/settings":                {SettingsManage, false, p.changeSetting},
+		"GET /admin/feedback":                 {FeedbackRead, false, p.feedback},
+		"GET /admin/concerns":                 {ConcernsManage, false, p.concerns},
+		"POST /admin/concerns/resolve":        {ConcernsManage, false, p.resolveConcern},
 		"GET /admin/usage":                    {UsageRead, false, p.usage},
 		"GET /admin/errors":                   {ErrorsRead, false, p.errors},
 		"GET /admin/audit":                    {AuditRead, false, p.audit},
@@ -139,7 +145,7 @@ func New(p Pages) *Pages {
 		"day": func(t time.Time) string { return t.Format("2 Jan 2006") },
 		"at":  func(t time.Time) string { return t.In(london).Format("2 Jan 2006, 15:04") },
 	}
-	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups", "usage", "errors"} {
+	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups", "usage", "errors", "feedback", "concerns"} {
 		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
 	}
 	p.mux = http.NewServeMux()
