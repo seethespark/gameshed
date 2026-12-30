@@ -72,3 +72,6 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS9: changes made on the account pages now carry who made them into the log. Until then they were recorded
   with nobody's name, though `specs/families.md` said otherwise.
 - **2026-12-30** Deploying is a pull request from `main` into `vercel`, as the lead agent may not write to branches directly.
+- **2026-12-30** GS33 (PR 15) built by an agent, reviewed and merged. Thermals and planes stay on the game's later list.
+- **2026-12-30** GS10 and GS11 built together, as staff groups are what the gates' second line needs. Exceptions and grants are
+  links with no id of their own, unlike the first data design.

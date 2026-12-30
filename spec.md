@@ -199,7 +199,13 @@ everyone, groups included, for when something is badly wrong.
 feature *inside* a game that has already been sent to the browser is only hidden: someone determined could turn it on.
 Anything worth paying for must be a whole game, a separate file or something the server does.
 
-**Caching.** Only games open to visitors may be cached publicly.
+**Caching.** Only games open to visitors may be cached publicly. The shed itself never is once people can sign in, as its shelf
+depends on who is looking.
+
+**If the database fails,** the last known rules hold, a stop included. With none known, released games are open and nothing else
+is. A change reaches visitors within about a minute and a half.
+
+**Children can't join staff groups:** a parent hasn't agreed to unfinished games.
 
 ## 7. Usage
 

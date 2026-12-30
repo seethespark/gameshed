@@ -103,7 +103,8 @@ a family, as we don't ask), `tier_id` (null, or the tier it lifts members to).
 
 **`tier`**: `tier_id`, `name`, `position` (higher includes everything lower), `is_available`.
 
-**`gate`**: one per game and feature, filled in at start-up.
+**`gate`**: one per game and feature, added by the server when it first sees it. A game starts open only if its `game.json` says
+it is released. After that only administrators change it.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -113,10 +114,9 @@ a family, as we don't ask), `tier_id` (null, or the tier it lifts members to).
 | `minimum_tier_id` | uuid | Null: open to all, visitors included |
 | `is_stopped` | boolean | Closed to everyone, whatever else is set. Default false |
 
-**`gate_account_exception`**: `gate_account_exception_id`, `gate_id`, `account_id`, `is_allowed`. Allows or blocks one
-account.
+**`gate_account_exception`**: `gate_id` and `account_id` (key), `is_allowed`. Allows or blocks one account. A link.
 
-**`gate_group_grant`**: `gate_group_grant_id`, `gate_id`, `player_group_id`. Opens a gate to a group.
+**`gate_group_grant`**: `gate_id` and `player_group_id` (key). Opens a gate to a staff group. A link.
 
 One pure function resolves a gate, in the order in `spec.md` §6.
 
