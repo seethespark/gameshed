@@ -42,6 +42,7 @@ func TestPositionIsOnlyOurOwnFiles(t *testing.T) {
 		{"/moth/", 10, 4, "index.html:10:4"},
 		{"/moth/index.html", 10, 4, "index.html:10:4"},
 		{"/lib/shed.js", 1, 2, "lib/shed.js:1:2"},
+		{"/lib/multiplayer.js", 3, 4, "lib/multiplayer.js:3:4"},
 		{"/golf/", 10, 4, ""},
 		{"/moth/?name=sam", 10, 4, ""},
 		{"Sam Smith", 10, 4, ""},
