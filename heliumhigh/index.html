@@ -1753,15 +1753,16 @@ const Duet = (() => {
       const theirs = w.players[seat], mine = g.players[seat];
       for (const key of ['knocks', 'popped', 'out', 'lostAt', 'deathReason', 'heat', 'iceTimer', 'invuln', 'shoveShield', 'mercyTimer']) mine[key] = theirs[key];
       if (first) { Object.assign(mine, theirs); return; }
-      const at = (w.ack + w.age) & 0xffff;
-      const then = running && w.age < 60 && !theirs.popped && !theirs.out && history.find(h => h.step === at);
-      if (!then) {
-        // Nothing to compare with: waiting, falling or counting down. Head for the host's.
+      if (!running || theirs.popped || theirs.out) {
+        // Waiting, falling or counting down: nothing is being flown, so head for the host's.
         fix = { x: theirs.x - mine.x, y: theirs.y - mine.y };
         for (const key of ['vx', 'vy', 'buoyancy', 'angle', 'dyingTimer']) mine[key] = theirs[key];
         history = [];
         return;
       }
+      const at = (w.ack + w.age) & 0xffff;
+      const then = w.age < 60 && history.find(h => h.step === at);
+      if (!then) return; // only just started, or too long ago to know
       fix = { x: theirs.x - then.x, y: theirs.y - then.y };
       const off = { vx: theirs.vx - then.vx, vy: theirs.vy - then.vy, buoyancy: theirs.buoyancy - then.buoyancy };
       for (const key in off) {
