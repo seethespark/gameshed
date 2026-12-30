@@ -396,6 +396,7 @@ const SEA_ROUTE = { label: "Sea landing", attack: CONFIG.SEA_ATTACK };
      that must be held to use it at all. `heading` introduces the list of them in the side panel. Sea
      routes work the same way in every theatre.
    - `patience` (optional) is the round after which a Hard rival starts to tire of waiting.
+   - `escalationFrom` (optional) starts escalation earlier or later than the usual round.
    - `backdrop` is the map drawing, and `waters` the rivers and canals drawn over it.
    - `rule` is the theatre's own rule. `name`, `text` and `key` (how to read the map) tell the player about it,
      `status(state)` says how
@@ -792,6 +793,7 @@ const THEATRES = {
     startSupply: 40,
     capitalsToWin: 3,
     patience: 5,
+    escalationFrom: 7,
     rule: {
       name: "The monsoon",
       text: "Boats sail with the wind: east for a round, then west for a round. Hold any three capitals to win.",
@@ -826,85 +828,85 @@ const THEATRES = {
       champa: {
         name: "Champa", adjective: "Cham", colour: "#e4574f",
         motto: "Built in brick, still standing",
-        strength: "Master builders: forts rise one level each turn you hold the ground.",
-        catch: "Narrow valleys: your lands pay 10% less.",
-        mods: { income: 0.9, startSupply: 1, unitCost: 1, attack: 0.05, defence: 0.05, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        strength: "Master builders: forts rise one level each turn you hold the ground. +15% attack, +25% defence and units 10% cheaper.",
+        catch: "Narrow valleys: your lands pay 5% less.",
+        mods: { income: 0.95, startSupply: 1, unitCost: 0.9, attack: 0.15, defence: 0.25, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
         rules: { selfFortify: true },
         ai: { minWinChance: 0.55, aggression: 1.4, chokeValue: 1, counterValue: 1, capitalValue: 1.6, spearhead: 0, stackBefore: 3, fortify: 0.2 }
       },
       brunei: {
         name: "Brunei", adjective: "Brunei", colour: "#d9a441",
         motto: "The front door is a boat",
-        strength: "A town on the water: anyone landing on your lands from the sea faces 30% more defence.",
-        catch: "Building on stilts takes care: units cost 5% more.",
-        mods: { income: 1, startSupply: 1, unitCost: 1.05, attack: 0.05, defence: 0, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
-        rules: { stilts: 0.3 },
+        strength: "A town on the water: anyone landing on your lands from the sea faces 20% more defence.",
+        catch: "Building on stilts takes care: units cost 15% more.",
+        mods: { income: 1, startSupply: 1, unitCost: 1.15, attack: 0, defence: 0, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        rules: { stilts: 0.2 },
         ai: { minWinChance: 0.55, aggression: 1.3, chokeValue: 1, counterValue: 1.2, capitalValue: 1.6, spearhead: 0, stackBefore: 2, fortify: 0.3 }
       },
       majapahit: {
         name: "Majapahit", adjective: "Majapahit", colour: "#b07fe0",
         motto: "Why send one ship?",
-        strength: "Great fleet: up to 16 units can join one attack, instead of 12.",
-        catch: "New fleets take fitting out: new units can't move or attack on the turn they arrive.",
-        mods: { income: 1.05, startSupply: 1, unitCost: 1, attack: 0.05, defence: 0.05, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1, attackLimit: 16 },
-        rules: { slowDeploy: true },
+        strength: "Great fleet: up to 16 units can join one attack, instead of 12. +15% attack, +30% defence and units 10% cheaper.",
+        catch: "A wide realm is slow to pay: your lands pay 5% less.",
+        mods: { income: 0.95, startSupply: 1, unitCost: 0.9, attack: 0.15, defence: 0.3, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1, attackLimit: 16 },
+        rules: {},
         ai: { minWinChance: 0.55, aggression: 1.4, chokeValue: 1, counterValue: 1, capitalValue: 1.6, spearhead: 0, stackBefore: 6, fortify: 0.2 }
       },
       gowa: {
         name: "Gowa", adjective: "Gowa", colour: "#3fb59a",
         motto: "The sea is for everyone",
-        strength: "Open port: traders pay you 10 supply every time anyone attacks by sea.",
-        catch: "Fair prices: your lands pay 10% less.",
-        mods: { income: 0.9, startSupply: 1, unitCost: 1, attack: 0.05, defence: 0.05, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
-        rules: { openPort: 10 },
+        strength: "Open port: traders pay you 5 supply every time a rival attacks by sea.",
+        catch: "Welcoming, not warlike: your lands pay 15% less, units cost 10% more, −5% attack and −15% defence.",
+        mods: { income: 0.85, startSupply: 1, unitCost: 1.1, attack: -0.05, defence: -0.15, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        rules: { openPort: 5 },
         ai: { minWinChance: 0.55, aggression: 1.3, chokeValue: 1, counterValue: 1, capitalValue: 1.6, spearhead: 0, stackBefore: 3, fortify: 0.3 }
       },
       ternate: {
         name: "Ternate", adjective: "Ternate", colour: "#5b8def",
         motto: "Wind optional",
         strength: "War canoes: your paddlers can sail against the wind.",
-        catch: "A small island of cloves: units cost 10% more.",
-        mods: { income: 1, startSupply: 1, unitCost: 1.1, attack: 0.05, defence: 0.05, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        catch: "Canoes are small: no more than 8 units can join one attack, and units cost 15% more.",
+        mods: { income: 1, startSupply: 1, unitCost: 1.15, attack: 0, defence: 0, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1, attackLimit: 8 },
         rules: { paddles: true },
         ai: { minWinChance: 0.55, aggression: 1.4, chokeValue: 1, counterValue: 1, capitalValue: 1.6, spearhead: 0, stackBefore: 3, fortify: 0.2 }
       }
     },
+    // A ring of harbours, each with a neutral between it and the next, and each capital inland of its
+    // own. Every power is placed alike, and a capital is only reached through its harbour.
     territories: {
-      vijaya:      { name: "Vijaya",      x: 235, y: 95,  supply: 30, owner: "champa",    units: 8, capital: true, fort: 1 },
-      panduranga:  { name: "Panduranga",  x: 120, y: 210, supply: 10, owner: "champa",    units: 4 },
-      brunei:      { name: "Brunei",      x: 500, y: 240, supply: 30, owner: "brunei",    units: 8, capital: true, fort: 1 },
-      santubong:   { name: "Santubong",   x: 375, y: 325, supply: 10, owner: "brunei",    units: 4 },
-      trowulan:    { name: "Trowulan",    x: 420, y: 600, supply: 30, owner: "majapahit", units: 8, capital: true, fort: 1 },
-      tuban:       { name: "Tuban",       x: 290, y: 560, supply: 10, owner: "majapahit", units: 4 },
-      gowa:        { name: "Gowa",        x: 650, y: 500, supply: 30, owner: "gowa",      units: 8, capital: true, fort: 1 },
-      selayar:     { name: "Selayar",     x: 650, y: 625, supply: 10, owner: "gowa",      units: 4 },
-      ternate:     { name: "Ternate",     x: 890, y: 290, supply: 30, owner: "ternate",   units: 8, capital: true, fort: 1 },
-      halmahera:   { name: "Halmahera",   x: 900, y: 420, supply: 10, owner: "ternate",   units: 4 },
-      melaka:      { name: "Melaka",      x: 140, y: 380, supply: 20, owner: null,        units: 6 },
-      palembang:   { name: "Palembang",   x: 180, y: 485, supply: 15, owner: null,        units: 5 },
-      tondo:       { name: "Tondo",       x: 650, y: 100, supply: 20, owner: null,        units: 6 },
-      sulu:        { name: "Sulu",        x: 700, y: 250, supply: 15, owner: null,        units: 5 },
-      banjar:      { name: "Banjar",      x: 505, y: 430, supply: 15, owner: null,        units: 5 },
-      ambon:       { name: "Ambon",       x: 830, y: 545, supply: 15, owner: null,        units: 5 }
+      vijaya:      { name: "Vijaya",      x: 105, y: 105, supply: 30, owner: "champa",    units: 8, capital: true, fort: 1 },
+      panduranga:  { name: "Panduranga",  x: 215, y: 230, supply: 15, owner: "champa",    units: 5 },
+      brunei:      { name: "Brunei",      x: 590, y: 95,  supply: 30, owner: "brunei",    units: 8, capital: true, fort: 1 },
+      santubong:   { name: "Santubong",   x: 505, y: 230, supply: 15, owner: "brunei",    units: 5 },
+      ternate:     { name: "Ternate",     x: 895, y: 205, supply: 30, owner: "ternate",   units: 8, capital: true, fort: 1 },
+      halmahera:   { name: "Halmahera",   x: 860, y: 340, supply: 15, owner: "ternate",   units: 5 },
+      gowa:        { name: "Gowa",        x: 605, y: 625, supply: 30, owner: "gowa",      units: 8, capital: true, fort: 1 },
+      selayar:     { name: "Selayar",     x: 650, y: 500, supply: 15, owner: "gowa",      units: 5 },
+      trowulan:    { name: "Trowulan",    x: 195, y: 625, supply: 30, owner: "majapahit", units: 8, capital: true, fort: 1 },
+      tuban:       { name: "Tuban",       x: 285, y: 505, supply: 15, owner: "majapahit", units: 5 },
+      tondo:       { name: "Tondo",       x: 360, y: 135, supply: 20, owner: null,        units: 8, fort: 1 },
+      sulu:        { name: "Sulu",        x: 700, y: 250, supply: 20, owner: null,        units: 8, fort: 1 },
+      ambon:       { name: "Ambon",       x: 770, y: 485, supply: 20, owner: null,        units: 8, fort: 1 },
+      banjar:      { name: "Banjar",      x: 460, y: 440, supply: 20, owner: null,        units: 8, fort: 1 },
+      melaka:      { name: "Melaka",      x: 110, y: 385, supply: 20, owner: null,        units: 8, fort: 1 }
     },
     routes: [
-      ["vijaya", "panduranga"], ["brunei", "santubong"], ["trowulan", "tuban"], ["gowa", "selayar"],
-      ["ternate", "halmahera"], ["melaka", "palembang"], ["santubong", "banjar"],
-      ["panduranga", "melaka", "sea"], ["panduranga", "santubong", "sea"], ["vijaya", "brunei", "sea"],
-      ["vijaya", "tondo", "sea"], ["brunei", "tondo", "sea"], ["brunei", "sulu", "sea"],
-      ["melaka", "santubong", "sea"], ["palembang", "tuban", "sea"], ["palembang", "banjar", "sea"],
-      ["trowulan", "banjar", "sea"], ["trowulan", "selayar", "sea"], ["banjar", "gowa", "sea"],
-      ["gowa", "sulu", "sea"], ["gowa", "ambon", "sea"], ["selayar", "ambon", "sea"],
-      ["sulu", "ternate", "sea"], ["tondo", "ternate", "sea"], ["ambon", "halmahera", "sea"]
+      ["vijaya", "panduranga"], ["brunei", "santubong"], ["ternate", "halmahera"], ["gowa", "selayar"],
+      ["trowulan", "tuban"],
+      ["panduranga", "tondo", "sea"], ["tondo", "santubong", "sea"],
+      ["santubong", "sulu", "sea"], ["sulu", "halmahera", "sea"],
+      ["halmahera", "ambon", "sea"], ["ambon", "selayar", "sea"],
+      ["selayar", "banjar", "sea"], ["banjar", "tuban", "sea"],
+      ["tuban", "melaka", "sea"], ["melaka", "panduranga", "sea"]
     ],
     backdrop: [
-      "M-400 -400H300C310 0 270 60 290 120C270 200 200 260 120 260C90 290 120 330 100 300C40 200 -100 150 -400 160Z",
-      "M80 340C160 380 260 470 240 510C200 540 120 450 80 390Z",
-      "M360 290C420 230 480 190 540 210C590 260 560 340 570 400C560 470 500 480 450 440C380 420 330 350 360 290Z",
-      "M260 570C330 550 420 580 490 610C470 650 380 640 270 600Z",
-      "M620 420C660 400 720 410 690 440C650 450 680 470 700 490C690 540 660 520 650 540C630 600 610 540 620 500Z",
-      "M870 250C900 240 920 260 900 290C950 350 930 400 940 450C900 460 860 440 890 400C860 370 900 340 860 320Z",
-      "M590 40C650 20 700 80 690 130C650 160 630 120 600 110Z"
+      "M-400 -400H200C210 0 150 60 230 130C300 200 290 270 210 290C140 280 160 190 90 170C40 150 -100 140 -400 150Z",
+      "M55 340C120 330 170 390 160 430C130 460 70 430 55 390Z",
+      "M450 200C500 150 590 190 570 260C540 330 540 390 510 470C450 520 400 470 420 390C430 300 420 250 450 200Z",
+      "M150 480C230 470 350 500 360 540C300 580 200 540 140 520Z",
+      "M620 460C680 440 710 480 670 520C690 560 650 580 650 640C620 660 600 590 620 540Z",
+      "M850 290C900 280 920 320 880 345C940 390 910 430 930 450C890 470 860 420 880 390C830 380 860 340 850 290Z",
+      "M320 90C370 60 420 110 390 170C350 190 310 140 320 90Z"
     ]
   }
 };
@@ -975,6 +977,8 @@ const Rules = (() => {
   // The round in which a nation next has a turn.
   const nextTurn = (state, nation) =>
     state.round + (state.order.indexOf(nation) > state.order.indexOf(state.turn) ? 0 : 1);
+
+  const escalationFrom = state => theatreOf(state).escalationFrom || CONFIG.ESCALATION_FROM;
 
   const attackLimit = (state, id) => modsOf(state, id).attackLimit || CONFIG.ATTACK_LIMIT;
 
@@ -1138,9 +1142,8 @@ const Rules = (() => {
     }
     const route = neighbours(state, from).find(n => n.id === to);
     if (route && !(route.sea && rulesOf(state, id).canoes)) add(attack, route.label, route.attack);
-    if (state.round > CONFIG.ESCALATION_FROM) {
-      add(attack, 'Escalation', (state.round - CONFIG.ESCALATION_FROM) * CONFIG.ESCALATION_STEP);
-    }
+    const late = state.round - escalationFrom(state);
+    if (late > 0) add(attack, 'Escalation', late * CONFIG.ESCALATION_STEP);
 
     if (defender) add(defence, `${nationOf(state, defender).adjective} defence`, modsOf(state, defender).defence);
     if (target.fort) {
@@ -1522,7 +1525,7 @@ const Rules = (() => {
 
   return {
     create, links, usable, neighbours, approaches, nextTurn, attackLimit, victorious, capitals, unitCost, income,
-    check, apply, targets, modifiers, forecast, forecastBattle, odds, hits, save, load
+    check, apply, targets, modifiers, escalationFrom, forecast, forecastBattle, odds, hits, save, load
   };
 })();
 
@@ -1677,7 +1680,7 @@ const AI = (() => {
     const target = landOf(state, to);
     if (target.owner && target.takenAt > state.factions[me].prevTurnAt) need -= 0.04 * weights.counterValue;
     if (weights.spearhead && onLine(state, me, from, to)) need -= 0.03 * weights.spearhead;
-    need -= Math.max(0, state.round - CONFIG.ESCALATION_FROM + 4) * 0.02;
+    need -= Math.max(0, state.round - Rules.escalationFrom(state) + 4) * 0.02;
     // A shot at ending the war is worth long odds.
     if (wins(state, me, to)) need = Math.min(need, 0.4);
     return clamp(need, 0.35, 0.95);
@@ -1707,7 +1710,7 @@ const AI = (() => {
           if (o.win < need && !waves) continue;
           const decisive = wins(state, me, to);
           if (weights.stackBefore && count < weights.stackBefore && !decisive
-            && state.round <= CONFIG.ESCALATION_FROM) continue;
+            && state.round <= Rules.escalationFrom(state)) continue;
           const value = prize(state, from, to, me, leader);
           let score = weights.aggression * value * o.win;
           score += (target.units - o.defendersLeft) * 0.25 - (count - o.attackersLeft) * 0.25;
@@ -1859,7 +1862,7 @@ const AI = (() => {
     const weights = nationOf(state, me).ai;
     const o = Rules.forecastBattle(state);
     const capital = Rules.capitals(state).some(c => c.id === state.battle.to);
-    const need = weights.minWinChance * (capital ? 0.45 : 0.65) - (state.round > CONFIG.ESCALATION_FROM ? 0.1 : 0);
+    const need = weights.minWinChance * (capital ? 0.45 : 0.65) - (state.round > Rules.escalationFrom(state) ? 0.1 : 0);
     const bleeding = o.attackerLosses > o.defenderLosses * 1.5 && o.win < weights.minWinChance;
     return { type: 'battle', choice: o.win >= need && !bleeding ? 'press' : 'withdraw' };
   }
