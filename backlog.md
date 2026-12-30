@@ -13,28 +13,23 @@ Agent drafts the assessment against the Children's code, a child's privacy page 
 
 Needed before accounts go live, not before they are built. The always-on VM is one choice, with backups to arrange. Then measure how long the first request takes, and settle who runs migrations.
 
-### GS6 Sign up and sign in with email
-**Status:** in review · **Size:** L · **Plan:** stage 2 · **For:** agent.claude.opus · **Branch:** `feat/gs6-sign-in`
-
-Accounts, sessions and password sign-in, starting from `plinth`'s `identity` and `account` (raising its 8-character minimum to 15): sign up, verify, sign in, reset, change password, sign out, delete account. Breached-password check, rate limits, origin checks, nickname rules, email sending from `gameshed.fun`. Email goes through Postmark, starting from `plinth`'s `email`, with tracking off. **Needs from Nick, before it goes live:** a Postmark server for Game Shed, `gameshed.fun` verified as a sending domain, and its data processing agreement signed. Drawn as part of the shed, not as a bolted-on form.
-
 ### GS39 Delete what has had its time
-**Status:** todo · **Size:** S · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.sonnet
+**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
 
 A daily job for the limits in `docs/data-design.md` that signing in doesn't already see to: sign-in events and email records at 90 days, accounts never confirmed at 7 days, and accounts unused for a year, after a warning by email. Proved with a clock that can be moved. Must run before accounts go live.
 
 ### GS7 Google sign-in
-**Status:** todo · **Size:** S · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.sonnet
+**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
 
 Copied from `plinth`: PKCE, state and nonce, matched on Google's subject, with safe linking to an existing account. The button is hidden until the credentials are set. **Needs from Nick:** a Google OAuth client.
 
 ### GS8 Families and children's logins
-**Status:** todo · **Size:** L · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.opus
+**Status:** todo · **Size:** L · **Plan:** stage 2 · **For:** agent.claude.opus
 
 The `child` sign-in method, guardianship, the parent's page and the generated passphrase (`spec.md` §3).
 
 ### GS9 Roles, passkeys and the admin area
-**Status:** todo · **Size:** L · **Plan:** stage 2 · **Waiting:** GS6 · **For:** agent.claude.opus
+**Status:** todo · **Size:** L · **Plan:** stage 2 · **For:** agent.claude.opus
 
 Roles, starting from `plinth`'s `rbac`, with an allow and deny test for every route; the bootstrap command; passkeys required for administrators, and again after 12 hours; the `/admin` frame with Accounts, Roles, Settings and Audit.
 
@@ -69,7 +64,7 @@ Everything in `spec.md` §7, on one page per game and one overview.
 Five faces and a comment; faces only for children; the admin page.
 
 ### GS16 Votes, and a shelf for any number of games
-**Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS6 · **For:** agent.claude.sonnet
+**Status:** todo · **Size:** M · **Plan:** stage 4 · **For:** agent.claude.sonnet
 
 Stars and ordering, and the shed's inside redrawn so that 1 to 30 games fit in any order with the slate always there.
 

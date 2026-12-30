@@ -9,7 +9,7 @@ const { test, expect } = require('@playwright/test');
 
 const root = path.join(__dirname, '..', '..');
 const url = process.env.E2E_DATABASE_URL;
-const port = 8124;
+const port = Number(process.env.E2E_PORT || 8123) + 1;
 const base = `http://localhost:${port}`;
 const password = 'purple kettle on the third';
 

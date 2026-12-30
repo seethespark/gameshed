@@ -1,6 +1,27 @@
 # gameshed
 
-A collection of games, one per folder.
+A collection of games, one per folder, live at [gameshed.fun](https://gameshed.fun).
+
+## Nick: what needs you
+
+Agents keep this list up to date. Nothing here stops the building, only the going live.
+
+**Before anyone can have an account**
+
+1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
+2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
+3. **Database (GS38):** choose where PostgreSQL 18 runs in production.
+4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
+
+**On your machine,** when convenient. `intent.md` and `notes.md` are only on bear, and it is behind `main`:
+
+```sh
+git stash push README.md tacticalcommand/SPEC.md   # old copies of changes already on GitHub
+git add intent.md notes.md && git commit -m "Add intent and notes"
+git pull --no-rebase && git push
+```
+
+**Small things:** delete the branch `spike/gs3-throwaway`; decide on GSB1 in `bugs.md`.
 
 ## Play
 
@@ -46,7 +67,7 @@ A change takes up to a minute to reach the site. It can't be turned on in produc
 ## Games
 
 - [Helium High](heliumhigh/): eat balloons, stay airborne, don't fly too close to the sun. [Spec](heliumhigh/SPEC.md)
-- [Theatre Command](theatrecommand/): pick a nation, read the odds, take every enemy capital. [Spec](theatrecommand/SPEC.md)
+- [Tactical Command](tacticalcommand/): pick a nation, read the odds, take every enemy capital. [Spec](tacticalcommand/SPEC.md)
 - [Moth to a Flame](mothtoaflame/): lead a moth through a dark house using only the lights. [Spec](mothtoaflame/SPEC.md)
 - [Shed Golf](shedgolf/): nine holes of crazy golf, built from junk. [Spec](shedgolf/SPEC.md)
 - [Duck Face](duckface/): make a duck out of scraps before the clock runs out, and convince the judge. [Spec](duckface/SPEC.md)
@@ -67,4 +88,4 @@ Deployments include only those two files, so a game with separate images or scri
 
 ## Deploy
 
-`vercel.json` deploys the Go server to Vercel. Run `vercel` for a preview, or `vercel --prod` to go live.
+Work is merged to `main` by pull request. Merging `main` into the `vercel` branch puts it live. Every other branch gets a preview.

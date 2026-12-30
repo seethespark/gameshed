@@ -1,4 +1,4 @@
-# Theatre Command: game spec
+# Tactical Command: game spec
 
 A turn-based strategy game on a small map of connected territories. Pick a theatre, pick a nation, and take every enemy capital.
 Original brief: [PROMPT.md](PROMPT.md). Deliverable: a single `index.html` with no dependencies.
