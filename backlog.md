@@ -74,9 +74,9 @@ Everything in `spec.md` §7, on one page per game and one overview. **To check:*
 Built to `specs/feedback.md`. **To check:** open `feature.feedback` at `/admin/gates`, send a face in a game and on the shed, and read it at `/admin/feedback`.
 
 ### GS16 Votes, and a shelf for any number of games
-**Status:** todo · **Size:** M · **Plan:** stage 4 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 
-Stars and ordering, and the shed's inside redrawn so that 1 to 30 games fit in any order with the slate always there.
+Built to `specs/shelf.md`. The shelf holds any number of games and scrolls from six. **To check:** open `feature.votes` at `/admin/gates`, star a game, and see the count at `/admin/feedback`.
 
 ### GS17 Insights API
 **Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS13, GS15 · **For:** agent.claude.opus

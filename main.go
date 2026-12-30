@@ -54,6 +54,8 @@ import (
 	"gameshed/internal/tidy"
 	"gameshed/internal/usage"
 	played "gameshed/internal/usage/pg"
+	"gameshed/internal/votes"
+	starred "gameshed/internal/votes/pg"
 )
 
 // builtIn holds every game's page and shelf drawing, so a deployed binary needs
@@ -95,7 +97,8 @@ func main() {
 		log.Fatal(messages.ForError(err))
 	}
 	if d != nil {
-		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage, d.feedback}
+		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage, d.feedback, d.votes}
+		o.Stars = d.votes.Service
 		o.Script = usage.Script
 		o.Gates, o.Viewer = d.gates, d.viewer
 		o.Always = []site.Pages{d.tidy} // whether or not collecting is on
@@ -136,6 +139,7 @@ type database struct {
 	tidy    *tidy.Route
 
 	feedback *feedback.Web
+	votes    *votes.Web
 }
 
 // connect sets up what needs a database, or returns nil without one.
@@ -188,7 +192,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 	for _, g := range found {
 		doors.Declared = append(doors.Declared, gate.Declaration{Key: gate.GameKey(g.Folder), Title: g.Title, Open: g.Released})
 	}
-	doors.Declared = append(doors.Declared, gate.Declaration{Key: rooms.Gate}, gate.Declaration{Key: feedback.Gate})
+	doors.Declared = append(doors.Declared, gate.Declaration{Key: rooms.Gate}, gate.Declaration{Key: feedback.Gate}, gate.Declaration{Key: votes.Gate})
 	collecting := collect.NewGate(live, ready)
 	granted := rbac.NewService(admin.Roles(), roles.New(pool))
 	seats := roomstore.New(pool)
@@ -202,6 +206,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		},
 		Admins: func(ctx context.Context) ([]ids.UUID, error) { return granted.HoldersOf(ctx, admin.ConcernsManage) },
 	}
+	stars := &votes.Service{Store: starred.New(pool), Now: time.Now}
 	daily := &tidy.Job{Pool: pool, Accounts: people, Tables: migrations.Tables, Collecting: collecting.Allowed, Usage: counted.Tidy, Feedback: told.Scrub,
 		Quiet: &mail.Sender{Settings: live, Development: env.Development()}}
 	var joining *members.Pages
@@ -217,6 +222,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		Gates:    doors,
 		Usage:    counted,
 		Feedback: told,
+		Stars:    stars,
 		Fixed:    []string{collect.Key},
 	})
 	joining = members.New(members.Pages{
@@ -234,6 +240,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		HasAdmin:    looking.HasAny,
 		Played:      counted.Of,
 		Feedback:    told,
+		Stars:       stars,
 		Secure:      hosted,
 		BehindProxy: hosted,
 		Address:     sender.Address,
@@ -302,7 +309,23 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 			return err == nil && doors.For(r.Context(), v)(feedback.Gate, false).Answer == gate.Open
 		},
 	})
-	return &database{feedback: listening, collect: collecting, gates: doors,
+	voting := votes.NewWeb(votes.Web{Service: stars, Limits: limits, Who: joining.Seen,
+		May: func(r *http.Request, game string, on bool) bool {
+			v, err := viewer(r)
+			if err != nil {
+				return false
+			}
+			answer := doors.For(r.Context(), v)
+			if answer(votes.Gate, false).Answer != gate.Open {
+				return false
+			}
+			// Only a game there is, and to give a star, one they can play.
+			return slices.ContainsFunc(found, func(g site.Game) bool {
+				return g.Folder == game && (!on || answer(gate.GameKey(g.Folder), g.Released).Answer == gate.Open)
+			})
+		},
+	})
+	return &database{votes: voting, feedback: listening, collect: collecting, gates: doors,
 		viewer:  viewer,
 		members: joining, admin: looking, rooms: playing, usage: measured,
 		tidy: &tidy.Route{Job: daily, Secret: func(ctx context.Context) string {

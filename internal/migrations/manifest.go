@@ -43,6 +43,7 @@ var Tables = []db.Table{
 	{Name: "game_feedback", Class: db.Record, Kept: "the job's feedback step removes comments after two years. The face stays"},
 	{Name: "concern", Class: db.Record, Gone: "resolved_at < $1::timestamptz - interval '2 years'"},
 	{Name: "concern_player", Class: db.Record, Kept: "goes with its concern"},
+	{Name: "game_vote", Class: db.Entity, Kept: withAccount},
 }
 
 const (

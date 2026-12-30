@@ -111,3 +111,5 @@ don't open to the public until GS4 is accepted.**
   With shared ones, a preview could have read live records, and resetting its password would have locked the live site out. `make migrate`
   refuses a database set up for another environment.
 - **2026-12-30** GS45: the multiplayer server asks GitHub for changes instead of being told, so it holds no secret and GitHub has no way in.
+- **2026-12-30** GS16 (PR 39) built by an agent, reviewed and merged with its table. With stars showing, shelves are taller and scroll from
+  three games. The order is read once a minute; if it can't be, the shelf keeps its default order.
