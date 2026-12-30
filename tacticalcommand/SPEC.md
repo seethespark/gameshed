@@ -154,4 +154,36 @@ The AI moves along rivers, counts the crossing penalty in its own odds, and coun
 
 `node tacticalcommand/test/run.js` prints these and checks them. At Medium, with the AI on all sides, each nation must win 22% to 45% and under 5% of games may be unfinished at round 60. The fixed simple player must win less often at each harder level.
 
-MEASURED
+Win rate of the simple player against two AI rivals (1500 games at Easy and Medium, 200 at Hard):
+
+| Theatre | Nation | Easy | Medium | Hard |
+|---|---|---|---|---|
+| Europe | Britain | 52% | 39% | 26% |
+| Europe | Germany | 61% | 34% | 24% |
+| Europe | France | 67% | 39% | 22% |
+| Middle East | Egypt | 63% | 40% | 29% |
+| Middle East | Babylon | 67% | 25% | 19% |
+| Middle East | Persia | 64% | 22% | 10% |
+| Central Africa | Kongo | 39% | 24% | 4% |
+| Central Africa | Luba | 76% | 43% | 23% |
+| Central Africa | Lunda | 53% | 46% | 35% |
+
+A game still going at round 60 is not a win. That is 204 of 1500 for Britain at Medium and 224 for Egypt.
+
+Wins with the AI on all sides (1500 games at Easy and Medium, 300 at Hard), nations in the order above:
+
+| Theatre | Level | Wins | Unfinished at round 60 | Average rounds |
+|---|---|---|---|---|
+| Europe | Easy | 35, 49, 16% | 0% | 10 |
+| Europe | Medium | 44, 27, 26% | 3.6% | 13 |
+| Europe | Hard | 16, 32, 44% | 7.7% | 18 |
+| Middle East | Easy | 40, 37, 24% | 0% | 11 |
+| Middle East | Medium | 36, 36, 27% | 1.1% | 11 |
+| Middle East | Hard | 27, 57, 12% | 4.3% | 14 |
+| Central Africa | Easy | 16, 55, 30% | 0% | 11 |
+| Central Africa | Medium | 32, 40, 24% | 3.9% | 12 |
+| Central Africa | Hard | 31, 51, 10% | 8.0% | 16 |
+
+Balance holds at Medium, which is what it was tuned for. It does not hold at Easy or Hard: Lunda, Babylon and Kongo are the far ends.
+
+**Impatience at Hard.** Careful rivals can wait for ever. After round 6 (8 in Central Africa, set by the theatre's `patience`) each further round makes an attack worth more to a Hard AI.
