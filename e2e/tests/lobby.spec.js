@@ -10,7 +10,7 @@ const SOURCE = fs.readFileSync(path.join(__dirname, '../../internal/multiplayer/
 const PAGE = `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Test game</title><style>body{margin:0;min-height:100vh;background:#0d1b20;color:#eee;font:16px sans-serif}button{color:red;font-size:40px}</style></head><body>
 <button id="play">Play with friends</button>
-<script>window.Shed = { ready: Promise.resolve(), can: () => true }; window.keys = []; addEventListener('keydown', e => { keys.push(e.key); e.preventDefault(); });</script>
+<script>window.concerns = []; window.Shed = { ready: Promise.resolve(), can: () => true, concern: a => concerns.push(a.room) }; window.keys = []; addEventListener('keydown', e => { keys.push(e.key); e.preventDefault(); });</script>
 <script src="/lib/multiplayer.js"></script>
 <script>
   window.log = [];
@@ -103,6 +103,9 @@ test('make a game, let a friend in, play, and put them out, all by keyboard', as
   await expect(waiting.getByText('Sam (you)')).toBeVisible();
   await expect(waiting.getByText('Only let in people you know.')).toBeVisible();
 
+  await waiting.getByRole('button', { name: 'Something’s wrong' }).click();
+  expect(await page.evaluate(() => window.concerns)).toEqual([CODE]);
+
   world.room.asking = [{ id: 'a', nickname: WIDE }];
   const letIn = waiting.getByRole('button', { name: `Let ${WIDE} in` });
   await expect(letIn).toBeVisible();
@@ -137,6 +140,8 @@ test('make a game, let a friend in, play, and put them out, all by keyboard', as
   await page.keyboard.press('Enter');
   const list = dialog(page, 'Players');
   await expect(list.getByRole('listitem')).toHaveCount(3);
+  await list.getByRole('button', { name: 'Something’s wrong' }).click();
+  expect(await page.evaluate(() => window.concerns)).toEqual([CODE, CODE]);
   await list.getByRole('button', { name: 'Remove Bo' }).focus();
   await page.keyboard.press('Enter');
   await expect(list.getByText('Remove Bo from this game?')).toBeVisible();

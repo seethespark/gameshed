@@ -89,8 +89,8 @@ button by the line opens a list of nicknames, and the maker has **Remove** besid
 `POST /play/rooms/{code}/remove` with `{"seat": n}`, then the message `remove` (type 10, the low 4 bits the seat, no body). The
 service ignores a seat it has never seen, so it is said again after a reconnection, and if that seat then connects, until the players
 list shows them gone. The one put out gets `bye` `left`, is shown "You’ve left this game."
-and the game hears `over('left')`. To everybody else their state is simply `'left'`. The list leaves room for one more button, for
-"Something's wrong" (GS37).
+and the game hears `over('left')`. To everybody else their state is simply `'left'`. **Something's wrong** (`specs/feedback.md`) is in the list,
+and on the waiting screens: it calls `Shed.concern({ room: code })`.
 
 If a game ends for any other reason than `leave()`, the library says why, with an **OK** button, and the game hears `over`.
 

@@ -61,6 +61,7 @@
     removeYes: 'Yes, remove',
     removeNo: 'No, keep them',
     ok: 'OK',
+    wrong: 'Something’s wrong',
     allGone: 'Everyone else has left. Close this and make a new game.',
     end_gone: 'That game has finished.',
     end_refused: 'You can’t play in that game now. You may have it open somewhere else.',
@@ -798,6 +799,8 @@
       again() { env.setHash(code ? '#room=' + code : ''); begin(); },
       reconnect() { seated?.reconnect(); },
       close: () => finish(null),
+      // The shared script's form for telling a grown-up (specs/feedback.md), about this room.
+      concern: env.concern && (() => env.concern(code)),
       remove(seat) {
         seated?.remove(seat, (status, body) => {
           if (status !== 200) view.problem(body.message || WORDS.noNews);
@@ -1097,6 +1100,7 @@
         if (root.reportError) root.reportError(e); else root.setTimeout(() => { throw e; });
       },
       ready: () => shed.ready || Promise.resolve(),
+      concern: shed.concern && (code => shed.concern({ room: code })),
       can: name => !!shed.can?.(name),
     };
     env.view = actions => view(root, actions);
@@ -1185,10 +1189,11 @@
     const who = button(WORDS.playersButton, () => openPlayers(), { 'aria-haspopup': 'dialog' });
     const line = el('div', { class: 'line', hidden: '' }, lineText, lineButton, who);
 
-    // The list of players, during a game. `more` is for a later button (GS37).
+    // The list of players, during a game.
     const names = el('ul');
     const problem = el('p', { role: 'alert' });
-    const more = el('div', { class: 'row', 'data-more': '' });
+    const wrong = () => actions.concern && button(WORDS.wrong, () => actions.concern());
+    const more = el('div', { class: 'row' }, wrong());
     const playersTitle = el('h2', { id: 'players', tabindex: '-1', text: WORDS.playersTitle });
     const list_ = el('dialog', { 'aria-labelledby': 'players' },
       el('header', null, playersTitle, button('✕', () => closePlayers(), { 'aria-label': WORDS.close })), names, problem, more);
@@ -1272,7 +1277,8 @@
       const trouble = el('p');
       const retry = button(WORDS.again, () => actions.reconnect());
       body.append(el('p', { text: WORDS.send }), input, el('div', { class: 'row' }, copy, share), note,
-        el('h3', { text: WORDS.who }), seats, askers, el('p', { class: 'note', text: WORDS.known }), trouble, retry);
+        el('h3', { text: WORDS.who }), seats, askers, el('p', { class: 'note', text: WORDS.known }), trouble, retry,
+        el('div', { class: 'row' }, wrong()));
       let asked = new Set(), ready = null, last = null;
       const draw = s => {
         last = s;
@@ -1328,7 +1334,8 @@
       join: () => [WORDS.joinTitle, () => body.append(el('p', { text: WORDS.joinWhy }),
         el('div', { class: 'row' }, button(WORDS.ask, () => actions.ask(), { class: 'main' })),
         el('p', { class: 'note', text: WORDS.known }))],
-      asked: s => [WORDS.askedTitle, () => body.append(el('p', { text: say('asked', { name: s.name }), role: 'status' }))],
+      asked: s => [WORDS.askedTitle, () => body.append(el('p', { text: say('asked', { name: s.name }), role: 'status' }),
+        el('div', { class: 'row' }, wrong()))],
       signedOut: () => [WORDS.signedOutTitle, () => body.append(el('p', { text: WORDS.signedOut }),
         el('div', { class: 'row' },
           el('a', { class: 'button main', href: '/sign-in', target: '_blank', rel: 'noopener', text: WORDS.signIn }),

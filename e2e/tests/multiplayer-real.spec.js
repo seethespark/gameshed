@@ -238,6 +238,16 @@ test.describe('playing together', () => {
       expect(kept).not.toMatch(/Otter|Heron/);
     }
 
+    // Telling a grown-up opens the shed's form over the list of players, with the room.
+    await sam.getByRole('button', { name: 'Players' }).click();
+    await sam.getByRole('button', { name: 'Something’s wrong' }).click();
+    const form = sam.frameLocator('[data-shed-dialog] iframe');
+    await expect(form.getByRole('heading').first()).toBeVisible();
+    expect(await sam.locator('[data-shed-dialog] iframe').getAttribute('src')).toBe(`/concern?room=${code}`);
+    await sam.keyboard.press('Escape');
+    await expect(sam.locator('[data-shed-dialog]')).toHaveCount(0);
+    await sam.getByRole('dialog', { name: 'Players' }).getByRole('button', { name: 'Close' }).click();
+
     if (canRemove) {
       await sam.getByRole('button', { name: 'Players' }).click();
       await sam.getByRole('button', { name: 'Remove Heron' }).click();
