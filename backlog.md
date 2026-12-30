@@ -11,7 +11,7 @@ Agent drafts the assessment against the Children's code, a child's privacy page 
 ### GS38 The production database
 **Status:** in progress · **Size:** S · **Plan:** stage 1 · **For:** person
 
-Nick has one, on his own server. The agent's workspace can't reach it, so `make production` runs on bear (README). Then: backups, encrypted and kept 30 days at most; how long a first request takes from Vercel; and who runs `make production` after a deployment that brings a migration.
+Set up on 30 December 2026: the live site connects, finds every migration applied and collects nothing. **Left:** production-only variables, `gameshed.fun` as the main address, backups (encrypted, 30 days at most), how long a first request takes, and who runs `make production` after a deployment that brings a migration. Until it is run the games are unaffected, but accounts stop.
 
 ### GS39 Delete what has had its time
 **Status:** built · **Size:** S · **Plan:** stage 2 · **For:** person

@@ -90,3 +90,5 @@ don't open to the public until GS4 is accepted.**
   because the service would take the newcomer for whoever left. An export of somebody's data doesn't list their rooms yet: added to GS4.
 - **2026-12-30** GS36 drafted by an agent (PR 30). Three findings change the plan: the Act probably applies from accounts, not only
   multiplayer; a nickname that changes freely could carry messages (GS42); and people without an account must be able to report (GS43).
+- **2026-12-30** GS38: Nick set up the live database. Checked from outside: the server connects with no warning, every game serves, and
+  `/join` and `/play/rooms` don't exist, so nothing is collected.
