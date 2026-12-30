@@ -262,7 +262,8 @@ The shelf must therefore work for any number of games, in any order, with the sl
 The **multiplayer service** has its own spec, `multiplayer/SPEC.md`, with the messages byte by byte. These rules shape it:
 
 - **Signed-in players only.** The web server records each room, so it knows who made it before issuing a ticket.
-- **The Online Safety Act probably applies** once this opens. Its risk assessments are done first (GS36).
+- **The Online Safety Act probably applies** from the day accounts open, as families already see each other's nicknames. Its risk
+  assessments (GS36), the terms and a way to report (GS37, GS43) are done first.
 - **Friends only.** Rooms are never listed and there is no matching with strangers. You send friends a link, and **the
   person who made the room lets each one in** by nickname, so a link that gets passed on doesn't admit a stranger.
 - **Who can play with friends:** anyone 13 or over. A child under 13 can once their parent agrees; until then, only
