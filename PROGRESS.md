@@ -107,3 +107,5 @@ don't open to the public until GS4 is accepted.**
   after it is dealt with.
 - **2026-12-30** GS22 (PR 37) built by an agent, reviewed and merged. Somebody joining isn't told whose game it is until they have asked, as
   the server tells a stranger nothing. Reconnections that succeed aren't counted anywhere yet, so half its success signal waits for GS17.
+- **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
+  Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
