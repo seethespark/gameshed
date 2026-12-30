@@ -104,7 +104,8 @@ func parse(body []byte) (Claims, bool) {
 		if len(rest) < 1 || len(rest)-1 < int(rest[0]) {
 			return Claims{}, false
 		}
-		*field, rest = string(rest[1:1+rest[0]]), rest[1+int(rest[0]):]
+		end := 1 + int(rest[0]) // as an int: 1+255 is nothing in a byte
+		*field, rest = string(rest[1:end]), rest[end:]
 	}
 	return c, len(rest) == 0 && c.Valid()
 }

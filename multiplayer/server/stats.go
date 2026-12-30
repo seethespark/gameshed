@@ -16,7 +16,7 @@ type stats struct {
 }
 
 func bucketOf(d time.Duration) int {
-	us := uint64(max(d.Microseconds(), 0))
+	us := uint64((max(d, 0) + time.Microsecond - 1) / time.Microsecond) // rounded up, so that a bucket never understates
 	if us < 4 {
 		return int(us)
 	}
