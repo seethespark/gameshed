@@ -92,6 +92,7 @@ button.quiet { min-height: 32px; padding: 4px 10px; color: var(--muted); }
 .nation { justify-content: flex-start; gap: 8px; }
 .nation-name { display: flex !important; align-items: center; gap: 8px; font-size: 1.15rem; font-weight: 650; }
 .swatch { display: inline-block !important; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.badge { width: 22px; height: 22px; flex: none; vertical-align: -5px; margin-right: 4px; }
 .motto { color: var(--muted); font-style: italic; }
 .nation .stats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
 .stats span { border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; font-size: 0.82rem; }
@@ -160,6 +161,7 @@ button.second { background: var(--panel); border-color: #3b5a65; color: var(--te
 .count-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 8px; align-items: center; }
 .count-row input { width: 100%; accent-color: var(--text); min-height: 32px; }
 .odds { font-size: 1.05rem; font-weight: 650; }
+.rule-note { margin: 0; font-size: 0.85rem; color: var(--amber); }
 .mods { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 0.85rem; }
 .mods h4 { margin: 0 0 2px; font-size: 0.85rem; }
 .mods ul { margin: 0; padding: 0; list-style: none; color: var(--muted); }
@@ -169,6 +171,7 @@ button.second { background: var(--panel); border-color: #3b5a65; color: var(--te
 .standings th:first-child, .standings td:first-child { text-align: left; }
 .standings thead th { color: var(--muted); }
 .standings .swatch { margin-right: 6px; }
+.standings .badge { width: 20px; height: 20px; }
 .standings .out { color: var(--muted); text-decoration: line-through; }
 
 .log { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; max-height: 280px; overflow-y: auto; }
@@ -215,7 +218,7 @@ dialog ul { padding-left: 20px; }
   <div class="start-inner">
     <header class="start-head">
       <h1 id="start-title" tabindex="-1">Tactical Command</h1>
-      <p class="pitch">Pick a nation, read the odds and take every enemy capital.</p>
+      <p class="pitch">Pick a nation, read the odds and take the capitals.</p>
     </header>
 
     <div id="carry-on" class="carry-on" hidden>
@@ -245,7 +248,7 @@ dialog ul { padding-left: 20px; }
         <li>Manoeuvre: select a territory, then a connected one to move or attack. One unit always stays behind, and up to 12 can join an attack.</li>
         <li>Check the forecast before you commit. Every modifier is listed.</li>
         <li>End the turn and watch your rivals move.</li>
-        <li>Win by holding every enemy capital at once.</li>
+        <li>Win by holding every enemy capital at once. In South East Asia, any three capitals will do.</li>
       </ol>
     </details>
 
@@ -596,8 +599,8 @@ const THEATRES = {
         name: "Kongo", adjective: "Kongo", colour: "#e4574f",
         motto: "Everything comes to Mbanza",
         strength: "15% more supply from tribute and shell money. +15% attack, +20% defence and units 5% cheaper.",
-        catch: "Tribute takes time to arrive: you start with 20% less supply.",
-        mods: { income: 1.15, startSupply: 0.8, unitCost: 0.95, attack: 0.15, defence: 0.2, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        catch: "Tribute takes time to arrive: you start with 5% less supply.",
+        mods: { income: 1.15, startSupply: 0.95, unitCost: 0.95, attack: 0.15, defence: 0.2, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
         rules: {},
         ai: { minWinChance: 0.4, aggression: 0.7, chokeValue: 1.05, counterValue: 1, capitalValue: 1.5, spearhead: 0, stackBefore: 6, fortify: 0.3 }
       },
@@ -653,6 +656,7 @@ const THEATRES = {
     name: "Americas", locked: false,
     blurb: "Two oceans to watch at once.",
     startSupply: 40,
+    patience: 10,
     rule: {
       name: "Two oceans",
       text: "Hold a harbour on both oceans and you earn 20 more supply a turn and attack 15% harder.",
@@ -725,27 +729,27 @@ const THEATRES = {
         name: "Mexica", adjective: "Mexica", colour: "#3fb59a",
         badge: "X",
         motto: "Floating gardens, firm accounts",
-        strength: "Tribute: a land you take pays twice its supply at once. You may know the Mexica as the Aztecs.",
+        strength: "Tribute: a land you take pays twice its supply at once. +5% attack and +10% defence. You may know the Mexica as the Aztecs.",
         catch: "The city lives on tribute: your lands pay 10% less each turn.",
-        mods: { income: 0.9, startSupply: 1, unitCost: 1, attack: 0.05, defence: 0, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        mods: { income: 0.9, startSupply: 1, unitCost: 1, attack: 0.05, defence: 0.1, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
         rules: { tribute: 2 },
         ai: { minWinChance: 0.5, aggression: 1.5, chokeValue: 0.9, counterValue: 1, capitalValue: 1.5, spearhead: 0, stackBefore: 3, fortify: 0.2 }
       },
       maya: {
         name: "Maya", adjective: "Maya", colour: "#d9a441",
         motto: "We wrote it down",
-        strength: "Great canoes: reinforcements travel two steps, and landing from the sea costs you nothing.",
-        catch: "Many cities, many councils: no more than 8 units can join one attack.",
-        mods: { income: 1, startSupply: 1, unitCost: 1, attack: 0, defence: 0.1, flank: 0.2, counterAttack: 0, fortStrength: 1, moveRange: 2, attackLimit: 8 },
+        strength: "Great canoes: reinforcements travel two steps, and landing from the sea costs you nothing. +20% defence, +20% flanking and units 5% cheaper.",
+        catch: "Many cities, many councils: no more than 10 units can join one attack.",
+        mods: { income: 1, startSupply: 1, unitCost: 0.95, attack: 0, defence: 0.2, flank: 0.2, counterAttack: 0, fortStrength: 1, moveRange: 2, attackLimit: 10 },
         rules: { canoes: true },
         ai: { minWinChance: 0.55, aggression: 1.2, chokeValue: 1, counterValue: 1.2, capitalValue: 1.5, spearhead: 0, stackBefore: 2, fortify: 0.3 }
       },
       inca: {
         name: "Inca", adjective: "Inca", colour: "#e4574f",
         motto: "The road goes over",
-        strength: "Royal road: reinforcements march any distance through your own lands in one go.",
+        strength: "Royal road: reinforcements march any distance through your own lands in one go. +10% defence.",
         catch: "New units muster first: they can't move or attack on the turn they arrive.",
-        mods: { income: 1, startSupply: 1, unitCost: 1, attack: 0.05, defence: 0.1, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 20 },
+        mods: { income: 1, startSupply: 1, unitCost: 1, attack: 0, defence: 0.1, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 20 },
         rules: { slowDeploy: true },
         ai: { minWinChance: 0.6, aggression: 1.2, chokeValue: 1, counterValue: 1, capitalValue: 1.5, spearhead: 0, stackBefore: 5, fortify: 0.3 }
       }
@@ -766,12 +770,13 @@ const THEATRES = {
       muisca:       { name: "Muisca",       x: 745, y: 460, supply: 20, owner: null,     units: 6 },
       chimor:       { name: "Chimor",       x: 590, y: 480, supply: 20, owner: null,     units: 6 }
     },
+    // Each capital is inland of its own harbour, and can only be reached through its own two homes.
     routes: [
-      ["tenochtitlan", "zacatula"], ["tenochtitlan", "oaxaca"], ["zacatula", "oaxaca"],
-      ["tenochtitlan", "xicalango"], ["xicalango", "mayapan"], ["mayapan", "cozumel"],
-      ["oaxaca", "soconusco"], ["xicalango", "soconusco"], ["soconusco", "nicoya"], ["mayapan", "nicoya"],
+      ["tenochtitlan", "zacatula"], ["zacatula", "oaxaca"], ["oaxaca", "xicalango"],
+      ["mayapan", "cozumel"], ["cozumel", "nicoya"],
+      ["oaxaca", "soconusco"], ["xicalango", "soconusco"], ["soconusco", "nicoya"],
       ["nicoya", "tairona"], ["tairona", "muisca"], ["muisca", "chimor"], ["chimor", "manta"],
-      ["chimor", "cusco"], ["chimor", "chincha"], ["chincha", "cusco"],
+      ["chimor", "chincha"], ["chincha", "cusco"],
       ["xicalango", "cozumel", "sea", "M340 150C420 215 560 225 650 165"],
       ["cozumel", "tairona", "sea", "M650 165C730 180 760 240 740 320"],
       ["zacatula", "soconusco", "sea", "M85 280C110 380 210 420 305 370"],
@@ -2017,6 +2022,17 @@ const WarMap = (() => {
     return d + 'Z';
   }
 
+  // Harbour rings, one colour and letter for each ocean.
+  const OCEANS = { pacific: { colour: '#5fd0c0', letter: 'P' }, caribbean: { colour: '#e8c15a', letter: 'C' } };
+
+  function anchor(parent, ocean) {
+    const { colour, letter } = OCEANS[ocean];
+    el('rect', { x: -14, y: -13, width: 34, height: 26, rx: 13, fill: '#0d1b20', stroke: colour, 'stroke-width': 2.5 }, parent);
+    el('path', { d: 'M-4 -7a2.5 2.5 0 1 0 0.1 0M-4 -2v10M-8 2h8M-10 4q1 5 6 5t6 -5', fill: 'none', stroke: colour,
+      'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, parent);
+    text(parent, letter, { x: 10, y: 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 800, fill: '#eef5f2' });
+  }
+
   // A shape and an initial, so nations can be told apart without colour.
   function badge(parent, faction) {
     const index = Object.keys(theatre.nations).indexOf(faction);
@@ -2054,6 +2070,12 @@ const WarMap = (() => {
       el('path', { d, fill: '#172b31', stroke: '#3d5a61', 'stroke-width': 1.5 }, svg);
     }
 
+    for (const mark of theatre.labels || []) {
+      const label = text(svg, mark.text, { x: mark.x, y: mark.y, 'text-anchor': 'middle', 'font-size': 26,
+        'font-style': 'italic', fill: '#5f8794' });
+      label.style.letterSpacing = '2px';
+    }
+
     for (const d of theatre.waters || []) {
       el('path', { d, fill: 'none', stroke: '#27505f', 'stroke-width': 6, 'stroke-linecap': 'round' }, svg);
     }
@@ -2067,6 +2089,9 @@ const WarMap = (() => {
       const route = { a, b, kind, line };
       routes.push(route);
       styleRoute(route, null);
+      // Where the wind decides, each sea route carries an arrow, turned as the rounds go by.
+      if (kind === 'sea' && theatre.rule.wind) route.arrow = el('path', { d: 'M-11 -13L12 0L-11 13L-5 0Z',
+        fill: '#bfe6f5', stroke: '#0d1b20', 'stroke-width': 3, 'stroke-linejoin': 'round' }, routeLayer);
       if (kind === 'crossing') {
         // A wave across the middle of the road: here it meets a river.
         const mid = { x: (point(a).x + point(b).x) / 2, y: (point(a).y + point(b).y) / 2 };
@@ -2152,6 +2177,17 @@ const WarMap = (() => {
     draw();
   }
 
+  // Set half-way along the route, pointing downwind.
+  function pointArrow({ a, b, line, arrow }, round) {
+    const east = theatre.rule.wind(round) === 'east';
+    const from = point(point(a).x < point(b).x ? a : b);
+    const to = from === point(a) ? point(b) : point(a);
+    const length = line.getTotalLength ? line.getTotalLength() : 0;
+    const middle = length ? line.getPointAtLength(length / 2) : { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    const angle = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI + (east ? 0 : 180);
+    arrow.setAttribute('transform', `translate(${middle.x} ${middle.y}) rotate(${angle}) scale(${size.counter})`);
+  }
+
   function draw() {
     if (!svg) return;
     const state = last && last.state;
@@ -2160,6 +2196,7 @@ const WarMap = (() => {
     for (const route of routes) {
       const other = route.a === selected ? route.b : route.b === selected ? route.a : null;
       styleRoute(route, attack.includes(other) ? '#ff5d52' : move.includes(other) ? '#5fd38a' : null);
+      if (route.arrow) pointArrow(route, state ? state.round : 1);
     }
 
     for (const id in nodes) {
@@ -2220,6 +2257,10 @@ const WarMap = (() => {
       }
     }
 
+    if (place.harbour) {
+      anchor(el('g', { transform: `translate(${-r - 4 * k} ${r * 0.45}) scale(${k})` }, body), place.harbour);
+    }
+
     if (gateOf(id)) {
       const gate = el('g', { transform: `translate(${-r - 4 * k} ${r * 0.45}) scale(${k})` }, body);
       el('circle', { r: 13, fill: '#0d1b20', stroke: '#e8c15a', 'stroke-width': 2.5 }, gate);
@@ -2254,7 +2295,8 @@ const WarMap = (() => {
     plate.setAttribute('height', fontSize * 1.2);
 
     group.setAttribute('aria-label', describe(place, land, state, marks, spearheads)
-      + (gateOf(id) ? ', holds the canal' : ''));
+      + (gateOf(id) ? ', holds the canal' : '')
+      + (place.harbour ? `, ${theatre.rule.oceans[place.harbour]} harbour` : ''));
     group.setAttribute('aria-pressed', String(marks.selected));
   }
 
@@ -2469,6 +2511,13 @@ const WarMap = (() => {
       case 'round': return battleRound(event);
       case 'result': return result(event);
       case 'fortify': return pop([event.to], event.faction);
+      case 'tribute': return floatText(event.at, `Tribute +${event.amount}`, colourOf(event.faction), 500, 40);
+      case 'toll': {
+        // Over the taker's first land: the capital if they still hold it.
+        const held = Object.keys(theatre.territories).filter((id) => last && last.state.territories[id].owner === event.faction);
+        const at = held.find((id) => point(id).capital) || held[0];
+        return at ? floatText(at, `Toll +${event.amount}`, colourOf(event.faction), 350, 30) : Promise.resolve();
+      }
       case 'fortGrow': return pop(event.at, event.faction);
       case 'momentum':
         return event.level > 0 ? floatText(event.at, `Momentum »${event.level}`, colourOf(event.faction), 500, 24)
@@ -2485,6 +2534,12 @@ const WarMap = (() => {
 
   return {
     mount,
+    badge(parent, theatreId, faction) {
+      const shown = theatre;
+      theatre = THEATRES[theatreId];
+      badge(parent, faction);
+      theatre = shown;
+    },
     render,
     play,
     get speed() { return speed; },
@@ -2535,10 +2590,19 @@ const WarMap = (() => {
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // The nation's badge as on its counters, so that shape and letter can be learned.
   function swatch(id) {
-    const node = el('span', { className: 'swatch' });
+    if (!id) {
+      const plain = el('span', { className: 'swatch' });
+      plain.setAttribute('aria-hidden', 'true');
+      plain.style.background = 'var(--muted)';
+      return plain;
+    }
+    const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    node.setAttribute('viewBox', '-15 -15 30 30');
+    node.setAttribute('class', 'badge');
     node.setAttribute('aria-hidden', 'true');
-    node.style.background = id ? nation(id).colour : 'var(--muted)';
+    WarMap.badge(node, theatreId, id);
     return node;
   }
   // Nation colours are lightened for text so that they stay readable on the panel.
@@ -2759,6 +2823,15 @@ const WarMap = (() => {
       case 'fortify':
         addEntry(el('p', {}, who(e.faction), ` builds fort ${e.level} at ${placeName(e.to)}.`));
         break;
+      case 'tribute':
+      case 'toll': {
+        const line = el('p', {}, who(e.faction), e.type === 'tribute'
+          ? ` takes ${num(e.amount)} supply in tribute from ${placeName(e.at)}.`
+          : ` is paid ${num(e.amount)} supply by traders sheltering from the fight.`);
+        if (battleEntry) battleEntry.append(line);
+        else addEntry(line);
+        break;
+      }
       case 'move':
         addEntry(el('p', {}, who(e.faction), ` moves ${e.count} from ${placeName(e.from)} to ${placeName(e.to)}.`));
         break;
@@ -2861,14 +2934,18 @@ const WarMap = (() => {
     busy = true;
     selected = target = null;
     if (narrow.matches) window.scrollTo(0, 0);
+    // With more than two rivals, Fast runs faster still, so their round is no longer to sit through.
+    const crowd = () => (speed === 'fast' ? Math.max(1, (state.order.length - 1) / 2) : 1);
     while (token === run && !ended() && state.turn !== state.player) {
       render();
+      WarMap.speed = SPEEDS[speed] * crowd();
       if (!await perform(AI.nextAction(state), token)) return;
       render();
       // Always yield, so that Quit and the speed control stay usable even on Instant.
-      await wait(SPEEDS[speed] ? AI_PAUSE / SPEEDS[speed] : 0);
+      await wait(SPEEDS[speed] ? AI_PAUSE / SPEEDS[speed] / crowd() : 0);
     }
     if (token !== run) return;
+    WarMap.speed = SPEEDS[speed];
     busy = false;
     render();
     if (ended()) showOver();
@@ -2952,12 +3029,25 @@ const WarMap = (() => {
 
   // What the theatre's special routes mean for one territory, in words for those who cannot see the map.
   function routeNotes(id) {
-    return Object.entries(theatre().kinds || {}).map(([kind, does]) => {
+    const notes = [];
+    const place = theatre().territories[id];
+    if (place.harbour) notes.push(el('p', { className: 'muted', textContent: `${theatre().rule.oceans[place.harbour]} harbour.` }));
+    if (theatre().rule.wind) {
+      // Both ways are listed, because which is open depends on the round.
+      const sea = Rules.links(state, id).filter((n) => n.sea);
+      const holder = state.territories[id].owner || state.turn;
+      const now = sea.filter((n) => Rules.usable(state, n, holder)).map((n) => placeName(n.id));
+      if (sea.length) {
+        notes.push(el('p', { className: 'muted', textContent: `By sea to: ${sea.map((n) => placeName(n.id)).join(', ')}. `
+          + `Open this round: ${now.length ? now.join(', ') : 'none'}.` }));
+      }
+    }
+    return notes.concat(Object.entries(theatre().kinds || {}).map(([kind, does]) => {
       // A gated route is listed from its gate, open or not.
       const to = Rules.links(state, id).filter((n) => n.kind === kind && (!does.gate || does.gate === id));
       if (!to.length) return null;
       return el('p', { className: 'muted', textContent: `${does.heading}: ${to.map((n) => placeName(n.id)).join(', ')}.` });
-    }).filter(Boolean);
+    }).filter(Boolean));
   }
 
   function renderDetails() {
@@ -3001,7 +3091,10 @@ const WarMap = (() => {
     return [row, reasons.size ? el('ul', { className: 'reasons' }, ...[...reasons].map((r) => el('li', { textContent: r }))) : null];
   }
 
-  function forecastView(forecast, more) {
+  // What the theatre's rule has to say about this attack, beyond the sums.
+  function forecastView(forecast, more, from, to) {
+    const rule = theatre().rule;
+    const note = rule.note ? rule.note(state, from, to) : '';
     const percent = Math.round(forecast.win * 100);
     // The odds come from simulated battles, so never promise certainty either way.
     const odds = percent === 0 ? 'Under 1%' : percent === 100 ? 'Over 99%' : `${percent}%`;
@@ -3010,6 +3103,7 @@ const WarMap = (() => {
       el('ul', {}, ...(list.length ? list.map((m) => el('li', { textContent: `${m.label} ${signed(m.value)}` })) : [el('li', { textContent: 'No modifiers' })])));
     const m = forecast.modifiers;
     return [
+      note ? el('p', { className: 'rule-note', textContent: note }) : null,
       el('p', { className: 'odds', textContent: `${odds} to win, lose about ${Math.round(forecast.attackerLosses)}${more ? ' more' : ''}` }),
       el('p', { className: 'muted', textContent: `Defender loses about ${Math.round(forecast.defenderLosses)}.` }),
       el('div', { className: 'mods' }, side('Attack', m.attackTotal, m.attack), side('Defence', m.defenceTotal, m.defence))
@@ -3020,7 +3114,7 @@ const WarMap = (() => {
     const forecast = Rules.forecastBattle(state);
     return [el('div', { className: 'card' },
       el('h3', { textContent: battle ? `Battle for ${placeName(battle.to)}: ${battle.attackers} against ${battle.defenders}` : 'Battle in progress' }),
-      ...forecastView(forecast, true),
+      ...forecastView(forecast, true, state.battle.from, state.battle.to).filter(Boolean),
       el('div', { className: 'button-row' },
         actionButton('press', 'Press the attack', () => act({ type: 'battle', choice: 'press' }), '', true),
         actionButton('withdraw', 'Withdraw', () => act({ type: 'battle', choice: 'withdraw' }))))];
@@ -3063,7 +3157,7 @@ const WarMap = (() => {
       warning.hidden = !home || left >= CAPITAL_GUARD;
       warning.textContent = `Leaves ${plural(left, 'unit')} guarding ${placeName(from)}, a capital.`;
       result.replaceChildren(...(attacking
-        ? forecastView(Rules.forecast(state, from, to, count))
+        ? forecastView(Rules.forecast(state, from, to, count), false, from, to).filter(Boolean)
         : [el('p', { className: 'muted', textContent: `${state.territories[from].units - count} stay at ${placeName(from)}. Moved units cannot act again this turn.` })]));
     }
     slider.addEventListener('input', () => set(Number(slider.value)));
@@ -3096,7 +3190,7 @@ const WarMap = (() => {
       return el('tr', {}, name, ...[
         lands.length,
         lands.reduce((sum, t) => sum + t.units, 0),
-        `${capitals.filter((c) => state.territories[c.id].owner === id).length} of ${capitals.length}`,
+        `${capitals.filter((c) => state.territories[c.id].owner === id).length} of ${theatre().capitalsToWin || capitals.length}`,
         momentum
       ].map((value) => el('td', { textContent: String(value) })));
     }));
@@ -3154,9 +3248,10 @@ const WarMap = (() => {
     const won = state.winner === state.player;
     const lands = Object.values(state.territories).filter((t) => t.owner === state.player).length;
     $('over-title').textContent = won ? 'Victory' : 'Defeat';
-    $('over-text').textContent = won ? `${nation(state.player).name} holds every enemy capital.`
+    const needed = theatre().capitalsToWin;
+    $('over-text').textContent = won ? `${nation(state.player).name} holds ${needed ? `${needed} capitals` : 'every enemy capital'}.`
       : playerLost() ? `${nation(state.player).name} has been wiped out.`
-        : `${nation(state.winner).name} holds every rival capital.`;
+        : `${nation(state.winner).name} holds ${needed ? `${needed} capitals` : 'every rival capital'}.`;
     $('over-stats').replaceChildren(
       el('li', { textContent: `Winner: ${state.winner ? nation(state.winner).name : 'not yet decided'}` }),
       el('li', { textContent: `Rounds played: ${state.round}` }),

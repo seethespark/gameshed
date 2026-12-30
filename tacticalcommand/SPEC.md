@@ -87,11 +87,12 @@ Everything that belongs to a theatre is in its one `THEATRES` entry:
 
 - `territories` (the regions, with starting forces) and `routes` (which are neighbours);
 - `nations`, in turn order, each with its numbers, its unique rule and its `ai` personality;
+- `capitalsToWin`, `patience` and `escalationFrom`, where the theatre differs from the usual;
 - `kinds`, what each sort of route does: an attack modifier and its label, how much of a move a leg uses, and a `gate` territory that must be held to use it;
 - `backdrop` and `waters`, the map drawing;
-- `rule`: its `name`, `text` and `key` for players, `status(state)`, `gateWorth` for the AI, and three optional hooks, `income`, `modifiers` and `startTurn`. They depend only on the state.
+- `rule`: its `name`, `text` and `key` for players, `status(state)`, `gateWorth` for the AI, and optional hooks: `income`, `modifiers`, `startTurn`, `open` (which routes are shut), `note` (a line for the forecast), and for the AI `worth` and `strength`. They depend only on the state.
 
-Set `locked: false`, then add the theatre's id to `PLAYED` in `test/run.js`. The AI reads routes, their modifiers and gates for itself. It needs telling about any other kind of rule.
+Then add the theatre's id to `PLAYED` in `test/run.js`. The AI reads routes, their modifiers and gates for itself. It needs telling about any other kind of rule.
 
 ## 9. Later iterations
 
@@ -145,13 +146,13 @@ The AI moves along rivers, counts the crossing penalty in its own odds, and coun
 
 | Nation | Strength | Catch |
 |---|---|---|
-| **Kongo** | +15% supply, +15% attack, +20% defence, units 5% cheaper | Starts with 20% less supply |
+| **Kongo** | +15% supply, +15% attack, +20% defence, units 5% cheaper | Starts with 5% less supply |
 | **Luba** | +35% counter-attack, +25% defence, +10% attack, +5% supply, can withdraw after one round | Units 5% dearer |
 | **Lunda** | Units 15% cheaper, +5% attack, +20% defence, momentum (§4) | 15% less supply, and momentum is lost off the line |
 
 ## 13. The Americas
 
-The Mexica (the Aztecs), the Maya and the Inca, about 1500. The map is stylised and squeezes two continents onto one board; these three did not all meet in life. 14 territories: two homes each, and eight neutrals. Seven are harbours, on the Pacific or the Caribbean.
+The Mexica (the Aztecs), the Maya and the Inca, about 1500. The map is stylised and squeezes two continents onto one board; these three did not all meet in life. 14 territories: two homes each, and eight neutrals. Seven are harbours, on the Pacific or the Caribbean. Each capital is inland: the only way to it is through that power's own harbour. A Hard rival waits longer here before it grows impatient.
 
 **The rule: hold a harbour on both oceans and goods flow.** You then earn more supply each turn and every attack of yours is stronger (*Goods from two oceans*). Each power starts with one harbour, has a neutral one on the other ocean within reach, and can lose either.
 
@@ -160,26 +161,26 @@ The AI wants the ocean it lacks, guards its only harbour on each, goes for a riv
 | Nation | Strength | Catch |
 |---|---|---|
 | **Mexica** | *Tribute:* a land taken pays twice its supply at once | Home lands pay less |
-| **Maya** | *Great canoes:* two steps, and no penalty for landing from the sea | Many cities: no more than 8 units in one attack |
+| **Maya** | *Great canoes:* two steps, and no penalty for landing from the sea | Many cities: no more than 10 units in one attack |
 | **Inca** | *Royal road:* reinforcements march any distance through their lands | New units muster first: they can't act on the turn they arrive |
 
 ## 14. South East Asia
 
-Champa, Brunei, Majapahit, Gowa and Ternate, about the fifteenth century. The map is stylised. 16 territories: two homes each, and six neutrals.
+Champa, Brunei, Majapahit, Gowa and Ternate, about the fifteenth century. The map is stylised. 15 territories: two homes each, and five neutrals, in a ring: each power's harbour sails to a neutral on either side, and each capital is inland of its harbour. So every power is placed alike.
 
 **The rule: boats sail with the monsoon.** The wind blows east, then west, turning on a fixed count of rounds. A sea route can only be used downwind, to move or to attack. Land routes are not affected.
 
-**Three capitals win**, counting your own, so five powers finish in good time.
+**Three capitals win**, counting your own, and escalation starts after round 7, so five powers finish in good time.
 
 The AI sails as the wind allows, counts only rivals who can reach it on their own turn, and hurries to stop a rival one capital short.
 
 | Nation | Strength | Catch |
 |---|---|---|
-| **Champa** | *Brick towers:* forts rise by themselves | Lean uplands: less supply |
-| **Brunei** | *Town on the water:* sea landings against it are much weaker | Units cost more |
-| **Majapahit** | *Great fleet:* 16 units can join one attack | New fleets fit out first: units can't act on the turn they arrive |
-| **Gowa** | *Open port:* paid whenever a rival attacks by sea | Lands pay less |
-| **Ternate** | *War canoes:* paddlers can sail against the wind | Small islands: units cost more |
+| **Champa** | *Brick towers:* forts rise by themselves. Stronger and cheaper soldiers | Narrow valleys: less supply |
+| **Brunei** | *Town on the water:* sea landings against it are weaker | Units cost more |
+| **Majapahit** | *Great fleet:* 16 units can join one attack. Stronger and cheaper soldiers | Less supply |
+| **Gowa** | *Open port:* paid whenever a rival attacks by sea | Less supply, weaker and dearer soldiers |
+| **Ternate** | *War canoes:* paddlers can sail against the wind | No more than 8 units in one attack, and units cost more |
 
 ## 15. Measured
 
