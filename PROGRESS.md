@@ -99,3 +99,6 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS19 and GS21 (PR 31) built by an agent, reviewed and merged. Building it settled what the spec had left open: nobody is
   welcomed while a room recovers, actions are taken in turn, and a room takes a newer game when nobody else is connected. 100 rooms of
   Helium High here: the service adds 0.26 ms at the 99th percentile and uses 30 MB. The VM is still to be tried.
+- **2026-12-30** GS25 part 1 (PR 34) built by an agent, reviewed and merged. 132 recorded solo runs match the game before and after. With
+  equal bots a round lasts about 95 s, and neither seat nor any flyer wins more than 55%. Only bots have played it.
+- **2026-12-30** Vercel: the environment variables now apply to Production only. Previews had them too, so could reach the live database.
