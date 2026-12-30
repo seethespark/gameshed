@@ -285,15 +285,14 @@ The **multiplayer service** has its own spec, `multiplayer/SPEC.md`, with the me
 - a fake network for tests, with delay and dropped messages
 
 ```js
-const room = await Shed.multiplayer.open({ seats: 2 });   // shows the lobby, resolves when everyone is ready
-room.onAction((seat, bytes) => game.apply(seat, bytes));  // same order in every browser
+const room = await Shed.multiplayer.open({ seats: [2, 2], action(seat, bytes) { game.apply(seat, bytes); }, … });
 room.act(bytes);        // reliable
 room.cast(bytes);       // newest wins
-room.save(bytes);       // host only
+room.save();            // host only: sends the game’s snapshot
 ```
 
 **Keeping browsers in step.** Different browsers can give very slightly different answers for functions such as sine, so
-"everyone runs the same code" isn't enough by itself. After each action the player who made it sends a short checksum of
+"everyone runs the same code" isn't enough by itself. After each action the host sends a short checksum of
 the result. If another browser disagrees, it takes the host's snapshot.
 
 ### Each game

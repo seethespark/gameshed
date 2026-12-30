@@ -42,6 +42,7 @@ import (
 	"gameshed/internal/members"
 	"gameshed/internal/messages"
 	"gameshed/internal/migrations"
+	"gameshed/internal/multiplayer"
 	"gameshed/internal/passkey"
 	passkeys "gameshed/internal/passkey/pg"
 	"gameshed/internal/rbac"
@@ -95,8 +96,8 @@ func main() {
 		log.Fatal(messages.ForError(err))
 	}
 	if d != nil {
-		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage, d.feedback}
-		o.Script = usage.Script
+		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage, d.feedback, multiplayer.Pages{}}
+		o.Script, o.Together = usage.Script, multiplayer.Script
 		o.Gates, o.Viewer = d.gates, d.viewer
 		o.Always = []site.Pages{d.tidy} // whether or not collecting is on
 		if hosted {

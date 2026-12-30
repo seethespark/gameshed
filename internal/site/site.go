@@ -50,6 +50,9 @@ type Options struct {
 	// Script is added to each game's page while collecting is allowed: the shared script
 	// (specs/usage.md). The game's file is never changed.
 	Script string
+	// Together is added after Script to games for two or more: the library for playing together
+	// (specs/multiplayer-library.md).
+	Together string
 	// Always are served whether or not collecting is on: what must go on happening when it stops.
 	Always []Pages
 	// Gates decide who may open each game. Nil opens every game to everybody, for a developer's
@@ -265,7 +268,11 @@ func (o Options) serveWithScript(w http.ResponseWriter, r *http.Request, g Game)
 	if m := headEnd.FindIndex(page); m != nil {
 		at = m[0]
 	}
-	out := slices.Concat(page[:at], []byte(o.Script), page[at:])
+	script := o.Script
+	if g.Players.Max >= 2 {
+		script += o.Together
+	}
+	out := slices.Concat(page[:at], []byte(script), page[at:])
 	sum := sha256.Sum256(out)
 	w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

@@ -70,8 +70,8 @@ func Position(game, file string, line, column int) string {
 	switch file {
 	case "/" + game + "/", "/" + game + "/index.html":
 		file = "index.html"
-	case "/lib/shed.js":
-		file = "lib/shed.js"
+	case "/lib/shed.js", "/lib/multiplayer.js":
+		file = file[1:]
 	default:
 		return ""
 	}

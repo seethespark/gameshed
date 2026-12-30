@@ -28,6 +28,7 @@ test-games: ## each game's own proof that it still plays as its SPEC.md says
 	node heliumhigh/test/golden.js
 	node heliumhigh/test/duelbot.js --quick
 	node tacticalcommand/test/run.js --quick
+	node --test internal/multiplayer/test/*.test.js
 
 test-e2e: ## Playwright: from the shed into every game, desktop and phone
 	test -d e2e/node_modules || npm --prefix e2e ci
