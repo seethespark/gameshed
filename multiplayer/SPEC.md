@@ -85,10 +85,18 @@ tickets if it is ever broken into. All numbers are big-endian.
 | 1 + n | nickname | UTF-8, at most 96 bytes |
 | 64 | signature | Over everything before it, with `gameshed ticket\0` in front |
 
-`testdata/tickets.json` holds sample tickets that both servers test against.
+`seats` is at least 2 and `seat` is below it. `game` uses only `a-z`, `0-9`, `-` and `_`. `game` and `nickname` are at least 1 byte.
+A ticket is good up to and including the second in `expires`, and nothing may follow the signature.
+
+The public key is written as 32 bytes in base64url without padding (base64 and hex are read too).
+
+`testdata/tickets.json` holds sample tickets that both servers test against. Its key pair is public on purpose and must never be
+used anywhere real.
 
 A valid ticket for a room the service doesn't know makes it. A ticket for a seat already connected replaces that connection, which
-covers a phone moving from wifi to mobile data.
+covers a phone moving from wifi to mobile data. A ticket whose `game` or `seats` differ from the room's is a `bad_ticket`, and so
+is a `renew` for another room or seat. The nickname and `keep` of the newest ticket are the ones used. A seat that has left can't
+come back: its tickets get `left`.
 
 **Renewing.** The library asks the web server for a fresh ticket every 10 minutes and sends it on. A connection with none for 15
 is closed with `renew`. So stopping an account, a parent changing their mind, or closing the gate reaches a game in progress within
@@ -97,7 +105,11 @@ is closed with `renew`. So stopping an account, a parent changing their mind, or
 ## 4. Messages
 
 One WebSocket at `wss://play.gameshed.fun/v1`, with binary messages. The first byte is the type in its high 4 bits and a seat in its
-low 4. `n` is an unsigned varint (as Go's `binary.Uvarint`). `d` is the game's own bytes, to the end of the message.
+low 4. `n` is an unsigned varint (as Go's `binary.Uvarint`), written in its shortest form. `d` is the game's own bytes, to the end of the message.
+
+The service is strict. A message is `malformed`, and the connection closed, if it is cut short, has bytes left over, has a longer
+varint than it needs, has other than 0 in the low bits where the table says 0, casts to a seat from 8 to 14, or isn't binary. So
+is anything but `hello` first (a type nobody knows is ignored even then), and a second `hello`.
 
 ### From the browser
 
@@ -112,6 +124,12 @@ low 4. `n` is an unsigned varint (as Go's `binary.Uvarint`). `d` is the game's o
 | 7 check | 0 | seq `n`, 4 bytes | The host's checksum after an action |
 | 8 resync | 0 | | "My game has gone wrong": please send a fresh `welcome` |
 | 9 renew | 0 | ticket | A fresh ticket for the same seat |
+| 10 remove | the seat | | Puts that player out for good. Seat 0 only |
+
+**Removing.** The room's maker, seat 0, can put anyone else out, whoever the host is; another seat gets `error` `not_host`. The
+removed player gets `bye` `left` (no retry), and the seat counts as left for good, exactly as if they had sent `leave`: everybody gets
+`players`, the host moves if need be, and their later tickets get `left`. It works while the room is recovering. Removing seat 0, a
+seat already left, or one the service has never seen is ignored, so the web server must also stop issuing tickets to them.
 
 ### From the service
 
@@ -124,10 +142,22 @@ low 4. `n` is an unsigned varint (as Go's `binary.Uvarint`). `d` is the game's o
 | 5 host | host | epoch `n` | The host has changed |
 | 6 want | 0 | seq `n` | Please send a snapshot this new or newer |
 | 7 check | from | seq `n`, 4 bytes | |
-| 8 bye | 0 | reason (1 byte), retry (1 byte) | About to close. `retry` says whether to try again |
+| 8 bye | 0 | reason (1 byte), retry (1 byte) | About to close. `retry` (0 or 1) says whether to try again |
 | 9 error | 0 | reason (1 byte) | Something was refused, and the connection stays |
 
-Players in `welcome` are laid out as in `players`. A type nobody knows is ignored, so the service can be updated first.
+Players in `welcome` are laid out as in `players`: the count, then each. A type nobody knows is ignored, so the service can be
+updated first. The actions in a `welcome` are numbered from the snapshot's `seq` + 1.
+
+`hello`'s `have` is the last action held **plus 1**: a browser holding the game as of action 7 sends 8, one holding the game
+before any action sends 1, and one holding nothing sends 0.
+
+**Bye or error.** `not_host`, `stale`, `slow_down`, `log_full` and `recovering` come as `error`. The other reasons come as `bye`,
+except that a refused `renew` is an `error` (`bad_ticket` or `expired_ticket`) and the old ticket carries on. `retry` is 1 for
+`expired_ticket`, `busy`, `renew` and `restarting`, and 0 for the rest. **A connection that closes without a `bye`** (a lost
+network, a full queue) should be retried.
+
+Actions, errors and everything else except casts arrive in the order the service made them. A player is sent nothing about a room
+before their `welcome`, except `error` and `want` while it is recovering.
 
 ### Budgets
 
@@ -148,6 +178,13 @@ back with a number, so every browser applies the same actions in the same order.
 `id` starts at 1 and rises by one. A browser that lost its connection repeats what hasn't come back, and the service ignores any `id`
 it has already accepted from that seat.
 
+So that a refused action can't be overtaken by the next one, the service takes them **in turn**. The first new `id` a connection
+sends may be any number above the last accepted (a crash can lose some). After that each must be the one following the last
+accepted on that connection; a higher one is ignored without a word. After `error` with `slow_down`, `log_full` or `recovering`,
+the browser waits and sends everything that hasn't come back again, in order: after about a second for `slow_down`, after its next
+`save` for `log_full` (only the host can save, so others wait a second), and after the `welcome` for `recovering`. On `welcome`, a
+browser drops what it was waiting for up to `id` and sends the rest; if it is waiting for nothing, its next is `id` + 1.
+
 The service can't tell whether an action is legal. Each browser checks against the game's rules and ignores illegal ones. As they all
 hold the same state, they all ignore the same ones.
 
@@ -159,15 +196,20 @@ instead of building a queue. Anything that must not be missed, such as a button 
 ### Snapshots and staying in step
 
 The host sends `save` after changes that matter. The service keeps the latest and drops the actions it covers. It accepts one only from
-the current host, with the current `epoch`, and with a `seq` between the last snapshot's and the room's latest.
+the current host, with the current `epoch`, and with a `seq` between the last snapshot's and the room's latest (both included).
+Another seat gets `not_host`; the wrong `epoch` or `seq` gets `stale`. Before the first `save`, `seq` is 0 and the snapshot is empty.
 
 Different browsers can disagree about functions such as sine. So the host sends `check` after actions, and a browser whose own checksum
-differs sends `resync`: the service gets a snapshot from the host with `want` and sends that browser a new `welcome`.
+differs sends `resync`: the service gets a snapshot from the host with `want` and sends that browser a new `welcome`. The host
+answers with `restore`, at the `seq` asked for or later. If the host is away, is the one asking, or doesn't answer within 5 seconds,
+the `welcome` is made from what the service already holds. `check` is passed on to everyone else, whoever sends it.
 
 ### Versions
 
 `build` identifies the game's code. A room keeps its first player's, and refuses a different one with `wrong_build`: reload the page.
-Otherwise a deployment in mid-game could leave two browsers applying different rules.
+Otherwise a deployment in mid-game could leave two browsers applying different rules. When **nobody else is connected**, the room
+takes the newcomer's build instead. Without that, a week-long game would be stuck for good after any deployment. So if one player
+is told to reload and still is refused, the others need to leave the page or reload too.
 
 ## 5. Host changes
 
@@ -177,6 +219,8 @@ Otherwise a deployment in mid-game could leave two browsers applying different r
 - If the host drops, the service waits **10 seconds** and then does the same. The old host keeps its seat but not its role.
 - After a service restart, that wait starts once at least one player is back.
 - If nobody is connected, the role stays where it was.
+- The host is at first whoever connects first, with `epoch` 0. That is seat 0 unless a friend beats its maker to it.
+- The 10 seconds run while the host is away and somebody else is connected. They start again if that stops being so.
 
 A game must be able to carry on from whatever its browser last received. For real-time games, casts must hold the whole world and not
 just changes.
@@ -187,13 +231,14 @@ just changes.
 
 - A room is written when it has changed since its last write, at most every **5 seconds**.
 - Each write goes to a temporary file, is flushed to disk, then renamed over the old one. One file a room, with a checksum.
-- It holds the game, build, snapshot, actions since, seats and nicknames, host, epoch, last `id` per seat, and the **time left** before
-  expiry. Storing time left, not a deadline, means downtime doesn't count against a room.
+- It holds the game, build, snapshot, actions since, seats and nicknames, host, epoch, last `id` per seat, whether it is
+  recovering, and the **time left** before expiry. Storing time left, not a deadline, means downtime doesn't count against a room.
+- An empty room is written again every 10 minutes, so that its time left doesn't go stale.
 
 ### Planned restart
 
-On `SIGTERM` the service stops accepting connections, sends `bye` with retry, writes every changed room, writes a `clean` marker and
-exits. Target: under 5 seconds.
+On `SIGTERM` the service stops accepting connections, sends `bye` with retry, writes every room, writes a `clean` marker and
+exits. Target: under 5 seconds. If any room can't be written, there is no marker.
 
 ### Starting up
 
@@ -212,6 +257,13 @@ A browser may hold a newer game than the disk. In a recovering room:
 
 If the chosen player doesn't answer within 5 seconds, the next highest is asked, and finally the disk copy is used. New actions are
 refused with `recovering` until this ends. `restore` is accepted only in answer to `want`, so it can't rewrite a healthy game.
+
+A `welcome` sent early would replace the newer game a browser holds, so **none is sent until recovery ends**. A `hello` to a
+recovering room is answered with `error` `recovering`, and the chosen player gets `want` before any `welcome`: the browser must
+answer it from the game it already has, with `seq` at least the one asked for. Casts, checks and resyncs are ignored meanwhile.
+
+Recovery can't bring back what no browser confirmed. An action the disk hadn't got, seen by some players but not yet by its sender,
+may be accepted a second time when the sender repeats it. Each game's legality check is what catches that.
 
 ### In the browser
 
@@ -235,7 +287,7 @@ side is `/lib/multiplayer.js`, served by the web server to games that ask for it
 |---|---|---|
 | `MULTIPLAYER_ADDR` | `localhost:8090` | Address to listen on |
 | `MULTIPLAYER_TICKET_KEY` | required | Ed25519 public key |
-| `MULTIPLAYER_ORIGINS` | required | Sites allowed to connect |
+| `MULTIPLAYER_ORIGINS` | required | Sites allowed to connect, separated by commas, such as `https://gameshed.fun,https://www.gameshed.fun` |
 | `MULTIPLAYER_DATA` | `./data` | Folder for room files |
 
 These are the environment, not settings in the database, because the service has no database. On the web server the service's address
@@ -252,13 +304,18 @@ The folder has no `index.html`, or the web server would take it for a game.
 | Message | 1 KB | Disconnected |
 | `save` and `restore` | 32 KB | Disconnected |
 | Actions | 10 a second, bursts of 20 | Refused with `slow_down` |
-| Casts | 30 a second | Extra ones dropped |
+| Casts | 30 a second, bursts of 30 | Extra ones dropped |
+| `save`, `restore`, `check` and `renew` together | 20 a second, bursts of 40 | Extra ones dropped |
+| `resync` | 1 every 2 seconds | Extra ones dropped |
 | Actions since last snapshot | 256, or 32 KB | Refused with `log_full` until the host saves |
 | Messages queued for one player | 64, or 256 KB | That player is disconnected |
 | Rooms | 1,000 | New ones refused with `busy` |
+| Connections in all | 10,000 | Refused |
 | Connections, and refused tickets, from one address | 20, and 20 a minute | Refused |
 
 On the web server: 10 rooms an hour and 5 at once for each player, and 30 asks an hour. An IPv6 address counts as its /64.
+
+The limits by address are applied before the WebSocket opens, as HTTP 429, so a browser sees only a failed connection.
 
 **Expiry.** A room with nobody connected goes after its `keep`. One whose players have all left goes at once.
 **Dead connections.** A ping every 15 seconds, and the connection is closed after two missed replies.

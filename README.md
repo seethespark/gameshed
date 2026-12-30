@@ -21,7 +21,9 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
    a timer on a server of yours that can reach the database. The other ways are in `backlog.md`.
 6. **Online safety (GS36, GS43):** read `docs/online-safety/README.md`. An agent drafted the papers and couldn't read every page of the
    law's guidance, so check those it lists. Then decide, sign, and choose an address people can report to.
-7. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
+7. **Multiplayer server (GS21):** follow [`multiplayer/deploy/README.md`](multiplayer/deploy/README.md) on the VM and point
+   `play.gameshed.fun` at it. It can be installed any time. Don't give the live site its key until online safety is signed.
+8. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
    `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
    scopes. Make a Web application client with the redirect addresses `https://gameshed.fun/google/callback` and
    `http://localhost:8080/google/callback`. Then `go run ./cmd/gameshed-admin set google_client_id`, and the same for
@@ -61,7 +63,7 @@ Playable on the live site now:
 go run .
 ```
 
-Then open <http://localhost:8080>. To play on a phone on the same network, run `go run . -addr :8080` and open `http://<this machine's IP>:8080`.
+Then open <http://localhost:8080>. `make multiplayer` runs the multiplayer service beside it. To play on a phone on the same network, run `go run . -addr :8080` and open `http://<this machine's IP>:8080`.
 
 ## Set up the live database
 

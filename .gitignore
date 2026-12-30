@@ -49,3 +49,4 @@ e2e/playwright-report/
 
 # Multiplayer service rooms
 multiplayer/data/
+multiplayer/dist/

@@ -114,9 +114,9 @@ A hold that stops deletion where a report must be kept by law, and a keyed hash 
 `multiplayer/SPEC.md`. **To check:** read §3 on who gets in, and §11 on how each game plays.
 
 ### GS19 Multiplayer: rooms, actions and updates
-**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS18 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 5 · **For:** person
 
-The service in memory, tested with the race detector.
+The service, in `multiplayer/`, built to its `SPEC.md`. **To check:** with GS23, once it runs on the VM.
 
 ### GS20 Multiplayer: tickets and room records
 **Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
@@ -124,9 +124,9 @@ The service in memory, tested with the race detector.
 Built to `multiplayer/SPEC.md` §3, in `internal/rooms`. Nothing uses it until GS22, and `feature.multiplayer` starts closed. **To check:** with GS23, make a game as a child whose parent hasn't agreed, and ask to join as somebody outside the family.
 
 ### GS21 Multiplayer: saving, restarts and limits
-**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS19 · **For:** agent.claude.opus
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Planned and crash restarts, every limit, a load test, and deployment. Runs at `play.gameshed.fun`. **Needs from Nick:** the VM.
+Built with GS19. Nick installs it from `multiplayer/deploy/README.md`, then runs the load test there: 99% within 5 ms on the real VM.
 
 ### GS22 Multiplayer: the browser library
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS20 · **For:** agent.claude.opus

@@ -2,14 +2,22 @@
 
 GITLEAKS ?= gitleaks
 
-.PHONY: production dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
+.PHONY: production multiplayer test-multiplayer dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
 
 dev: ## run the server on http://localhost:8080
 	go run .
 
-test: ## Go tests, then the game tests
+test: ## Go tests, the multiplayer service's, then the game tests
 	go test ./...
+	$(MAKE) test-multiplayer
 	$(MAKE) test-games
+
+test-multiplayer: ## the multiplayer service, its own Go module
+	cd multiplayer && go test -race ./...
+	cd multiplayer && go test -run Allocates ./server # allocations can't be counted under the race detector
+
+multiplayer: ## run the multiplayer service on localhost:8090, with a throwaway key in multiplayer/data
+	cd multiplayer && go run ./cmd/multiplayer -dev
 
 test-games: ## each game's own proof that it still plays as its SPEC.md says
 	node mothtoaflame/test/solver.js --quick
@@ -24,6 +32,7 @@ test-e2e: ## Playwright: from the shed into every game, desktop and phone
 
 lint: ## go vet, gofmt and gitleaks
 	go vet ./...
+	cd multiplayer && go vet ./...
 	@out="$$(gofmt -l .)" || exit 1; test -z "$$out" || { echo "gofmt needed:"; echo "$$out"; exit 1; }
 	@if command -v $(GITLEAKS) >/dev/null 2>&1; then \
 		$(GITLEAKS) git --no-banner --redact . && $(GITLEAKS) git --staged --no-banner --redact .; \
