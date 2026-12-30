@@ -905,6 +905,363 @@ function previewPath(s, angle, length) {
 }
 /*@@CORE-END*/
 
+/*@@TOGETHER-START*/
+/* ===================================================================
+   PLAYING WITH FRIENDS (SPEC.md §8): the shared record, the actions
+   that change it, and one player's own ball. No screen in here, so that
+   tests can run it. Each browser simulates only its own ball and sends
+   where it came to rest; friends' balls are pictures of theirs.
+   =================================================================== */
+const FRIENDS = {
+  most: 4,
+  grace: 75,        // s the others have once the first ball is in
+  longest: 240,     // s a hole lasts whatever happens
+  awayWait: 20,     // s, when only players who are away are left
+  rolling: 12,      // s a ball already rolling is waited for after time is up
+  card: 8,          // s the score card shows before the next hole
+  again: 6          // s before saying again something that hasn't come back
+};
+const SAY = { start: 1, putt: 2, rest: 3, timeup: 4, next: 5, gone: 6, again: 7, cheer: 8 };
+const NOT_DONE = 0, IN = 1, PICKED_UP = 2;
+
+const teeBall = hole => ({ n: 0, strokes: 0, rest: 0, done: NOT_DONE, armed: false, x: Math.round(HOLES[hole].tee[0] * 32), y: Math.round(HOLES[hole].tee[1] * 32) });
+const eachSeat = f => Array.from({ length: FRIENDS.most }, (_, i) => f(i));
+
+function freshGame() {
+  return { seats: 0, round: 1, hole: 0, over: false, gone: eachSeat(() => false), balls: eachSeat(() => teeBall(0)), card: eachSeat(() => HOLES.map(() => 0)) };
+}
+
+/* A card entry is 0 for none, else the shots, with 128 added if the ball went in. */
+const shotsOf = entry => entry & 127;
+const totalOf = (game, seat) => game.card[seat].reduce((a, e) => a + shotsOf(e), 0);
+const seatsIn = game => eachSeat(i => i).filter(i => i < game.seats && !game.gone[i]);
+const allDone = game => game.seats > 0 && seatsIn(game).every(i => game.balls[i].done !== NOT_DONE);
+const winners = game => {
+  const in_ = seatsIn(game);
+  const least = Math.min.apply(null, in_.map(i => totalOf(game, i)));
+  return in_.filter(i => totalOf(game, i) === least);
+};
+
+function packGame(pack, g) {
+  const w = pack.writer().u8(1).u8(g.seats).varint(g.round).u8(g.hole).u8(g.over ? 1 : 0).u8(g.gone.reduce((a, x, i) => a | (x ? 1 << i : 0), 0));
+  g.balls.forEach((b, i) => {
+    w.varint(b.n).u8(b.strokes).u8(b.rest).u8(b.done | (b.armed ? 4 : 0)).u16(b.x).u16(b.y);
+    g.card[i].forEach(e => w.u8(e));
+  });
+  return w.done();
+}
+
+function unpackGame(pack, bytes) {
+  const r = pack.reader(bytes), g = freshGame();
+  if (r.u8() !== 1) throw new RangeError('another version');
+  g.seats = r.u8(); g.round = r.varint(); g.hole = r.u8(); g.over = r.u8() === 1;
+  const gone = r.u8();
+  if (g.seats > FRIENDS.most || g.hole >= HOLES.length) throw new RangeError('no such game');
+  g.gone = eachSeat(i => (gone & (1 << i)) !== 0);
+  g.balls = eachSeat(i => {
+    const b = { n: r.varint(), strokes: r.u8(), rest: r.u8() };
+    const f = r.u8();
+    b.done = f & 3; b.armed = (f & 4) !== 0; b.x = r.u16(); b.y = r.u16();
+    g.card[i] = HOLES.map(() => r.u8());
+    return b;
+  });
+  r.done();
+  return g;
+}
+
+/* One action, the same in every browser. An illegal or repeated one changes nothing and answers null;
+   otherwise what happened, for the screen. Only the record and the bytes decide. */
+function applyAction(pack, g, seat, bytes) {
+  let kind, a = {};
+  try {
+    const r = pack.reader(bytes);
+    kind = r.u8();
+    if (kind === SAY.start) a.seats = r.u8();
+    else if (kind === SAY.gone) a.who = r.u8();
+    else if (kind === SAY.again) a.round = r.varint();
+    else if (kind !== SAY.cheer) {
+      a.round = r.varint(); a.hole = r.u8();
+      if (kind === SAY.putt || kind === SAY.rest) {
+        a.n = r.varint(); a.strokes = r.u8(); a.x = r.u16(); a.y = r.u16();
+        if (kind === SAY.putt) { a.angle = r.u16(); a.power = r.u16(); a.tick = r.varint(); }
+        else a.flags = r.u8();
+      } else if (kind !== SAY.timeup && kind !== SAY.next) return null;
+    }
+    r.done();
+  } catch (e) {
+    return null;
+  }
+
+  if (kind === SAY.start) {
+    if (g.seats || a.seats < 2 || a.seats > FRIENDS.most) return null;
+    g.seats = a.seats;
+    return { t: 'start' };
+  }
+  if (!(seat >= 0 && seat < g.seats)) return null;
+  g.gone[seat] = false; // whoever says something is here
+  if (kind === SAY.cheer) return { t: 'cheer', seat: seat };
+  if (kind === SAY.gone) {
+    if (a.who >= g.seats || a.who === seat || g.gone[a.who]) return null;
+    g.gone[a.who] = true;
+    return { t: 'gone', seat: a.who };
+  }
+  if (kind === SAY.again) {
+    if (!g.over || a.round !== g.round) return null;
+    g.round++; g.hole = 0; g.over = false;
+    g.balls = eachSeat(() => teeBall(0));
+    g.card = eachSeat(() => HOLES.map(() => 0));
+    return { t: 'hole' };
+  }
+  if (g.over || a.round !== g.round || a.hole !== g.hole) return null;
+
+  const h = HOLES[g.hole];
+  if (kind === SAY.timeup) {
+    const late = seatsIn(g).filter(i => g.balls[i].done === NOT_DONE);
+    late.forEach(i => {
+      const b = g.balls[i];
+      b.done = PICKED_UP;
+      g.card[i][g.hole] = Math.min(CONFIG.maxShots, Math.max(b.strokes + 1, h.par + 2));
+    });
+    return late.length ? { t: 'timeup' } : null;
+  }
+  if (kind === SAY.next) {
+    if (!allDone(g)) return null;
+    if (g.hole === HOLES.length - 1) { g.over = true; return { t: 'over' }; }
+    g.hole++;
+    g.balls = eachSeat(() => teeBall(g.hole));
+    return { t: 'hole' };
+  }
+
+  const b = g.balls[seat];
+  if (b.done !== NOT_DONE || a.n <= b.n || a.strokes > CONFIG.maxShots || !inPoly(a.x / 32, a.y / 32, h.outline)) return null;
+  if (kind === SAY.putt) {
+    if (a.strokes <= b.strokes) return null;
+    b.n = a.n; b.strokes = a.strokes; b.x = a.x; b.y = a.y;
+    return { t: 'putt', seat: seat, putt: a };
+  }
+  const holed = (a.flags & 1) !== 0;
+  if (a.strokes < b.strokes || (holed && (a.strokes < 1 || a.x !== Math.round(h.cup[0] * 32) || a.y !== Math.round(h.cup[1] * 32)))) return null;
+  b.n = a.n; b.strokes = a.strokes; b.rest = a.strokes; b.x = a.x; b.y = a.y; b.armed = (a.flags & 2) !== 0;
+  if (holed) {
+    b.done = IN;
+    g.card[seat][g.hole] = a.strokes | 128;
+    return { t: 'in', seat: seat, strokes: a.strokes };
+  }
+  if (a.strokes >= CONFIG.maxShots) {
+    b.done = PICKED_UP;
+    g.card[seat][g.hole] = CONFIG.maxShots;
+    return { t: 'picked', seat: seat };
+  }
+  return { t: 'rest', seat: seat };
+}
+
+/* A ball as the physics wants it, from the record. */
+function ballState(hole, x, y, strokes, tick) {
+  const s = makeState(hole);
+  s.ball.x = x; s.ball.y = y; s.from = [x, y]; s.strokes = strokes; s.tick = tick;
+  return s;
+}
+
+/* The angle and strength that are sent, so that friends' pictures start exactly as ours does. */
+const TURN = 65536;
+const sentAngle = a => Math.round((((a % TAU) + TAU) % TAU) / TAU * TURN) % TURN;
+const gotAngle = q => q / TURN * TAU;
+
+/* One player's part. `shed` is the shared script and `now` gives milliseconds. */
+function createFriends(shed, now) {
+  const pack = shed.pack;
+  let game = freshGame(), room = null;
+  let mine = null, mineKey = '', sent = null, myCount = 0, sentAt = 0, owed = 0, last = null, dirty = false, finished = 0;
+  let replicas = eachSeat(() => null), cheered = -1e9;
+  let clocks = { key: '', at: 0, first: 0, all: 0, away: 0 };
+  const said = {};
+  const F = { events: [], fx: [], players: [], onOver: null };
+
+  const key = () => game.round + ':' + game.hole;
+  const send = w => room.act(w.done());
+  const head = kind => pack.writer().u8(kind);
+  const here = kind => head(kind).varint(game.round).u8(game.hole);
+  /* The host says some things itself, and says them again only after a while. */
+  const saidLately = (what, t) => { if (t - (said[what] || -1e9) < 3000) return true; said[what] = t; return false; };
+
+  F.handlers = {
+    seats: [2, 4],
+    build: 'golf-1',
+    load(bytes) {
+      let g = freshGame();
+      if (bytes) { try { g = unpackGame(pack, bytes); } catch (e) { g = freshGame(); } }
+      game = g;
+      replicas = eachSeat(() => null);
+      F.events.length = 0;
+    },
+    action(seat, bytes) {
+      const ev = applyAction(pack, game, seat, bytes);
+      if (!ev) return;
+      dirty = true;
+      F.events.push(ev);
+      if (ev.t === 'putt' && !(room && seat === room.seat)) {
+        const a = ev.putt;
+        const s = ballState(game.hole, a.x / 32, a.y / 32, a.strokes - 1, a.tick);
+        shoot(s, gotAngle(a.angle), a.power / 65535);
+        replicas[seat] = { key: key(), s: s, strokes: a.strokes, age: 0 };
+      }
+    },
+    snapshot: () => packGame(pack, game),
+    checksum: () => shed.checksum(packGame(pack, game)),
+    players(list) { F.players = list; },
+    over(reason) { room = null; if (F.onOver) F.onOver(reason); }
+  };
+
+  F.attach = r => { room = r; F.players = r.players; last = null; };
+
+  function sendRest(t) {
+    const s = mine;
+    const armed = !!(s.marbles && s.armed >= 0);
+    sent = { strokes: s.strokes, x: s.ball.x, y: s.ball.y, holed: s.holed };
+    sentAt = t;
+    send(here(SAY.rest).varint(++myCount).u8(Math.min(s.strokes, CONFIG.maxShots))
+      .u16(Math.round(s.ball.x * 32)).u16(Math.round(s.ball.y * 32)).u8((s.holed ? 1 : 0) | (armed ? 2 : 0)));
+  }
+
+  /* Our own ball follows the record only when the record knows better: a new hole, or a page opened again. */
+  function sync() {
+    const b = game.balls[room.seat];
+    if (mine && mineKey === key() && b.n <= myCount) return;
+    mineKey = key();
+    mine = makeState(game.hole);
+    if (b.n) {
+      mine = ballState(game.hole, b.x / 32, b.y / 32, b.strokes, 0);
+      mine.holed = b.done === IN;
+      if (b.armed && mine.marbles) { mine.armed = 0; mine.marbles[0].gone = true; }
+    }
+    myCount = b.n;
+    sent = { strokes: mine.strokes, x: mine.ball.x, y: mine.ball.y, holed: mine.holed };
+    owed = 0;
+  }
+
+  /* May we putt now? */
+  F.ready = () => !!(room && mine && mineKey === key() && !game.over && game.balls[room.seat].done === NOT_DONE &&
+    mine.strokes < CONFIG.maxShots && !mine.holed && atRest(mine));
+
+  F.putt = (angle, power) => {
+    if (!F.ready()) return false;
+    const x = Math.round(mine.ball.x * 32), y = Math.round(mine.ball.y * 32);
+    const a = sentAngle(angle), p = Math.round(Math.max(0, Math.min(1, power)) * 65535);
+    const tick = mine.tick;
+    mine.ball.x = x / 32; mine.ball.y = y / 32;
+    shoot(mine, gotAngle(a), p / 65535);
+    sentAt = now();
+    send(here(SAY.putt).varint(++myCount).u8(mine.strokes).u16(x).u16(y).u16(a).u16(p).varint(tick));
+    return true;
+  };
+
+  F.cheer = () => {
+    if (!room || game.balls[room.seat].done === NOT_DONE || now() - cheered < 4000) return false;
+    cheered = now();
+    send(head(SAY.cheer));
+    return true;
+  };
+
+  F.again = () => { if (room && game.over) send(head(SAY.again).varint(game.round)); };
+
+  F.leave = () => { if (room) room.leave(); };
+
+  const away = seat => { const p = F.players.find(x => x.seat === seat); return !p || p.state !== 'here'; };
+
+  function watchClocks(t) {
+    if (clocks.key !== key()) clocks = { key: key(), at: t, first: 0, all: 0, away: 0 };
+    if (!game.seats) return;
+    const waiting = seatsIn(game).filter(i => game.balls[i].done === NOT_DONE);
+    if (!clocks.first && seatsIn(game).some(i => game.balls[i].done === IN)) clocks.first = t;
+    clocks.all = allDone(game) ? clocks.all || t : 0;
+    const onlyAway = waiting.length && waiting.length < seatsIn(game).length && waiting.every(away);
+    clocks.away = onlyAway ? clocks.away || t : 0;
+  }
+
+  /* When the clock takes the balls still out. */
+  function deadline() {
+    let d = clocks.at + FRIENDS.longest * 1000;
+    if (clocks.first) d = Math.min(d, clocks.first + FRIENDS.grace * 1000);
+    if (clocks.away) d = Math.min(d, clocks.away + FRIENDS.awayWait * 1000);
+    return d;
+  }
+
+  function hostDuties(t) {
+    if (!game.seats) { if (!saidLately('start', t)) send(head(SAY.start).u8(room.seats)); return; }
+    F.players.forEach(p => {
+      if (p.state === 'left' && p.seat < game.seats && !game.gone[p.seat] && !saidLately('gone' + p.seat, t)) send(head(SAY.gone).u8(p.seat));
+    });
+    if (game.over) return;
+    if (clocks.all) {
+      if (t - clocks.all >= FRIENDS.card * 1000 && !saidLately('next' + key(), t)) send(here(SAY.next));
+    } else if (t >= deadline()) {
+      const rolling = seatsIn(game).some(i => { const b = game.balls[i]; return b.done === NOT_DONE && b.strokes > b.rest && !away(i); });
+      if ((!rolling || t >= deadline() + FRIENDS.rolling * 1000) && !saidLately('time' + key(), t)) send(here(SAY.timeup));
+    }
+  }
+
+  /* Moves our ball and the pictures of the others on, and says what needs saying. Call it often. */
+  F.update = () => {
+    if (!room) return;
+    const t = now();
+    const dt = last === null ? 0 : Math.min(1.2, Math.max(0, (t - last) / 1000));
+    last = t;
+    watchClocks(t);
+    if (game.seats) sync();
+    if (mine) {
+      owed += dt;
+      while (owed >= CONFIG.dt) { step(mine, F.fx); owed -= CONFIG.dt; }
+      const b = game.balls[room.seat];
+      if (b.done === NOT_DONE && !game.over && atRest(mine)) {
+        const changed = mine.strokes !== sent.strokes || mine.holed !== sent.holed || Math.hypot(mine.ball.x - sent.x, mine.ball.y - sent.y) > 1;
+        // the record is behind: what we said was lost, so say where we are once more
+        const unheard = t - sentAt > FRIENDS.again * 1000 && (b.n < myCount || b.rest < mine.strokes);
+        if (changed || unheard) sendRest(t);
+      }
+    }
+    replicas.forEach((r, i) => {
+      if (!r) return;
+      r.age += dt;
+      if (r.key !== key() || r.age > 14) { replicas[i] = null; return; }
+      for (let n = Math.round(dt / CONFIG.dt); n > 0 && !atRest(r.s); n--) step(r.s, null);
+      if (atRest(r.s) && game.balls[i].rest >= r.strokes) replicas[i] = null;
+    });
+    if (room.isHost) {
+      hostDuties(t);
+      if (dirty) { dirty = false; room.save(); }
+    }
+    if (game.over && finished !== game.round) { finished = game.round; room.finished(); }
+  };
+
+  /* Where to draw a friend's ball, or null if it is in the cup, out of sight or picked up. */
+  F.ballOf = seat => {
+    const b = game.balls[seat], r = replicas[seat];
+    if (r && r.key === key()) {
+      const held = r.s.held && r.s.held.by === 'can';
+      return r.s.holed || held ? null : { x: r.s.ball.x, y: r.s.ball.y, rolling: !atRest(r.s) };
+    }
+    return b.done === NOT_DONE ? { x: b.x / 32, y: b.y / 32, rolling: false } : null;
+  };
+
+  /* Seconds left before the clock takes our ball, or null while there's no hurry. */
+  F.hurry = () => {
+    if (!room || !game.seats || game.over || clocks.all) return null;
+    const left = Math.ceil((deadline() - now()) / 1000);
+    return left <= FRIENDS.grace ? Math.max(0, left) : null;
+  };
+  F.nextIn = () => clocks.all ? Math.max(0, Math.ceil(FRIENDS.card - (now() - clocks.all) / 1000)) : null;
+  F.nameOf = seat => { const p = F.players.find(x => x.seat === seat); return p ? p.nickname : 'Player ' + (seat + 1); };
+
+  Object.defineProperties(F, {
+    game: { get: () => game },
+    room: { get: () => room },
+    seat: { get: () => room ? room.seat : -1 },
+    mine: { get: () => mine && mineKey === key() ? mine : null }
+  });
+  return F;
+}
+/*@@TOGETHER-END*/
+
 /* ===================================================================
    DRAWING: ink outlines, flat colour, one shadow tone. The still parts
    of a hole are painted once to an offscreen layer; only movers and
