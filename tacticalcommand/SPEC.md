@@ -95,10 +95,9 @@ Set `locked: false`, then add the theatre's id to `PLAYED` in `test/run.js`. The
 
 ## 9. Later iterations
 
-1. **The Americas and SE Asia**, each with a rule of its own.
-2. **Diplomacy:** short truces, with a price for breaking them.
-3. **Event cards:** one surprise a round.
-4. **Generals:** a named commander who can lead one stack.
+1. **Diplomacy:** short truces, with a price for breaking them.
+2. **Event cards:** one surprise a round.
+3. **Generals:** a named commander who can lead one stack.
 
 ## 10. Saved games and difficulty
 
@@ -150,7 +149,39 @@ The AI moves along rivers, counts the crossing penalty in its own odds, and coun
 | **Luba** | +35% counter-attack, +25% defence, +10% attack, +5% supply, can withdraw after one round | Units 5% dearer |
 | **Lunda** | Units 15% cheaper, +5% attack, +20% defence, momentum (§4) | 15% less supply, and momentum is lost off the line |
 
-## 13. Measured
+## 13. The Americas
+
+The Mexica (the Aztecs), the Maya and the Inca, about 1500. The map is stylised and squeezes two continents onto one board; these three did not all meet in life. 14 territories: two homes each, and eight neutrals. Seven are harbours, on the Pacific or the Caribbean.
+
+**The rule: hold a harbour on both oceans and goods flow.** You then earn more supply each turn and every attack of yours is stronger (*Goods from two oceans*). Each power starts with one harbour, has a neutral one on the other ocean within reach, and can lose either.
+
+The AI wants the ocean it lacks, guards its only harbour on each, goes for a rival's, and counts the bonus in a rival's threat.
+
+| Nation | Strength | Catch |
+|---|---|---|
+| **Mexica** | *Tribute:* a land taken pays twice its supply at once | Home lands pay less |
+| **Maya** | *Great canoes:* two steps, and no penalty for landing from the sea | Many cities: no more than 8 units in one attack |
+| **Inca** | *Royal road:* reinforcements march any distance through their lands | New units muster first: they can't act on the turn they arrive |
+
+## 14. South East Asia
+
+Champa, Brunei, Majapahit, Gowa and Ternate, about the fifteenth century. The map is stylised. 16 territories: two homes each, and six neutrals.
+
+**The rule: boats sail with the monsoon.** The wind blows east, then west, turning on a fixed count of rounds. A sea route can only be used downwind, to move or to attack. Land routes are not affected.
+
+**Three capitals win**, counting your own, so five powers finish in good time.
+
+The AI sails as the wind allows, counts only rivals who can reach it on their own turn, and hurries to stop a rival one capital short.
+
+| Nation | Strength | Catch |
+|---|---|---|
+| **Champa** | *Brick towers:* forts rise by themselves | Lean uplands: less supply |
+| **Brunei** | *Town on the water:* sea landings against it are much weaker | Units cost more |
+| **Majapahit** | *Great fleet:* 16 units can join one attack | New fleets fit out first: units can't act on the turn they arrive |
+| **Gowa** | *Open port:* paid whenever a rival attacks by sea | Lands pay less |
+| **Ternate** | *War canoes:* paddlers can sail against the wind | Small islands: units cost more |
+
+## 15. Measured
 
 `node tacticalcommand/test/run.js` prints these and checks them. At Medium, with the AI on all sides, each nation must win 22% to 45% and under 5% of games may be unfinished at round 60. The fixed simple player must win less often at each harder level.
 
