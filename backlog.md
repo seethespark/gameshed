@@ -159,14 +159,14 @@ Racing to a duck; sharing the lights. Moth needs levels designed for two.
 Carry on where you left off, and three levels that change how well the AI plays, not its rules.
 
 ### GS28 Tactical Command: Middle East
-**Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS27 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 6 · **For:** person
 
-Its own spec first. One new rule, balanced by simulation as Europe was.
+Its own spec first. One new rule, balanced by simulation as Europe was. **To check:** play a war in the Middle East. Is holding Bubastis worth the trouble?
 
 ### GS29 Tactical Command: Central Africa
-**Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS28 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 6 · **For:** person
 
-As GS28.
+As GS28. **To check:** play a war in Central Africa. Do the rivers change what you do?
 
 ### GS30 Tactical Command: Americas
 **Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS28 · **For:** agent.claude.opus

@@ -1,7 +1,7 @@
 # Game Shed: data design
 
 **Status:** approved by Nick, 29 December 2026. Later changes need a person's approval before their migration (`standards.md` §3).
-The changes of migration 0007 (GS39, GS40), marked below, have not had it yet.
+Since 30 December the lead agent approves them for him (D27 in `PROGRESS.md`).
 
 PostgreSQL 18. Conventions are the standard's: UUIDv7 keys named after their table, `created_at` and `deleted_at` on every
 table, `updated_at` set by trigger, a shadow log unless marked exempt, a comment on every column, and logical deletes that
