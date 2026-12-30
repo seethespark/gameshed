@@ -113,3 +113,5 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS45: the multiplayer server asks GitHub for changes instead of being told, so it holds no secret and GitHub has no way in.
 - **2026-12-30** GS16 (PR 39) built by an agent, reviewed and merged with its table. With stars showing, shelves are taller and scroll from
   three games. The order is read once a minute; if it can't be, the shelf keeps its default order.
+- **2026-12-30** GS22 (PR 37) built by an agent, reviewed and merged. Somebody joining isn't told whose game it is until they have asked, as
+  the server tells a stranger nothing. Reconnections that succeed aren't counted anywhere yet, so half its success signal waits for GS17.

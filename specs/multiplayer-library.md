@@ -56,7 +56,10 @@ a browser that disagrees asks for the host's game, and gets `load`.
 **A game must not change its state except in `load`, `action` and `cast`.** Anything it draws early, such as its own flyer, is a
 guess to be put right. A real-time game is the one exception: its host runs the world in a loop of its own and casts it.
 
-Two rules that are easy to miss:
+**Check that every action is legal, and ignore one that isn't.** The service can't, and after it has crashed the same action can
+arrive a second time. Every browser holds the same game, so every browser ignores the same ones.
+
+Two more rules that are easy to miss:
 
 - **`load(null)` must make the same new game everywhere.** If a new game has anything random in it, the host sends the set-up, such
   as a seed, as the first action.
@@ -71,12 +74,29 @@ table in the file: plain British English for a nine-year-old.
 - **Start:** how many players if there is a choice, **Make a game**, and any game of this kind you can go back to, by the friends in it.
 - **Waiting:** the link with **Copy** (and **Share** where the phone offers it), the seats filling up, and each friend who asks, by
   nickname, with **Let in** and **No**. "Only let in people you know."
-- **Joining from a link:** "Ask to join Sam's game", then waiting to be let in.
+- **Joining from a link:** **Ask to join**, then "Waiting for Sam to let you in…". Somebody not yet let in or asking is told nothing about a
+  room, so the first screen can't name whose it is.
 - **Signed out:** a link to sign in. The room stays in the address, to come back to.
 - **Refused, full, gone, family only:** the server's own words, and a way out.
 - The lobby asks the server for news every 2 seconds while it is open and visible, and never otherwise.
 
 During a game a small line says who is away. "Lost the connection. Trying again…" shows after a second without one.
+
+## Putting somebody out
+
+The room's maker, in seat 0, can put somebody out, from the waiting screen and during a game. During a game a small **Players**
+button by the line opens a list of nicknames, and the maker has **Remove** beside each other one. It asks once to confirm. It sends
+`POST /play/rooms/{code}/remove` with `{"seat": n}`, then the message `remove` (type 10, the low 4 bits the seat, no body). The
+service ignores a seat it has never seen, so it is said again after a reconnection, and if that seat then connects, until the players
+list shows them gone. The one put out gets `bye` `left`, is shown "You’ve left this game."
+and the game hears `over('left')`. To everybody else their state is simply `'left'`. **Something's wrong** (`specs/feedback.md`) is in the list,
+and on the waiting screens: it calls `Shed.concern({ room: code })`.
+
+If a game ends for any other reason than `leave()`, the library says why, with an **OK** button, and the game hears `over`.
+
+A seat somebody left is never filled again, so a waiting room doesn't wait for it. If everybody else has left, it says so.
+
+**Nicknames stay the same for the life of a room.**
 
 ## Packing numbers
 
@@ -113,6 +133,7 @@ net.tick(1000);                     // synchronous from here on
 | `drop(i)`, `back(i)` | The player's network goes and comes back |
 | `changeHost(i?)` | The host's job moves |
 | `restart({ crash, down })` | The service restarts, or is killed and has only what it wrote to disk |
+| `remove(i)` | The maker puts player `i` out |
 | `wrong(i, bytes?)` | Loads a wrong game behind the library's back, for `checksum()` to catch. In the host's hands it becomes everyone's |
 | `service`, `largest` | What the service holds, and the largest `act`, `cast` and `save` message seen, in bytes with headers |
 | `hide(i)`, `show(i)`, `close()` | The page is hidden and shown; stop everything |
@@ -133,5 +154,6 @@ casts is let be from its first cast, and `checkState: false` turns the check off
 | **Information disclosure:** the code reaching a log | It is after the `#`, and is taken out of the address once you are in. Tickets are never logged or stored |
 | **Denial of service:** a tab hammering the servers | Growing, varied waits. Stops for good when told to |
 | **Elevation:** nicknames as markup | Only ever set as text |
+| **Elevation:** a guest putting others out | Only seat 0 is offered it, and the web server and service each check for themselves |
 
 **Success signal:** `finished_at` on a room, and reconnections that succeed.

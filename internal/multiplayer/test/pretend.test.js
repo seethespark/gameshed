@@ -196,3 +196,83 @@ test("a game's own play() works unchanged", async () => {
   agree(both.map(x => x.g));
   assert.equal(total(both[0].g), 1);
 });
+
+test('the maker puts somebody out, and nobody else can', async () => {
+  const { net, games, rooms } = await table({ players: 3 });
+  net.player(1).actions.remove(2);
+  net.tick(1000);
+  assert.equal(games[2].over, null);
+  net.remove(2);
+  net.tick(2000);
+  assert.equal(games[2].over, 'left');
+  assert.equal(net.player(2).message, 'You’ve left this game.');
+  for (const i of [0, 1]) assert.equal(rooms[i].players[2].state, 'left');
+  rooms[0].act(bytes(1));
+  net.tick(1000);
+  agree(games.slice(0, 2));
+  assert.equal(net.player(2).timers.size, 0);
+});
+
+test('a removal made while the maker is cut off still reaches the service', async () => {
+  const { net, games } = await table({ players: 3 });
+  net.remove(1);
+  net.tick(200); // the web server has heard, and maybe not the service
+  net.drop(0);
+  net.tick(3000);
+  net.back(0);
+  net.tick(20000);
+  assert.equal(games[1].over === 'left' || games[1].over === 'gone', true);
+  assert.equal(games[2].players[1].state, 'left');
+});
+
+test('an action made while the game is being loaded again never overtakes one still waiting', async () => {
+  const { net, games, rooms } = await table({}, { checksum: false });
+  const real = games[1].handlers.action;
+  let answered = false;
+  games[1].handlers.action = (seat, b) => {
+    real(seat, b);
+    if (b[0] === 1 && seat === 0 && !answered) { answered = true; rooms[1].act(bytes(3)); }
+  };
+  net.drop(1);
+  net.tick(1000);
+  rooms[1].act(bytes(2)); // waits for the connection
+  rooms[0].act(bytes(1)); // replayed to player 2 when they come back
+  net.tick(1000);
+  net.back(1);
+  net.tick(20000);
+  agree(games);
+  assert.equal(games[0].counts[1], 2, 'both arrive');
+});
+
+test('over() may open the lobby again', async () => {
+  const { net, games } = await table({ players: 3 });
+  games[2].handlers.over = () => { net.player(2).shed.multiplayer.open(games[2].handlers); };
+  net.remove(2);
+  net.tick(2000);
+  assert.equal(net.player(2).screen.screen, 'start', 'a new lobby, not the old room');
+});
+
+test('tickets are renewed, so a long game is not cut off', async () => {
+  const { net, games, rooms } = await table();
+  net.tick(3600000);
+  assert.ok(games.every(g => !g.connected.length), 'never disconnected');
+  for (const i of [0, 1]) assert.equal(net.player(i).requests.filter(r => r.url.endsWith('/ticket')).length >= 5, true);
+  rooms[0].act(bytes(1));
+  net.tick(1000);
+  agree(games);
+});
+
+test('after 2 minutes it stops trying, until asked', async () => {
+  const { net, games } = await table();
+  net.drop(1);
+  net.tick(130000);
+  assert.equal(net.player(1).line.stopped, true);
+  const asked = net.player(1).requests.length;
+  net.tick(600000);
+  assert.equal(net.player(1).requests.length, asked, 'nothing more is asked');
+  net.player(1).down = false; // the network is back, but nothing says so
+  net.player(1).actions.reconnect();
+  net.tick(5000);
+  assert.deepEqual(games[1].connected, [false, true]);
+  assert.equal(net.player(1).line.stopped, false);
+});

@@ -326,6 +326,20 @@
             bye(c, 14);
             gone(c);
             break;
+          case 10: {
+            // Seat 0 only, never rate limited, and ignored for a seat never seen.
+            if (i !== 0) { c.toClient(error(5)); return; }
+            if (low === 0 || low > 7 || !room.players[low].known || room.players[low].left) return;
+            const gonner = seated(low);
+            room.players[low].left = true;
+            changed();
+            if (gonner) { bye(gonner, 14); gone(gonner); } else {
+              const moved = settleHost();
+              tellPlayers(-1);
+              if (moved) tellHost(-1);
+            }
+            break;
+          }
           case 7: {
             const seq = r.varint(), sum = r.u32();
             if (!recovering && c.welcomed && other(c)) toWelcomed(i, writer(7, i).varint(seq).u32(sum).done());
@@ -477,6 +491,12 @@
           return [200, view(who)];
         }
         if (what === 'ticket') return me.state === 'in' ? [200, pass(who)] : [409, { code: 'rooms.waiting', message: 'Not let in yet.' }];
+        if (what === 'remove') {
+          const other = players[body.seat], m = other && members.get(other);
+          if (who.index !== 0 || !m || body.seat === 0) return notFound;
+          m.state = 'left';
+          return [200, view(who)];
+        }
         if (what === 'leave') { me.state = 'left'; return [200, {}]; }
         if (what === 'finished') { net.finished++; return [200, {}]; }
         return notFound;
@@ -564,6 +584,8 @@
             },
             closeLobby() {},
             status(s) { me.line = s; },
+            problem(text) { me.message = text; },
+            notice(text) { me.message = text; },
             destroy() {},
           };
         };
@@ -694,6 +716,12 @@
         },
         hide(i) { at(i).hidden = true; at(i).fire('visibilitychange'); },
         show(i) { at(i).hidden = false; at(i).fire('visibilitychange'); },
+
+        // The maker puts a player out.
+        remove(i) {
+          at(i);
+          at(0).actions.remove(i);
+        },
 
         // The host's job moves to another player who is connected.
         changeHost(i) {
