@@ -49,19 +49,21 @@ func (s *Store) Create(ctx context.Context, a account.Account, m account.Method)
 			VALUES ($1, $2, (SELECT tier_id FROM tier WHERE name = 'free'), $3, $4)`, a.ID, a.Nickname, a.Active, a.LastUsedOn); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO sign_in_method (sign_in_method_id, account_id, kind, email, email_verified_at, secret_hash)
-			VALUES ($1, $2, 'password', $3, $4, $5)`, m.ID, m.AccountID, m.Email, m.VerifiedAt, m.SecretHash)
+		_, err := tx.Exec(ctx, `INSERT INTO sign_in_method (sign_in_method_id, account_id, kind, email, username, email_verified_at, secret_hash)
+			VALUES ($1, $2, CASE WHEN $4 = '' THEN 'password' ELSE 'child' END, nullif($3, ''), nullif($4, ''), $5, $6)`,
+			m.ID, m.AccountID, m.Email, m.Username, m.VerifiedAt, m.SecretHash)
 		return err
 	})
-	if db.Constraint(err) == "sign_in_method_email_uq" {
+	if c := db.Constraint(err); c == "sign_in_method_email_uq" || c == "sign_in_method_username_uq" {
 		return account.ErrTaken
 	}
 	return err
 }
 
 func (s *Store) Account(ctx context.Context, id ids.UUID) (a account.Account, err error) {
-	err = db.Q(ctx, s.pool).QueryRow(ctx, `SELECT account_id, nickname, is_active, last_used_on FROM account WHERE account_id = $1 AND deleted_at IS NULL`, id).
-		Scan(&a.ID, &a.Nickname, &a.Active, &a.LastUsedOn)
+	err = db.Q(ctx, s.pool).QueryRow(ctx, `SELECT account_id, nickname, is_active, last_used_on,
+		EXISTS (SELECT 1 FROM guardianship WHERE child_account_id = $1 AND deleted_at IS NULL) FROM account WHERE account_id = $1 AND deleted_at IS NULL`, id).
+		Scan(&a.ID, &a.Nickname, &a.Active, &a.LastUsedOn, &a.Child)
 	return a, found(err)
 }
 
@@ -83,6 +85,9 @@ func (s *Store) Erase(ctx context.Context, id ids.UUID, at time.Time) error {
 			`UPDATE sign_in_method SET email = NULL, email_verified_at = NULL, username = NULL, google_subject = NULL, secret_hash = NULL, deleted_at = now()
 			  WHERE account_id = $1 AND deleted_at IS NULL`,
 			`DELETE FROM session WHERE account_id = $1`,
+			`UPDATE guardianship SET deleted_at = now() WHERE (guardian_account_id = $1 OR child_account_id = $1) AND deleted_at IS NULL`,
+			`UPDATE player_group_membership SET deleted_at = now() WHERE account_id = $1 AND deleted_at IS NULL`,
+			`DELETE FROM player_group_invitation WHERE invited_by_account_id = $1 AND accepted_by_account_id IS NULL`,
 			`SELECT scrub_account_log($1)`,
 		} {
 			if _, err := tx.Exec(ctx, q, id); err != nil {
@@ -93,15 +98,19 @@ func (s *Store) Erase(ctx context.Context, id ids.UUID, at time.Time) error {
 	})
 }
 
-const method = `SELECT sign_in_method_id, account_id, email, email_verified_at, secret_hash FROM sign_in_method WHERE kind = 'password' AND deleted_at IS NULL AND `
+const method = `SELECT sign_in_method_id, account_id, coalesce(email, ''), coalesce(username, ''), email_verified_at, secret_hash
+	FROM sign_in_method WHERE kind IN ('password', 'child') AND deleted_at IS NULL AND `
 
 func (s *Store) method(ctx context.Context, where string, arg any) (m account.Method, err error) {
-	err = db.Q(ctx, s.pool).QueryRow(ctx, method+where, arg).Scan(&m.ID, &m.AccountID, &m.Email, &m.VerifiedAt, &m.SecretHash)
+	err = db.Q(ctx, s.pool).QueryRow(ctx, method+where, arg).Scan(&m.ID, &m.AccountID, &m.Email, &m.Username, &m.VerifiedAt, &m.SecretHash)
 	return m, found(err)
 }
 
 func (s *Store) MethodByEmail(ctx context.Context, email string) (account.Method, error) {
-	return s.method(ctx, `email = $1`, email)
+	return s.method(ctx, `kind = 'password' AND email = $1`, email)
+}
+func (s *Store) MethodByUsername(ctx context.Context, name string) (account.Method, error) {
+	return s.method(ctx, `username = $1`, name)
 }
 func (s *Store) MethodOf(ctx context.Context, id ids.UUID) (account.Method, error) {
 	return s.method(ctx, `account_id = $1`, id)
@@ -166,7 +175,10 @@ func (s *Store) Tidy(ctx context.Context, now time.Time) error {
 		if _, err := tx.Exec(ctx, `DELETE FROM session WHERE expires_at <= $1`, now); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `DELETE FROM sign_in_token WHERE expires_at < $1`, now.Add(-account.KeepLinks))
+		if _, err := tx.Exec(ctx, `DELETE FROM sign_in_token WHERE expires_at < $1`, now.Add(-account.KeepLinks)); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `DELETE FROM player_group_invitation WHERE expires_at < $1`, now.Add(-account.KeepLinks))
 		return err
 	})
 }

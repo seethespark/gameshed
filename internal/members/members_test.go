@@ -66,7 +66,8 @@ func open(t *testing.T) *visitor {
 		}
 		return nil
 	}
-	m := members.New(members.Pages{Accounts: svc, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: time.Now}, Secure: true, BehindProxy: true})
+	m := members.New(members.Pages{Accounts: svc, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: time.Now}, Secure: true, BehindProxy: true,
+		Address: func(context.Context) (string, error) { return "https://gameshed.fun", nil }})
 	h := site.New(site.Options{Games: fstest.MapFS{}, Home: "{{if .Members}}members{{end}}", Privacy: []byte("nothing"), Members: m,
 		Collecting: func(context.Context) bool { return allowed }})
 	return &visitor{t: t, h: h, post: p, allowed: &allowed, cookies: map[string]string{}, ip: "192.0.2.1", origin: "same-origin"}
@@ -149,7 +150,9 @@ func (v *visitor) joined() {
 	}
 }
 
-var routes = []string{"/join", "/confirm", "/sign-in", "/forgot", "/reset", "/sign-out", "/account",
+var routes = []string{"/join", "/confirm", "/sign-in", "/forgot", "/reset", "/sign-out", "/account", "/account/download", "/family", "/family/add",
+	"/family/nickname", "/family/passphrase", "/family/sign-out", "/family/friends", "/family/delete", "/family/download", "/family/invite",
+	"/family/remove", "/family/leave", "/family/join",
 	"/account/nickname", "/account/password", "/account/sign-out-everywhere", "/account/delete"}
 
 // The most important test here: with collecting off there is nowhere to type anything.
@@ -227,7 +230,7 @@ func TestJoiningAndAccount(t *testing.T) {
 	if code, _, h = v.do("GET", "/account"); code != 303 || h.Get("Location") != "/sign-in" {
 		t.Errorf("the account page when signed out: %d to %q", code, h.Get("Location"))
 	}
-	if code, _, _ = v.do("POST", "/sign-in", "email", addr, "password", good+"!"); code != 303 || len(v.cookies) != 1 {
+	if code, _, _ = v.do("POST", "/sign-in", "who", addr, "password", good+"!"); code != 303 || len(v.cookies) != 1 {
 		t.Errorf("signing in: %d, cookies %v", code, v.cookies)
 	}
 
@@ -235,7 +238,7 @@ func TestJoiningAndAccount(t *testing.T) {
 	v.want("deleting with the wrong password", code, body, 422, "members.account.wrong")
 	code, body, _ = v.do("POST", "/account/delete", "password", good+"!")
 	v.want("deleting", code, body, 200, "members.deleted.title")
-	code, body, _ = v.do("POST", "/sign-in", "email", addr, "password", good+"!")
+	code, body, _ = v.do("POST", "/sign-in", "who", addr, "password", good+"!")
 	v.want("signing in afterwards", code, body, 422, "account.wrong")
 }
 
@@ -248,7 +251,7 @@ func TestUnderThirteenKeepsNothing(t *testing.T) {
 	if len(v.post.links) != 0 || strings.Contains(body, good) {
 		t.Errorf("sent %v, or showed the password again", v.post.links)
 	}
-	code, body, _ = v.do("POST", "/sign-in", "email", addr, "password", good)
+	code, body, _ = v.do("POST", "/sign-in", "who", addr, "password", good)
 	v.want("no account was made", code, body, 422, "account.wrong")
 }
 
@@ -278,8 +281,8 @@ func TestPagesNeverSayWhoHasAnAccount(t *testing.T) {
 	n.post.err = errors.New("postmark is down")
 	_, b, _ = n.do("POST", "/forgot", "email", addr)
 	same("a forgotten password when email is down", b, a)
-	_, a, _ = n.do("POST", "/sign-in", "email", addr, "password", "a different long password")
-	_, b, _ = n.do("POST", "/sign-in", "email", "nobody@example.com", "password", "a different long password")
+	_, a, _ = n.do("POST", "/sign-in", "who", addr, "password", "a different long password")
+	_, b, _ = n.do("POST", "/sign-in", "who", "nobody@example.com", "password", "a different long password")
 	same("signing in", a, b)
 }
 
@@ -309,16 +312,16 @@ func TestLimits(t *testing.T) {
 	guess := v.other("198.51.100.7")
 	tooMany := regexp.MustCompile(`Too many tries`)
 	for i := range 10 {
-		if code, _, _ := guess.do("POST", "/sign-in", "email", addr, "password", "guess guess guess"); code != 422 {
+		if code, _, _ := guess.do("POST", "/sign-in", "who", addr, "password", "guess guess guess"); code != 422 {
 			t.Fatalf("guess %d: %d", i+1, code)
 		}
 	}
-	code, body, _ := guess.do("POST", "/sign-in", "email", addr, "password", good)
+	code, body, _ := guess.do("POST", "/sign-in", "who", addr, "password", good)
 	if code != 429 || !tooMany.MatchString(body) {
 		t.Errorf("the eleventh guess: %d %s", code, trim(body))
 	}
 	// The owner, elsewhere, isn't locked out by somebody else's guessing.
-	if code, _, _ := v.do("POST", "/sign-in", "email", addr, "password", good); code != 303 {
+	if code, _, _ := v.do("POST", "/sign-in", "who", addr, "password", good); code != 303 {
 		t.Errorf("the owner signing in: %d", code)
 	}
 	// Nobody's inbox can be filled.
@@ -398,14 +401,15 @@ func TestPagesHaveAllTheirWords(t *testing.T) {
 				t.Errorf("%s: no words for %s", f, m[1])
 			}
 		}
-		if page := strings.TrimSuffix(filepath.Base(f), ".html"); page != "layout" && page != "note" && !messages.Has("members."+page+".title") {
+		if page := strings.TrimSuffix(filepath.Base(f), ".html"); page != "layout" && page != "note" && page != "once" && !messages.Has("members."+page+".title") {
 			t.Errorf("no title for %s", page)
 		}
 	}
 	if n < 40 || len(src) == 0 {
 		t.Errorf("only found %d messages", n)
 	}
-	for _, note := range []string{"elsewhere", "under", "check_email", "dead_link", "unconfirmed", "deleted"} {
+	for _, note := range []string{"elsewhere", "under", "check_email", "dead_link", "unconfirmed", "deleted", "ask_parent", "no_child", "dead_invitation",
+		"invitation_signed_out", "passphrase", "invited"} {
 		if !messages.Has("members."+note+".title") || !messages.Has("members."+note+".body") {
 			t.Errorf("no words for %s", note)
 		}

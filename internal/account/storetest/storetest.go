@@ -15,6 +15,7 @@ import (
 func Run(t *testing.T, open func(t *testing.T) account.Store) {
 	for name, f := range map[string]func(*testing.T, account.Store){
 		"accounts": accounts, "sessions": sessions, "links": links, "erase": erase, "transactions": transactions,
+		"families": families, "invitations": invitations, "held": held,
 	} {
 		t.Run(name, func(t *testing.T) { f(t, open(t)) })
 	}
