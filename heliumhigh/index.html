@@ -5349,8 +5349,9 @@ const Input = (function () {
     if (!p.popped && !p.out) heatBar(p);
 
     const middle = view.width / 2;
-    // Low in the sky, clear of where a round starts, on a card so that it reads over anything.
-    const say = (first, second) => {
+    // On a card, so that it reads over anything. A count goes under both flyers, and a result
+    // high and to the right, clear of the winner and of the one on the ground.
+    const say = (first, second, y = 520, aside = 0) => {
       const big = first.length < 3 ? 110 : 46;
       ctx.save();
       ctx.font = `800 ${big}px ${HUD_FONT}`;
@@ -5359,11 +5360,11 @@ const Input = (function () {
       wide = Math.max(wide, ctx.measureText(second || "").width) + 56;
       ctx.fillStyle = "rgba(255,248,234,.86)";
       ctx.beginPath();
-      ctx.roundRect(middle - wide / 2, 520 - big * 0.95, wide, big * 0.95 + (second ? 68 : 22), 24);
+      ctx.roundRect(middle + aside - wide / 2, y - big * 0.95, wide, big * 0.95 + (second ? 68 : 22), 24);
       ctx.fill();
       ctx.restore();
-      text(first, middle, 520, big, "center");
-      if (second) text(second, middle, 568, 28, "center");
+      text(first, middle + aside, y, big, "center");
+      if (second) text(second, middle + aside, y + 48, 28, "center");
     };
     const friend = short(s.friend);
     if (s.left || s.phase === "done" && s.count === 0) { /* the panel says it */ }
@@ -5372,8 +5373,8 @@ const Input = (function () {
     else if (game.mode === "won" || game.mode === "over") {
       const winner = game.winner;
       say(winner < 0 ? "Both at once!" : winner === s.seat ? "You stayed up!" : `${friend} stayed up!`,
-        s.phase === "done" ? "" : winner < 0 ? "That one again" : "Next round soon");
-    } else if (s.count > 0) say(String(Math.ceil(s.count / 60)), `Round ${s.round}: last one up wins`);
+        s.phase === "done" ? "" : winner < 0 ? "That one again" : "Next round soon", 250, 130);
+    } else if (s.count > 0) say(String(Math.ceil(s.count / 60)), `Round ${s.round}: last one up wins`, 610);
     ctx.restore();
   }
 
