@@ -9,7 +9,7 @@ const { test, expect } = require('@playwright/test');
 
 const root = path.join(__dirname, '..', '..');
 const url = process.env.E2E_DATABASE_URL;
-const port = 8124;
+const port = Number(process.env.E2E_PORT || 8123) + 1;
 const base = `http://localhost:${port}`;
 const password = 'purple kettle on the third';
 
@@ -90,5 +90,66 @@ test.describe('an account', () => {
     await page.getByRole('button', { name: 'Delete my account' }).click();
     await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
     expect(problems).toEqual([]);
+  });
+
+  test('can look after a child', async ({ page, browser }, info) => {
+    test.setTimeout(90_000);
+    const stamp = `${Date.now()}`.slice(-9);
+    const email = `parent-${stamp}-${info.project.name}@example.com`;
+    const username = `newt-${stamp}-${info.project.name.slice(0, 3).toLowerCase()}`;
+    const shot = (p, name) => process.env.SHOTS ? p.screenshot({ path: path.join(process.env.SHOTS, `${name}-${info.project.name}.png`), fullPage: true }) : null;
+
+    await page.goto('/join');
+    await page.getByLabel('13 or over').check();
+    await page.getByLabel('Nickname').fill('Mothership');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByLabel('New password').fill(password);
+    await page.getByRole('button', { name: 'Join' }).click();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await page.goto(linkTo(email));
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+
+    await page.getByRole('link', { name: 'Go to your family' }).click();
+    await shot(page, 'family-empty');
+    await page.getByLabel('Their nickname').fill('Newt');
+    await page.getByLabel('A username for signing in').fill(username);
+    await page.getByLabel('Your own password').first().fill(password);
+    await page.getByLabel('I am 18 or over').check();
+    await page.getByRole('button', { name: 'Make the login' }).click();
+    await expect(page.getByRole('heading', { name: 'Write this down' })).toBeVisible();
+    const words = await page.locator('.secret').last().textContent();
+    expect(words).toMatch(/^[a-z]+(-[a-z]+){3}$/);
+    await shot(page, 'secret-words');
+
+    const childs = await (await browser.newContext({ baseURL: base })).newPage();
+    await childs.goto('/sign-in');
+    await childs.getByLabel('Email address or username').fill(username);
+    await childs.getByLabel('Password or secret words').fill(words.replaceAll('-', ' '));
+    await childs.getByRole('button', { name: 'Sign in' }).click();
+    await childs.getByRole('link', { name: 'Your account' }).click();
+    await expect(childs.getByRole('heading', { name: 'What your parent can do' })).toBeVisible();
+    await expect(childs.getByText('You can play together with your family.')).toBeVisible();
+    await shot(childs, 'child');
+
+    await page.getByRole('link', { name: 'Back to your family' }).click();
+    await page.locator('summary', { hasText: 'Playing with friends' }).click();
+    await page.locator('details[open]').getByLabel('Your own password').fill(password);
+    await shot(page, 'family');
+    await page.getByRole('button', { name: 'Allow playing with friends' }).click();
+    await expect(page.getByRole('status')).toBeVisible();
+    await expect(page.getByText('Allowed', { exact: true })).toBeVisible();
+    await childs.reload();
+    await expect(childs.getByText('Your parent says you can play with friends')).toBeVisible();
+
+    await page.goto('/account');
+    await page.getByText('Delete your account').click();
+    await expect(page.getByText("children's logins that only you look after")).toBeVisible();
+    await page.locator('details[open]').getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Delete my account' }).click();
+    await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
+    await childs.goto('/account');
+    await expect(childs.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await childs.context().close();
   });
 });

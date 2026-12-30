@@ -1,0 +1,8 @@
+{{define "content"}}
+<p>{{.Body}}</p>
+{{- range .Shown}}
+<h2>{{.Label}}</h2>
+<p class="secret">{{.Value}}</p>
+{{- end}}
+<p class="also"><a href="/family">{{t "members.once.back"}}</a></p>
+{{end}}

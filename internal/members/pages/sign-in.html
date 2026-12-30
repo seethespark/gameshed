@@ -1,8 +1,9 @@
 {{define "content"}}
 <form method="post" action="/sign-in">
-<label for="email">{{t "members.email"}}</label>
-<input id="email" name="email" type="email" value="{{.Email}}" autocomplete="username" required>
-<label for="password">{{t "members.password"}}</label>
+<label for="who">{{t "members.who"}}</label>
+<p class="why" id="who-why">{{t "members.who.why"}}</p>
+<input id="who" name="who" value="{{.Email}}" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="who-why">
+<label for="password">{{t "members.sign-in.password"}}</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required>
 <button>{{t "members.sign-in.go"}}</button>
 </form>

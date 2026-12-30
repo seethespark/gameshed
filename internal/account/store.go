@@ -13,13 +13,15 @@ type Account struct {
 	Nickname   string
 	Active     bool
 	LastUsedOn time.Time // a day, at midnight UTC
+	Child      bool      // somebody looks after it
 }
 
-// Method is an email address and password, the way of signing in that GS6 brings.
+// Method is a way of signing in: an email address and password, or a child's username and passphrase.
 type Method struct {
 	ID         ids.UUID
 	AccountID  ids.UUID
-	Email      string
+	Email      string // empty for a child
+	Username   string // empty for everyone else
 	VerifiedAt *time.Time
 	SecretHash string
 }
@@ -56,16 +58,18 @@ type Store interface {
 	// InTx runs fn so that its writes happen together or not at all.
 	InTx(ctx context.Context, fn func(context.Context) error) error
 
-	// Create adds a player on the free tier and their method. It is ErrTaken if the address is
-	// already somebody's.
+	// Create adds a player on the free tier and their method. It is ErrTaken if the address or
+	// username is already somebody's. A child needs a guardian before the transaction ends.
 	Create(ctx context.Context, a Account, m Method) error
 	Account(ctx context.Context, id ids.UUID) (Account, error)
 	SetNickname(ctx context.Context, id ids.UUID, nickname string) error
 	SetUsed(ctx context.Context, id ids.UUID, day time.Time) error
-	// Erase deletes a player and everything personal about them, in the log too.
+	// Erase deletes a player and everything personal about them, in the log too. It ends their part
+	// in any family, and is refused if that would leave a child with nobody.
 	Erase(ctx context.Context, id ids.UUID, at time.Time) error
 
 	MethodByEmail(ctx context.Context, email string) (Method, error)
+	MethodByUsername(ctx context.Context, username string) (Method, error)
 	MethodOf(ctx context.Context, account ids.UUID) (Method, error)
 	Method(ctx context.Context, id ids.UUID) (Method, error)
 	// SetSecret changes a password.
@@ -85,6 +89,26 @@ type Store interface {
 	UseLink(ctx context.Context, hash [32]byte, at time.Time) error
 	// EndLinks stops every unused link of that purpose for a method.
 	EndLinks(ctx context.Context, method ids.UUID, p Purpose, at time.Time) error
+
+	// AddFamily begins a family with its owner in it.
+	AddFamily(ctx context.Context, family, owner ids.UUID) error
+	FamilyOf(ctx context.Context, account ids.UUID) (Family, error)
+	SetOwner(ctx context.Context, family, account ids.UUID) error
+	EndFamily(ctx context.Context, family ids.UUID) error
+	AddMember(ctx context.Context, family, account ids.UUID) error
+	EndMember(ctx context.Context, family, account ids.UUID) error
+	AddGuardian(ctx context.Context, g Guardianship) error
+	SetMayPlay(ctx context.Context, guardian, child ids.UUID, agree bool) error
+	EndGuardian(ctx context.Context, guardian, child ids.UUID) error
+
+	// AddInvitation adds a link, and stops any earlier one to that family.
+	AddInvitation(ctx context.Context, i Invitation) error
+	// Invitation finds one that is live at the given time.
+	Invitation(ctx context.Context, hash [32]byte, now time.Time) (Invitation, error)
+	// UseInvitation spends one, and is ErrNotFound if somebody else just did.
+	UseInvitation(ctx context.Context, hash [32]byte, by ids.UUID) error
+
+	Held(ctx context.Context, id ids.UUID) (Held, error)
 
 	// Record notes what happened, and to whom if anyone.
 	Record(ctx context.Context, kind string, account *ids.UUID, at time.Time) error

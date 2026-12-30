@@ -8,7 +8,7 @@ The plan, and a log of decisions and departures from the standard or the spec.
 |---|---|---|---|
 | **0 Agree** | This spec and data design approved | GS1 | done, 2026-12-29 |
 | **1 Foundations** | Nothing visible: tests, CI, database, proof it runs on Vercel | GS4, GS38 (GS5, GS35 done) | in progress |
-| **2 Accounts** | Sign in, family logins, roles | GS6–GS9, GS39 | in progress |
+| **2 Accounts** | Sign in, family logins, roles | GS6–GS9, GS39, GS40 | in progress |
 | **3 Control** | Tiers, groups and gates. Staff can try games in production | GS10, GS11 | todo |
 | **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17, GS37 | todo |
 | **5 Together** | The multiplayer service, then each game | GS18–GS26, GS36 | todo |
@@ -46,6 +46,7 @@ don't open to the public until GS4 is accepted.**
 | D24 | Accounts nobody uses are deleted after one year, not two | | Nick, 2026-12-29 |
 | D25 | Email goes through Postmark, with open and click tracking off | Nick already uses it, and `features.md` names it | Nick, 2026-12-29 |
 | D26 | Admin pages ask for the passkey again after 12 hours, though the session lasts 90 days | An administrator can see everyone's details | Nick, 2026-12-29 |
+| D27 | The lead agent reviews and merges every pull request, schema and security changes included, and deploys by merging `main` into `vercel`. Turning collecting on, and signing GS4 and GS36, stay with Nick | "This repo should be fast moving" | Nick, 2026-12-30 |
 
 ## Log
 
@@ -63,3 +64,7 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-29** GS35 merged by Nick (PR 5): the live site collects nothing and says so.
 - **2026-12-29** GS5 merged (PR 6), with the last 4 characters of long settings kept readable, as Nick asked.
 - **2026-12-29** GS6: confirming an address takes the password as well as the link (`specs/sign-in.md`). `spec.md` didn't say so.
+- **2026-12-30** GS6 merged by Nick (PR 7).
+- **2026-12-30** GS8: four decisions the spec left open. A parent's password is asked for before anything that gives a child more
+  freedom. When a second adult joins, friends stop until both agree. Deleting a parent keeps children another adult looks
+  after. A family has no name, as we don't need one. Handing over at 13 became GS40.
