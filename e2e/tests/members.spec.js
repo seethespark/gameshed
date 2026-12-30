@@ -104,6 +104,25 @@ test.describe('an account', () => {
     expect(problems).toEqual([]);
   });
 
+  test('plays every game with the shared script, and without it', async ({ page, context }) => {
+    test.setTimeout(120_000);
+    const games = fs.readdirSync(root, { withFileTypes: true })
+      .filter(e => e.isDirectory() && fs.existsSync(path.join(root, e.name, 'index.html'))).map(e => e.name);
+    const problems = [];
+    page.on('pageerror', e => problems.push(`${page.url()}: ${e.message}`));
+    let blocked = false;
+    await context.route('**/lib/shed.js', route => (blocked ? route.abort() : route.continue()));
+    for (blocked of [false, true]) {
+      for (const game of games) {
+        await page.goto(`/${game}/`, { waitUntil: 'load' });
+        await expect(page.locator('script[src="/lib/shed.js"]'), game).toHaveCount(1);
+        await page.waitForTimeout(1000);
+        expect(await page.evaluate(() => !!window.Shed), game).toBe(!blocked);
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
   test('can set off to Google', async ({ page }, info) => {
     for (const at of ['/join', '/sign-in']) {
       await page.goto(at);
@@ -263,6 +282,86 @@ test.describe('an account', () => {
     await duck.getByLabel('Who it is open to').selectOption('0');
     await duck.getByRole('button', { name: 'Save' }).click();
     await visitor.context().close();
+
+    // Usage and errors (GS12 to GS14). A visitor plays, and the administrator sees it counted.
+    const plays = async () => {
+      await page.goto('/admin/usage?by=day');
+      return Number(await page.locator('tbody tr', { hasText: 'Moth to a Flame' }).locator('td').nth(1).textContent());
+    };
+    const before = await plays();
+    const player = await context.browser().newContext({ ...info.project.use, baseURL: base });
+    // What the script sends, as the browser is handed it.
+    await player.addInitScript(() => {
+      const send = navigator.sendBeacon.bind(navigator);
+      navigator.sendBeacon = (url, body) => { console.log(`sent ${url} ${body}`); return send(url, body); };
+    });
+    const game = await player.newPage();
+    const sent = [];
+    const posted = [];
+    game.on('console', m => { if (m.text().startsWith('sent ')) sent.push(m.text().slice(5)); });
+    player.on('request', r => { if (r.method() !== 'GET') posted.push(new URL(r.url()).pathname); });
+    // A fault of the game's own, put into its page: the first key breaks something.
+    await player.route('**/mothtoaflame/', async route => {
+      const response = await route.fetch();
+      const broken = `<script>addEventListener('keydown', () => { throw new Error("lost the moth 'Sam Smith' 42"); }, { once: true });</script></body>`;
+      await route.fulfill({ response, body: (await response.text()).replace('</body>', broken) });
+    });
+    const play = async () => {
+      await game.goto('/mothtoaflame/', { waitUntil: 'load' });
+      const { width, height } = game.viewportSize();
+      await game.mouse.click(width / 2, height / 2);
+      for (let i = 0; i < 6; i++) {
+        await game.waitForTimeout(400);
+        await game.mouse.move(width / 2 + i * 5, height / 3);
+      }
+      await game.keyboard.press('a');
+    };
+    await play();
+    await game.waitForTimeout(300);
+    await game.goto('/');
+    await expect.poll(() => posted.filter(p => p === '/api/visit').length).toBeGreaterThanOrEqual(2);
+    expect(posted).toContain('/api/error');
+    const last = JSON.parse(sent.filter(s => s.startsWith('/api/visit')).at(-1).slice('/api/visit '.length));
+    expect(last).toMatchObject({ g: 'mothtoaflame', e: true });
+    expect(last.s).toBeGreaterThanOrEqual(1);
+    expect(last.r).toBeGreaterThan(0);
+    console.log(`one play sent ${sent.length} messages:\n${sent.map(s => `  ${s.length - s.indexOf(' ') - 1} bytes to ${s}`).join('\n')}`);
+    await expect.poll(plays).toBe(before + 1);
+    await shot('admin-usage');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'usage is too wide').toBeLessThanOrEqual(0);
+    for (const by of ['week', 'month', 'day']) {
+      await page.goto(`/admin/usage?by=${by}&game=mothtoaflame`);
+      await expect(page.locator('svg.chart path').first()).toBeAttached();
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(wide, `${by} is too wide`).toBeLessThanOrEqual(0);
+      if (by === 'day') await shot('admin-usage-game');
+    }
+    await page.goto('/admin/errors');
+    await expect(page.getByText('lost the moth ‘…’ #')).toBeVisible();
+    await expect(page.locator('main')).not.toContainText('Sam Smith');
+    await expect(page.locator('main')).toContainText(/index\.html:\d+:\d+/);
+    await shot('admin-errors');
+
+    // Statistics off, on the privacy page: nothing more is sent, errors included.
+    await game.goto('/privacy');
+    await game.getByLabel('Send play statistics and error reports').uncheck();
+    await expect(game.getByRole('status')).toContainText('send nothing');
+    if (process.env.SHOTS) await game.screenshot({ path: path.join(process.env.SHOTS, `privacy-off-${info.project.name}.png`), fullPage: true });
+    posted.length = 0;
+    await play();
+    await game.evaluate(() => setTimeout(() => { throw new Error('unheard'); }));
+    await game.waitForTimeout(300);
+    await game.goto('/');
+    await game.waitForTimeout(500);
+    expect(posted).toEqual([]);
+    expect(await plays()).toBe(before + 1);
+    await game.goto('/privacy');
+    await expect(game.getByLabel('Send play statistics and error reports')).not.toBeChecked();
+    await player.close();
+
+    // A signed-in player's game is told who they are.
+    await page.goto('/mothtoaflame/');
+    expect(await page.evaluate(() => window.Shed.ready.then(() => window.Shed.player))).toEqual({ nickname: 'Shed Keeper' });
 
     // Signing in again elsewhere asks for the passkey.
     await page.goto('/account');

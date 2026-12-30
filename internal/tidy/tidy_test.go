@@ -14,6 +14,8 @@ import (
 	"gameshed/internal/ids"
 	"gameshed/internal/migrations"
 	"gameshed/internal/pgtest"
+	"gameshed/internal/usage"
+	played "gameshed/internal/usage/pg"
 )
 
 var ctx = context.Background()
@@ -159,6 +161,25 @@ func TestWhatHasHadItsTimeGoesAndNothingElse(t *testing.T) {
 	kept, err := Runs{w.job.Pool}.Recent(ctx, 5)
 	if err != nil || len(kept) != 3 || kept[1].Counts["session"] != 1 || kept[1].Finished == nil {
 		t.Errorf("Recent = %+v, %v", kept, err)
+	}
+}
+
+// Old visits and errors go with the daily job, after the totals are kept, whether or not
+// collecting is on.
+func TestOldPlayGoesAndItsTotalsStay(t *testing.T) {
+	w := newWorld(t)
+	w.collecting = false
+	counted := &usage.Service{Store: played.New(w.job.Pool), Now: func() time.Time { return w.now }}
+	w.job.Usage = counted.Tidy
+	game := ids.New()
+	w.exec(`INSERT INTO game (game_id, folder, title) VALUES ($1, 'moth', 'Moth')`, game)
+	old := usage.UKDay(w.now).AddDate(0, 0, -200)
+	w.exec(`INSERT INTO play_visit (play_visit_id, game_id, build, audience, visited_on, active_seconds) VALUES ($1, $2, 'b', 'visitor', $3, 5)`, ids.New(), game, old)
+	w.exec(`INSERT INTO client_error (client_error_id, fingerprint, message, position, browser_family, build, first_seen_at, last_seen_at)
+		VALUES ($1, 'f', 'broke', 'moth:1:1', 'other', 'b', $2, $2)`, ids.New(), old)
+	w.run()
+	if w.count("play_visit") != 0 || w.count("client_error") != 0 {
+		t.Error("what was old is still there")
 	}
 }
 

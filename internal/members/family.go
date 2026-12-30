@@ -12,6 +12,7 @@ import (
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/messages"
+	"gameshed/internal/usage"
 )
 
 // familyChange limits everything a parent can do here, as some of it takes real work.
@@ -172,7 +173,14 @@ func (p *Pages) child(done string, do func(r *http.Request, a account.Account, c
 }
 
 func (p *Pages) renameChild(r *http.Request, a account.Account, id ids.UUID) error {
-	return p.Accounts.RenameChild(r.Context(), a.ID, id, r.PostFormValue("nickname"))
+	name := r.PostFormValue("nickname")
+	if err := p.Accounts.LooksAfter(r.Context(), a.ID, id); err != nil {
+		return err // before counting, or a stranger could use up a child's changes
+	}
+	if err := p.mayRename(r.Context(), id, name); err != nil {
+		return err
+	}
+	return p.Accounts.RenameChild(r.Context(), a.ID, id, name)
 }
 func (p *Pages) signOutChild(r *http.Request, a account.Account, id ids.UUID) error {
 	return p.Accounts.SignOutChild(r.Context(), a.ID, id)
@@ -335,11 +343,18 @@ func (p *Pages) download(w http.ResponseWriter, r *http.Request, a account.Accou
 	if err == nil {
 		err = p.mayChange(r, a, false)
 	}
+	var played []usage.Played
+	if err == nil && p.Played != nil {
+		played, err = p.Played(r.Context(), a.ID)
+	}
 	if err != nil {
 		p.failed(w, err)
 		return
 	}
-	p.send(w, h)
+	p.send(w, struct {
+		account.Held
+		Played []usage.Played `json:"games_played_in_the_last_90_days,omitempty"`
+	}{h, played})
 }
 
 func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.Account) {
@@ -358,7 +373,7 @@ func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.
 	p.send(w, h)
 }
 
-func (p *Pages) send(w http.ResponseWriter, h account.Held) {
+func (p *Pages) send(w http.ResponseWriter, h any) {
 	b, err := json.MarshalIndent(h, "", "  ")
 	if err != nil {
 		p.failed(w, err)

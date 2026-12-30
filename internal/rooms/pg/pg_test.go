@@ -109,6 +109,28 @@ func TestAnErasedPlayerLeavesNoTrace(t *testing.T) {
 	}
 }
 
+// In Postgres too, a name stays as it was, but one an administrator takes away goes everywhere.
+func TestNamesInRooms(t *testing.T) {
+	d, s, person := open(t)
+	ctx, now, sam, people := context.Background(), time.Now(), person("Sam"), accounts.New(d.Pool)
+	if err := s.Add(ctx, rooms.Room{ID: ids.New(), Code: "ABCDEFGH", Game: "golf", Maker: sam, Seats: 2, Made: now, Expires: now.Add(time.Hour),
+		Players: []rooms.Player{{ID: ids.New(), Account: sam, Nickname: "Sam", Asked: now, Admitted: &now}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []struct {
+		set  func(context.Context, ids.UUID, string) error
+		to   string
+		want string
+	}{{people.SetNickname, "Other", "Sam"}, {people.LockNickname, "New player", "New player"}} {
+		if err := x.set(ctx, sam, x.to); err != nil {
+			t.Fatal(err)
+		}
+		if r, err := s.Room(ctx, "ABCDEFGH", now); err != nil || r.Players[0].Nickname != x.want {
+			t.Errorf("after %q: %+v, %v", x.to, r.Players, err)
+		}
+	}
+}
+
 // The daily job's condition takes a room 30 days after it ended, or expired, and its seats with it.
 func TestRoomsAreDeletedOnTime(t *testing.T) {
 	d, s, person := open(t)

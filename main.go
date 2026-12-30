@@ -49,6 +49,8 @@ import (
 	"gameshed/internal/shadowlog"
 	"gameshed/internal/site"
 	"gameshed/internal/tidy"
+	"gameshed/internal/usage"
+	played "gameshed/internal/usage/pg"
 )
 
 // builtIn holds every game's page and shelf drawing, so a deployed binary needs
@@ -90,7 +92,8 @@ func main() {
 		log.Fatal(messages.ForError(err))
 	}
 	if d != nil {
-		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms}
+		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage}
+		o.Script = usage.Script
 		o.Gates, o.Viewer = d.gates, d.viewer
 		o.Always = []site.Pages{d.tidy} // whether or not collecting is on
 		if hosted {
@@ -98,9 +101,20 @@ func main() {
 		}
 	}
 
+	handler := site.New(o)
+	if d != nil {
+		// From here on, the server's own errors are counted too, while collecting is on.
+		record := d.usage.Service.ServerFaults(d.collect.Allowed)
+		plain, out, flags := slog.Default().Handler(), log.Writer(), log.Flags()
+		slog.SetDefault(slog.New(usage.Watch(plain, record)))
+		log.SetOutput(out) // or the plain handler would write back into itself
+		log.SetFlags(flags)
+		handler = usage.Recover(handler, record)
+	}
+
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           site.New(o),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("Gameshed listening on %s", *addr)
@@ -114,6 +128,7 @@ type database struct {
 	viewer  func(*http.Request) (gate.Viewer, error)
 	members *members.Pages
 	admin   *admin.Pages
+	usage   *usage.Pages
 	rooms   *rooms.Web
 	tidy    *tidy.Route
 }
@@ -164,12 +179,13 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 	}
 	opens := gates.New(pool)
 	doors := &gate.Live{Store: opens, Now: time.Now}
+	counted := &usage.Service{Store: played.New(pool), Now: time.Now}
 	for _, g := range found {
 		doors.Declared = append(doors.Declared, gate.Declaration{Key: gate.GameKey(g.Folder), Title: g.Title, Open: g.Released})
 	}
 	doors.Declared = append(doors.Declared, gate.Declaration{Key: rooms.Gate})
 	collecting := collect.NewGate(live, ready)
-	daily := &tidy.Job{Pool: pool, Accounts: people, Tables: migrations.Tables, Collecting: collecting.Allowed,
+	daily := &tidy.Job{Pool: pool, Accounts: people, Tables: migrations.Tables, Collecting: collecting.Allowed, Usage: counted.Tidy,
 		Quiet: &mail.Sender{Settings: live, Development: env.Development()}}
 	var joining *members.Pages
 	looking := admin.New(admin.Pages{
@@ -182,6 +198,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		Changes:  audit.Log{Pool: pool, Tables: migrations.Tables},
 		Limits:   limits,
 		Gates:    doors,
+		Usage:    counted,
 		Fixed:    []string{collect.Key},
 	})
 	joining = members.New(members.Pages{
@@ -197,11 +214,27 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		Accounts:    people,
 		Limits:      limits,
 		HasAdmin:    looking.HasAny,
+		Played:      counted.Of,
 		Secure:      hosted,
 		BehindProxy: hosted,
 		Address:     sender.Address,
 		Settle:      1500 * time.Millisecond,
 	})
+	viewer := func(r *http.Request) (gate.Viewer, error) {
+		a, _, ok, err := joining.Who(r)
+		if err != nil || !ok {
+			return gate.Viewer{}, err
+		}
+		return opens.Viewer(r.Context(), a.ID)
+	}
+	measured := &usage.Pages{Service: counted, Limits: limits, Who: joining.Seen, From: joining.From, Build: usage.Builds(games),
+		Features: func(r *http.Request) []string {
+			v, err := viewer(r)
+			if err != nil {
+				v = gate.Viewer{}
+			}
+			return doors.Features(r.Context(), v)
+		}}
 	playing := rooms.NewWeb(rooms.Web{
 		Rooms: &rooms.Rooms{Store: roomstore.New(pool), People: people, Limits: limits, Now: time.Now,
 			Service: func(ctx context.Context) (rooms.Service, bool) {
@@ -230,14 +263,8 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		},
 	})
 	return &database{collect: collecting, gates: doors,
-		viewer: func(r *http.Request) (gate.Viewer, error) {
-			a, _, ok, err := joining.Who(r)
-			if err != nil || !ok {
-				return gate.Viewer{}, err
-			}
-			return opens.Viewer(r.Context(), a.ID)
-		},
-		members: joining, admin: looking, rooms: playing,
+		viewer:  viewer,
+		members: joining, admin: looking, rooms: playing, usage: measured,
 		tidy: &tidy.Route{Job: daily, Secret: func(ctx context.Context) string {
 			s, err := live.Snapshot(ctx)
 			if err != nil {

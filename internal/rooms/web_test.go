@@ -375,3 +375,44 @@ func TestLeavingAndExpiring(t *testing.T) {
 		t.Error("the room outlived its time")
 	}
 }
+
+func TestTheMakerCanPutSomebodyOut(t *testing.T) {
+	w := open(t)
+	room := w.room("Sam", "3")
+	w.letIn("Sam", "Eve", room)
+	w.letIn("Sam", "Zoe", room)
+	status, got := w.do("Zoe", "POST", "/"+room+"/remove", `{"seat":1}`)
+	w.want("by somebody else", status, got, 404, "rooms.not_found")
+	status, got = w.do("Sam", "POST", "/"+room+"/remove", `{"seat":0}`)
+	w.want("the maker", status, got, 404, "rooms.not_found")
+	status, got = w.do("Sam", "POST", "/"+room+"/remove", `{}`)
+	w.want("nobody in particular", status, got, 400, "rooms.request")
+	if status, got = w.do("Sam", "POST", "/"+room+"/remove", `{"seat":1}`); status != 200 || !got.Players[1].Left {
+		t.Fatalf("removing: %d %+v", status, got)
+	}
+	for _, path := range []string{"/ticket", "/ask"} {
+		status, got = w.do("Eve", "POST", "/"+room+path, "")
+		w.want("coming back by "+path, status, got, 404, "rooms.not_found")
+	}
+	if status, _ = w.do("Zoe", "POST", "/"+room+"/ticket", ""); status != 200 {
+		t.Error("Zoe was put out too")
+	}
+}
+
+// Otherwise a name could be used to talk.
+func TestANameStaysTheSameInARoom(t *testing.T) {
+	w := open(t)
+	room := w.room("Sam", "2")
+	w.letIn("Sam", "Zoe", room)
+	zoe := w.people["Zoe"]
+	zoe.Nickname = "Something Else"
+	w.people["Zoe"] = zoe
+	_, got := w.do("Zoe", "POST", "/"+room+"/ticket", "")
+	raw, _ := base64.RawURLEncoding.DecodeString(got.Ticket)
+	if !strings.Contains(string(raw), "\x03Zoe") {
+		t.Errorf("the ticket has another name: %q", raw)
+	}
+	if _, got = w.do("Sam", "GET", "/"+room, ""); got.Players[1].Nickname != "Zoe" {
+		t.Errorf("the room shows %q", got.Players[1].Nickname)
+	}
+}

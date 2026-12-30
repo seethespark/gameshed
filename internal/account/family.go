@@ -147,7 +147,7 @@ func CleanUsername(name string) (string, error) {
 	if !usernameShape.MatchString(name) {
 		return "", ErrUsername
 	}
-	if _, err := nickname.Clean(name); err != nil {
+	if nickname.Blocked(name) { // its digits are fine: only the family sees it
 		return "", ErrUsername
 	}
 	return name, nil
@@ -271,6 +271,12 @@ func (s *Service) childOf(ctx context.Context, parent, child ids.UUID) (Family, 
 		}
 	}
 	return Family{}, ErrNotFound
+}
+
+// LooksAfter is nil if parent looks after child, and ErrNotFound if not.
+func (s *Service) LooksAfter(ctx context.Context, parent, child ids.UUID) error {
+	_, err := s.childOf(ctx, parent, child)
+	return err
 }
 
 // RenameChild changes the name others see.

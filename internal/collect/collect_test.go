@@ -3,6 +3,7 @@ package collect_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -77,3 +78,44 @@ func TestAllowed(t *testing.T) {
 	now = now.Add(settings.RefreshInterval)
 	want("sealed with another key", false)
 }
+
+// The server counts its own errors, and asks the gate whether it may. So the gate must not be holding
+// anything when it logs one, or the question would wait on itself for ever.
+func TestAskingAgainWhileItLogsDoesNotHang(t *testing.T) {
+	ctx := context.Background()
+	c, _ := settings.NewCipher(make([]byte, settings.EncryptionKeyBytes))
+	live := settings.NewLive(settings.NewRegistry().Declare(collect.Declaration), mem.New(), c, time.Now)
+	if _, err := live.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := live.Set(ctx, collect.Key, "true"); err != nil {
+		t.Fatal(err)
+	}
+	g := collect.NewGate(live, func(context.Context) error { return errors.New("migrations pending") })
+	old := slog.Default()
+	defer slog.SetDefault(old)
+	asked := false
+	slog.SetDefault(slog.New(onRecord(func() {
+		if !asked {
+			asked = true
+			g.Allowed(ctx)
+		}
+	})))
+	done := make(chan bool)
+	go func() { done <- g.Allowed(ctx) }()
+	select {
+	case yes := <-done:
+		if yes || !asked {
+			t.Errorf("allowed = %v, asked again = %v", yes, asked)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("it hung")
+	}
+}
+
+type onRecord func()
+
+func (onRecord) Enabled(context.Context, slog.Level) bool    { return true }
+func (f onRecord) Handle(context.Context, slog.Record) error { f(); return nil }
+func (f onRecord) WithAttrs([]slog.Attr) slog.Handler        { return f }
+func (f onRecord) WithGroup(string) slog.Handler             { return f }
