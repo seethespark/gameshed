@@ -105,7 +105,7 @@ A game must work when `Shed` is missing. The line is added only while collecting
   explains how a parent can set you up. No birthday is asked for or stored.
 - **Passwords** are at least 15 characters, with no other rules, checked against known breached passwords.
 - **A line beside each question** says why we ask it.
-- **Nicknames** are the only name anyone else sees. A blocked-word list applies, and administrators can reset one. They needn't be unique, and we say not to use a full name. Everyone
+- **Nicknames** are the only name anyone else sees. So that one can't carry a message, a blocked-word list applies, there are at most 4 digits and 3 changes a day, and it stays the same for the life of a room. One an administrator resets stays reset until they allow another. They needn't be unique, and we say not to use a full name. Everyone
   chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it. Signing in with Google is in
   `specs/google-sign-in.md`.
 - **Email** goes through Postmark, and only to verify an address, reset a password or warn that an unused account will be

@@ -94,9 +94,9 @@ Fixed choices and no typing, telling the administrator and a child's parent. It 
 Drafted in `docs/online-safety/`. Start with its `README.md`. Nick runs Ofcom's checker, reads the pages the agent couldn't (listed in `sources.md`), decides what is marked `[TO DECIDE]`, and signs. **Blocks accounts as well as multiplayer:** family pages already show one person's nickname to another.
 
 ### GS42 Names that can't carry a message, and removing somebody from a room
-**Status:** todo · **Size:** M · **Plan:** stage 5 · **For:** agent.claude.opus
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-From GS36. A nickname stays the same for the life of a room, changes at most three times a day, and has no room for a phone number. One an administrator reset stays reset. The maker of a room can put somebody out.
+From GS36, built to `spec.md` §3. **To check:** as an administrator, reset a nickname, try to change it back, then allow it. Removing a player can be tried once GS22 has the lobby.
 
 ### GS43 Terms, and a way to report without an account
 **Status:** todo · **Size:** S · **Plan:** stage 5 · **Waiting:** GS36 · **For:** person

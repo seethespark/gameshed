@@ -52,6 +52,7 @@ All need a signed-in player, `collect_data` on, and the game's gate and `feature
 | `POST /play/rooms/{code}/ask` | Asks to join. The maker sees the nickname |
 | `GET /play/rooms/{code}` | The lobby: who is in, and who is asking if you made the room. The page asks every 2 seconds while a lobby is open |
 | `POST /play/rooms/{code}/let-in`, `/refuse` | The maker decides. A refused player can't ask again |
+| `POST /play/rooms/{code}/remove` | The maker puts somebody out for good, by seat. Their page also tells the service (§4) |
 | `POST /play/rooms/{code}/leave` | Gives up a seat, or stops waiting. The last to go ends the room |
 | `POST /play/rooms/{code}/finished` | A game was played to its end. How we know this works |
 | `GET /play/rooms` | The games you have a seat in, so that you can go back to one. `?game=` picks one kind |
