@@ -36,6 +36,9 @@ type feedbackData struct {
 	Games  []score // the average for each game, over the months shown
 	Months []score // and month by month, for what was chosen
 	Said   []said
+	// Stars is how many each game has, the most first. Counted is false where there are no stars.
+	Stars   []score
+	Counted bool
 }
 
 func average(sum, count int) string {
@@ -113,6 +116,20 @@ func (p *Pages) feedback(v *visit) error {
 			who = messages.Text("admin.feedback.gone", nil)
 		}
 		d.Said = append(d.Said, said{name(f.Game), f.Comment, who, f.Score, f.At})
+	}
+	if p.Stars != nil {
+		// Fresh, not the minute-old order of the shelf.
+		standings, err := p.Stars.Store.Standings(ctx)
+		if err != nil {
+			return err
+		}
+		d.Counted = true
+		for _, s := range standings {
+			if s.Stars > 0 && chosen(s.Game) {
+				d.Stars = append(d.Stars, score{Name: name(s.Game), Count: s.Stars, Path: "/admin/feedback?game=" + s.Game})
+			}
+		}
+		slices.SortStableFunc(d.Stars, func(a, b score) int { return b.Count - a.Count })
 	}
 	return p.draw(v, http.StatusOK, "feedback", page{Data: d})
 }

@@ -74,14 +74,25 @@ Everything in `spec.md` §7, on one page per game and one overview. **To check:*
 Built to `specs/feedback.md`. **To check:** open `feature.feedback` at `/admin/gates`, send a face in a game and on the shed, and read it at `/admin/feedback`.
 
 ### GS16 Votes, and a shelf for any number of games
-**Status:** todo · **Size:** M · **Plan:** stage 4 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 
-Stars and ordering, and the shed's inside redrawn so that 1 to 30 games fit in any order with the slate always there.
+Built to `specs/shelf.md`. The shelf holds any number of games and scrolls from six. **To check:** open `feature.votes` at `/admin/gates`, star a game, and see the count at `/admin/feedback`.
 
 ### GS17 Insights API
-**Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS13, GS15 · **For:** agent.claude.opus
+**Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 
-`standards.md` §6. Groups under five are suppressed and every call is audited.
+Built to `specs/insights.md`; `docs/insights.md` tells an agent how to use it. It needs collecting on, so it isn't on the live site yet. **To check:** with
+collecting on, make a token at `/admin/insights`, try the example in `docs/insights.md`, then revoke it and see it refused.
+
+### GS45 A preview environment, and deploying the multiplayer server
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
+
+`make preview`, its own database roles, and `make multiplayer-server`, after which the server updates itself from `main` and `vercel`. **To check:** run them, then see `https://play-preview.gameshed.fun/healthz` say ok.
+
+### GS46 Tidy the top of the repository
+**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS16, GS23, GS25, GS30 · **For:** agent.claude.sonnet
+
+Asked for by Nick, 30 December: the website's files clutter the top folder, so move them into `website/`: the games, `home.html`, the server's `main.go`, `cmd/`, `internal/` and `e2e/`, beside `multiplayer/`. `README.md`, the standard's own files, `docs/`, `specs/` and the `Makefile` stay at the top. Addresses on the site don't change. Vercel's root folder, CI, the Makefile and every link in the documents do. Waits for the branches in progress, as it moves the files they change.
 
 ### GS37 The "Something's wrong" button
 **Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
@@ -144,9 +155,10 @@ Two or three players; the AI takes the rest. **Success:** a game survives the se
 Two to four, taking turns.
 
 ### GS25 Helium High together
-**Status:** in progress · **Size:** L · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet · **Branch:** `feat/gs25-helium-play`
+**Status:** built · **Size:** L · **Plan:** stage 5 · **For:** person
 
-The simulation now holds two flyers in one sky, with shoves, rounds and matches (`heliumhigh/SPEC.md` §11), and the solo game is unchanged to the last bit. Next: playing it for real, over the library.
+Built to `heliumhigh/SPEC.md` §11: flyers, today's sky, and two friends in one sky. **To check:** with a friend on two phones, press **Play with a friend**.
+Is it fun? Does a bump feel fair? Can you always tell which one is you? Does whoever made the game feel their flyer answer late?
 
 ### GS26 Duck Face and Moth to a Flame together
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet

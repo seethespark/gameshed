@@ -109,3 +109,21 @@ don't open to the public until GS4 is accepted.**
   the server tells a stranger nothing. Reconnections that succeed aren't counted anywhere yet, so half its success signal waits for GS17.
 - **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
   Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
+- **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
+  Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
+- **2026-12-30** GS45: the preview has its own database roles (`gameshed_app_preview`), because PostgreSQL's roles belong to the whole server.
+  With shared ones, a preview could have read live records, and resetting its password would have locked the live site out. `make migrate`
+  refuses a database set up for another environment.
+- **2026-12-30** GS45: the multiplayer server asks GitHub for changes instead of being told, so it holds no secret and GitHub has no way in.
+- **2026-12-30** GS16 (PR 39) built by an agent, reviewed and merged with its table. With stars showing, shelves are taller and scroll from
+  three games. The order is read once a minute; if it can't be, the shelf keeps its default order.
+- **2026-12-30** GS22 (PR 37) built by an agent, reviewed and merged. Somebody joining isn't told whose game it is until they have asked, as
+  the server tells a stranger nothing. Reconnections that succeed are counted from GS17 on.
+- **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
+  Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
+- **2026-12-30** GS17 (PR 41) built by an agent, reviewed and merged with its tables. It departs from `standards.md` §6: no SLO burn, as there are no
+  targets yet; errors come without their messages, as anybody can send one saying anything; and all of it is missing while collecting is off, as
+  tokens couldn't be revoked then. On a small site most counts will be held back. It reads Vercel's own `VERCEL_GIT_COMMIT_SHA`, not a setting of ours.
+- **2026-12-30** GS25 part 2 (PR 43) built by an agent, reviewed and merged. The maker's own controls wait up to a tenth of a second, so that making the
+  game is no advantage: bots flying as guest win 46% at 80 ms each way. The quick check allows 35 to 65%, as 90 rounds vary that much; the full one 42 to 58%.
+  Results can't be trusted from an edited page, and nothing is kept or ranked, so that is accepted.

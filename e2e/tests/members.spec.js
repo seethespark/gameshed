@@ -357,6 +357,35 @@ test.describe('an account', () => {
     await expect(page.locator('main')).toContainText(/index\.html:\d+:\d+/);
     await shot('admin-errors');
 
+    // The Insights API (GS17): a token is made on the page, shown once, reads, and can be revoked.
+    await page.goto('/admin');
+    await page.getByRole('navigation').getByRole('link', { name: 'Insights access' }).click();
+    await page.getByLabel('Agent').fill(`agent.test.e2e-${info.project.name}`);
+    await page.getByRole('button', { name: 'Make the token' }).click();
+    const token = await page.locator('.secret').textContent();
+    expect(token).toMatch(/^gsi_[\w-]{43}$/);
+    await shot('admin-insights-new');
+    const read = (what, key) => page.request.get(`/insights/v1/${what}`, { headers: { Authorization: `Bearer ${key}` } });
+    for (const what of ['events', 'feedback', 'errors', 'jobs', 'deploys']) {
+      const answer = await read(what, token);
+      expect(answer.status(), what).toBe(200);
+      const body = await answer.text();
+      expect(body, what).not.toMatch(/Shed Keeper|Sam Smith|lost the moth|@/);
+      if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, `insights-${what}.json`), body);
+    }
+    await page.goto('/admin/insights');
+    await expect(page.locator('main')).not.toContainText(token);
+    const size = page.viewportSize();
+    for (const [width, height] of [[1280, 800], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await shot(`admin-insights-${width}`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `insights is too wide at ${width}`).toBeLessThanOrEqual(0);
+    }
+    await page.setViewportSize(size);
+    await page.locator('tbody tr', { hasText: `agent.test.e2e-${info.project.name}` }).first().getByRole('button', { name: 'Revoke' }).click();
+    await expect(page.getByRole('status')).toContainText('no longer works');
+    expect((await read('events', token)).status()).toBe(401);
+
     // Statistics off, on the privacy page: nothing more is sent, errors included.
     await game.goto('/privacy');
     await game.getByLabel('Send play statistics and error reports').uncheck();
@@ -451,6 +480,53 @@ test.describe('an account', () => {
     await page.getByRole('button', { name: 'Mark as dealt with' }).first().click();
     await expect(page.getByRole('status')).toBeVisible();
     await expect(waiting).toHaveCount(left - 1);
+
+    // Stars (GS16): none until the feature is open, then one for each game, well clear of it.
+    const stars = page.locator('section', { has: page.getByRole('heading', { name: 'Stars on the shelf', exact: true }) });
+    const openStars = async yes => {
+      await page.goto('/admin/gates');
+      await stars.getByLabel('Open', { exact: true }).setChecked(yes);
+      await stars.getByRole('button', { name: 'Save' }).click();
+    };
+    await openStars(false);
+    await page.goto('/');
+    await expect(page.locator('.star')).toHaveCount(0);
+    await openStars(true);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open the shed door' }).click();
+    await expect(page.locator('.star')).toHaveCount(games.length);
+    const gap = await page.locator('.shelves li').evaluateAll(all => Math.min(...all.map(li =>
+      li.querySelector('button').getBoundingClientRect().top - li.querySelector('a').getBoundingClientRect().bottom)));
+    expect(gap, 'a star is too near its game').toBeGreaterThanOrEqual(5);
+    const links = await page.locator('.corner a').evaluateAll(all => all.map(a => [Math.round(a.getBoundingClientRect().top), a.getBoundingClientRect().left]));
+    expect(new Set(links.map(l => l[0])).size, 'the corner links take more than one line').toBe(1);
+    expect(Math.min(...links.map(l => l[1])), 'a corner link is off the screen').toBeGreaterThanOrEqual(0);
+    const give = page.getByRole('button', { name: 'Give Shed Golf your star' });
+    const take = page.getByRole('button', { name: 'Take your star back from Shed Golf' });
+    // As another run may have left it.
+    if (await take.count()) { await take.click(); await expect(give).toBeFocused(); }
+    await give.click();
+    // Back with the shed open, at that game.
+    await expect(take).toBeFocused();
+    await expect(take).toBeInViewport();
+    expect(new URL(page.url()).hash).toBe('');
+    await page.waitForTimeout(1000);
+    await shot('stars');
+    await take.press('Enter');
+    await expect(give).toBeFocused();
+    // With no script the door stands open and the form works the same.
+    const plain = await context.browser().newContext({ ...info.project.use, baseURL: base, javaScriptEnabled: false, storageState: await context.storageState() });
+    const bare = await plain.newPage();
+    await bare.goto('/');
+    await bare.getByRole('button', { name: 'Give Duck Face your star' }).or(bare.getByRole('button', { name: 'Take your star back from Duck Face' })).click();
+    await expect(bare).toHaveURL(/\/#star-duckface$/);
+    await expect(bare.locator('#star-duckface')).toBeInViewport();
+    await plain.close();
+    await page.goto('/admin/feedback');
+    await expect(page.getByRole('heading', { name: 'Stars', exact: true })).toBeVisible();
+    await expect(page.locator('table', { has: page.getByRole('columnheader', { name: 'Stars' }) })).toContainText('Duck Face');
+    await shot('admin-stars');
+    await openStars(false);
 
     // Signing in again elsewhere asks for the passkey.
     await page.goto('/account');

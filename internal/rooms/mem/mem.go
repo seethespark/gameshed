@@ -15,6 +15,17 @@ import (
 type Store struct {
 	mu    sync.Mutex
 	rooms []stored
+	// Back counts, by day, those who got back into a room. For tests.
+	Back map[time.Time]int
+}
+
+func (s *Store) CameBack(ctx context.Context, day time.Time) error {
+	defer s.lock(ctx)()
+	if s.Back == nil {
+		s.Back = map[time.Time]int{}
+	}
+	s.Back[day]++
+	return nil
 }
 
 type stored struct {

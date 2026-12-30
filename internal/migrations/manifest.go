@@ -43,6 +43,11 @@ var Tables = []db.Table{
 	{Name: "game_feedback", Class: db.Record, Kept: "the job's feedback step removes comments after two years. The face stays"},
 	{Name: "concern", Class: db.Record, Gone: "resolved_at < $1::timestamptz - interval '2 years'"},
 	{Name: "concern_player", Class: db.Record, Kept: "goes with its concern"},
+	{Name: "insights_token", Class: db.Entity, Secrets: []string{"token_hash"}, Kept: "which agents had leave to read, and who gave it. The administrator's account id stays, pointing at a row that is scrubbed when the account is"},
+	{Name: "insights_call", Class: db.Record, Gone: "called_at < $1::timestamptz - interval '2 years'"},
+	{Name: "deployment", Class: db.Record, Gone: "first_seen_at < $1::timestamptz - interval '2 years'"},
+	{Name: "event_count", Class: db.Record, Gone: "counted_on < ($1::timestamptz - interval '2 years')::date"},
+	{Name: "game_vote", Class: db.Entity, Kept: withAccount},
 }
 
 const (

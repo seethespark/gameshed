@@ -2,7 +2,7 @@
 
 GITLEAKS ?= gitleaks
 
-.PHONY: production multiplayer test-multiplayer dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
+.PHONY: production preview multiplayer-server multiplayer test-multiplayer dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
 
 dev: ## run the server on http://localhost:8080
 	go run .
@@ -14,6 +14,7 @@ test: ## Go tests, the multiplayer service's, then the game tests
 
 test-multiplayer: ## the multiplayer service, its own Go module
 	cd multiplayer && go test -race ./...
+	multiplayer/deploy/update_test.sh
 	cd multiplayer && go test -run Allocates ./server # allocations can't be counted under the race detector
 
 multiplayer: ## run the multiplayer service on localhost:8090, with a throwaway key in multiplayer/data
@@ -28,6 +29,7 @@ test-games: ## each game's own proof that it still plays as its SPEC.md says
 	node heliumhigh/test/flybot.js --quick
 	node heliumhigh/test/golden.js
 	node heliumhigh/test/duelbot.js --quick
+	node heliumhigh/test/netbot.js --quick
 	node tacticalcommand/test/run.js --quick
 	node --test internal/multiplayer/test/*.test.js
 
@@ -69,14 +71,19 @@ migrate: .env ## apply new migrations to the local database
 	@umask 077; sed "s|^ENCRYPTION_KEY=$$|ENCRYPTION_KEY=$$(openssl rand -base64 32)|" .env.example > $@
 	@echo "Made .env for this machine."
 
+multiplayer-server: ## set up or change the multiplayer server over SSH, from .env.multiplayer
+	multiplayer/deploy/deploy.sh
+
 production: ## set up or update the live database, from .env.production
-	@test -f .env.production || { echo "Put the live DATABASE_URL in .env.production first."; exit 1; }
-	@chmod 600 .env.production
-	@test -z "$$(tail -c1 .env.production)" || echo >> .env.production
-	@grep -q '^APP_ENV=' .env.production || echo 'APP_ENV=production' >> .env.production
-	@grep -q '^ENCRYPTION_KEY=.' .env.production || { echo "ENCRYPTION_KEY=$$(openssl rand -base64 32)" >> .env.production; \
-		echo "Made a key in .env.production. Keep a copy somewhere safe: without it, stored settings can't be read."; }
-	go run ./cmd/gameshed-admin -production migrate
+preview: ## set up or update the preview database, from .env.preview
+production preview:
+	@test -f .env.$@ || { echo "Put the $@ database's DATABASE_URL in .env.$@ first."; exit 1; }
+	@chmod 600 .env.$@
+	@test -z "$$(tail -c1 .env.$@)" || echo >> .env.$@
+	@grep -q '^APP_ENV=' .env.$@ || echo 'APP_ENV=$@' >> .env.$@
+	@grep -q '^ENCRYPTION_KEY=.' .env.$@ || { echo "ENCRYPTION_KEY=$$(openssl rand -base64 32)" >> .env.$@; \
+		echo "Made a key in .env.$@. Keep a copy somewhere safe: without it, stored settings can't be read."; }
+	go run ./cmd/gameshed-admin -$@ migrate
 
 test-db: ## every Go test, against a real PostgreSQL 18 (needs make db)
 	GAMESHED_TEST_DATABASE_URL="$${GAMESHED_TEST_DATABASE_URL:-$(DB_ADMIN)}" go test -count=1 ./...

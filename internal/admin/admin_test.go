@@ -26,6 +26,8 @@ import (
 	"gameshed/internal/gate"
 	gates "gameshed/internal/gate/mem"
 	"gameshed/internal/ids"
+	"gameshed/internal/insights"
+	kept "gameshed/internal/insights/mem"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/members"
@@ -43,6 +45,8 @@ import (
 	"gameshed/internal/tidy"
 	"gameshed/internal/usage"
 	plays "gameshed/internal/usage/mem"
+	"gameshed/internal/votes"
+	starred "gameshed/internal/votes/mem"
 )
 
 type changes struct{ list []audit.Change }
@@ -67,8 +71,10 @@ type world struct {
 	heard   *heard.Store
 	said    *feedback.Service
 	doors   *gates.Store
+	stars   *starred.Store
 	allowed bool
 	now     time.Time
+	tokens  *kept.Store
 }
 
 func newWorld(t *testing.T) *world {
@@ -99,9 +105,13 @@ func newWorld(t *testing.T) *world {
 	w.usage = &usage.Service{Store: w.plays, Now: func() time.Time { return w.now }}
 	w.heard = &heard.Store{Games: []string{"balloons", "new"}, Names: map[ids.UUID]string{}}
 	w.said = &feedback.Service{Store: w.heard, Now: func() time.Time { return w.now }}
+	w.tokens = kept.New()
+	w.stars = &starred.Store{Games: map[string]*time.Time{"balloons": nil, "new": nil}, Now: time.Now}
 	var m *members.Pages
 	w.pages = admin.New(admin.Pages{Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key}, Gates: w.gates, Usage: w.usage, Feedback: w.said,
-		Who: func(r *http.Request) (account.Account, string, bool, error) { return m.Who(r) }})
+		Insights: &insights.Tokens{Store: w.tokens, Now: func() time.Time { return w.now }},
+		Stars:    &votes.Service{Store: w.stars, Now: time.Now},
+		Who:      func(r *http.Request) (account.Account, string, bool, error) { return m.Who(r) }})
 	m = members.New(members.Pages{Accounts: w.people, Limits: limits, HasAdmin: w.pages.HasAny})
 	w.h = site.New(site.Options{Games: fstest.MapFS{}, Members: []site.Pages{m, w.pages}, Collecting: func(context.Context) bool { return w.allowed }})
 	return w
@@ -640,6 +650,21 @@ func TestFeedbackAndConcerns(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("the page lacks %q", want)
 		}
+	}
+	// Stars are counted here and nowhere else.
+	admin.want("no stars yet", code, body, 200, say("admin.feedback.stars.none"))
+	for _, x := range []struct {
+		who  ids.UUID
+		game string
+	}{{kid.who.ID, "new"}, {grown.who.ID, "new"}, {grown.who.ID, "balloons"}} {
+		w.ok(w.stars.Set(ctx, x.who, x.game, true))
+	}
+	code, body = admin.do("GET", "/admin/feedback")
+	_, stars, _ := strings.Cut(body, "<h2>"+say("admin.feedback.stars")+"</h2>")
+	stars, _, _ = strings.Cut(stars, "<h2>")
+	if code != 200 || !strings.Contains(stars, `>New</a></td><td data-is="Stars">2<`) || !strings.Contains(stars, `>Balloons</a></td><td data-is="Stars">1<`) ||
+		strings.Index(stars, ">New<") > strings.Index(stars, ">Balloons<") {
+		t.Errorf("the stars:\n%s", stars)
 	}
 	code, body = admin.do("GET", "/admin/feedback?game=-")
 	admin.want("the shed alone", code, body, 200, "Nothing yet")

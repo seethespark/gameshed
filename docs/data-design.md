@@ -136,8 +136,22 @@ One pure function resolves a gate, in the order in `spec.md` §6.
 | `title` | text | From the page |
 | `released_at` | timestamptz | When its gate was first opened. Decides "new" |
 
-**`game_vote`**: `game_vote_id`, `game_id`, `account_id`. One live row per account and game.
+**`game_vote`**: one account's star on one game.
 
+| Column | Type | Notes |
+|---|---|---|
+| `game_vote_id` | uuid | Key |
+| `account_id` | uuid | Who. *Personal, indirect* |
+| `game_id` | uuid | |
+| `created_at`, `updated_at`, `deleted_at` | timestamptz | `deleted_at` is set when the star is taken back |
+
+One row for each account and game, ever: a star given again brings the row back. It is shadow-logged, and the log holds
+ids and times only. Deleting an account marks its stars deleted, by a trigger, so they stop counting at once. The site's
+role can't really delete them. Nothing records who saw what, and no count is shown to anybody but administrators.
+
+### Feedback
+
+**`game_feedback`**: a face, a comment or both. Not logged: a log would keep
 comments after they were due to go.
 
 | Column | Type | Notes |
@@ -247,6 +261,7 @@ account is erased, its places stay with no account, so that the others can finis
 | Concerns | Two years after they are resolved |
 | Change history (shadow logs) | Two years |
 | Backups | 30 days at most |
+| Insights API calls, builds, counts of events | Two years |
 | Daily, weekly and monthly totals | Kept for good, so trends outlast the visits they came from: nothing personal in them |
 
 ### Deleting on time
@@ -259,6 +274,31 @@ log*, and really deleted when they come back or go.
 
 **`trim_log`** runs with the owner's rights, so the site can delete log rows over two years old and no others
 (`specs/deletion.md`).
+
+### Insights API (GS17, migration 0013)
+
+`specs/insights.md`.
+
+**`insights_token`**: leave for one agent to read. Logged, without the hash.
+
+| Column | Type | Notes |
+|---|---|---|
+| `insights_token_id` | uuid | Key |
+| `agent_name` | text | Such as `agent.claude.sonnet`. The check keeps a person's name out |
+| `token_hash` | bytea | SHA-256, unique. *Secret*; excluded from the log |
+| `made_by_account_id` | uuid | The administrator. *Personal, indirect.* The account row it points at is scrubbed when the account is deleted |
+| `made_at`, `expires_at`, `revoked_at` | timestamptz | At most 2,160 hours (90 days). One token that isn't revoked for each agent. Revoking is the logical delete |
+
+**`insights_call`**: `insights_call_id`, `insights_token_id` (null for a token nobody made), `endpoint` (one of six words),
+`status`, `called_at`. No address, nothing asked or answered. It is its own history: not logged, really deleted after two
+years.
+
+**`deployment`**: `deployment_id`, `build` (the start of a commit, unique), `committed_at`, `first_seen_at` (to the minute).
+Nothing about anybody. Not logged; two years.
+
+**`event_count`**: `event_count_id`, `event_name` (only `rooms_reconnected` so far), `counted_on` (the UK day),
+`occurrence_count`. One row for each name and day. No account, room or address, and every time column keeps the day only.
+Not logged; two years.
 
 ## Database roles
 

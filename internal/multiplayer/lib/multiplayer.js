@@ -444,6 +444,8 @@
 
     function welcome(m) {
       for (const name of ['welcome', 'resync', 'resume', 'note']) clock.cancel(name);
+      // In a room before, lost it, and here again: the site counts these, and nothing about who.
+      if (lostSince !== null && seat !== null) call(env, 'POST', url + '/back', null, () => {});
       paused = true; // whatever a handler does now waits its turn, behind what hasn't come back
       resyncing = false;
       welcomed = true;
