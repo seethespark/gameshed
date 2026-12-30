@@ -88,7 +88,7 @@ time, load time and errors, and gives games `window.Shed`:
 | `Shed.can("name")` | Whether a feature gate is open |
 | `Shed.multiplayer` | Creating and joining rooms (§10) |
 
-A game must work when `Shed` is missing.
+A game must work when `Shed` is missing. The line is added only while collecting is on.
 
 ## 3. People and signing in
 
@@ -231,8 +231,8 @@ aren't sums of days:
 **Measuring play time.** The clock runs only while the page is visible and there has been input in the last two minutes.
 The browser sends a running total every 30 seconds and when the page is hidden, so a lost message costs little.
 
-**Children** are counted as a total and never linked to an account. **Visit records are deleted after 90 days;** daily,
-weekly and monthly totals are kept.
+**Children** are counted as a total and never linked to an account. Only the day of a visit is kept, not the time. **Visit records
+are deleted after 90 days;** daily, weekly and monthly totals are kept, with figures for fewer than 5 hidden. `specs/usage.md` says how.
 
 **Errors** record the game, message, position in the file, build and browser family, grouped so that one fault is one
 line. Never page contents or anything typed.

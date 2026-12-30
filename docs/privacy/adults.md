@@ -88,7 +88,9 @@ Some of these may handle data outside the UK. [TO DECIDE: which, and the safegua
   shed. These stay on your device. Clearing your browser's site data removes them.
 - We count plays, time played, loading time and errors, to improve the games. Counting stores nothing on your device.
   We do not use it to track you across sites or to advertise.
-- **To turn statistics off,** use the switch on this page. It works whether or not you are signed in.
+- **To turn statistics off,** use the switch on this page. It works whether or not you are signed in, and stops
+  error reports too. If your browser sends Global Privacy Control, statistics are already off. A download of your data includes your
+  game visits from the last 90 days.
 
 ## Your rights
 
