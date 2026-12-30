@@ -50,7 +50,7 @@ Contract with a child also depends on whether the child can make one. Nick decid
 | Daily totals (`game_usage_daily`) | Trends | Not personal data if nobody can be picked out [CHECK] | Kept |
 | Error reports: message, place in file, browser family (`client_error`) | Fix faults | Legitimate interests | 90 days after last seen |
 | Room and seat records: who made it, who asked to join, who was let in (`multiplayer_room`, `multiplayer_room_seat`) | Let friends play | Contract (13+); parent's consent (under 13) | 30 days after the room ends |
-| Room files on the multiplayer server: nicknames, game state, seats | Survive a restart ([room spec](../../roomservice/SPEC.md)) | As above | Deleted when all leave, or after the empty-room time (7 days at most) |
+| Room files on the multiplayer server: nicknames, game state, seats | Survive a restart ([multiplayer spec](../../multiplayer/SPEC.md)) | As above | Deleted when all leave, or after the empty-room time (7 days at most) |
 | IP addresses at the web and multiplayer servers | Deliver pages and messages; rate limits | Legitimate interests | [TO DECIDE: hosting and server log periods] |
 | Change history (`<table>_log` shadow logs). Password hashes are left out | Show who changed what | Legitimate interests | Two years; personal fields scrubbed with the record |
 | Complaints and data requests | Answer them | Legal obligation | [TO DECIDE] |

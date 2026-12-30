@@ -177,8 +177,8 @@ time, visits with errors, rooms started and finished. Weeks and months are worke
 **`multiplayer_room`**: `multiplayer_room_id`, `room_code` (unique among live rows), `game_id`, `created_by_account_id`,
 `seats`, `expires_at`, `finished_at`. The game itself lives in the multiplayer service, never here.
 
-**`multiplayer_room_seat`**: `multiplayer_room_seat_id`, `multiplayer_room_id`, `account_id`. Who asked to join, and `admitted_at`,
-when the person who made the room let them in. No ticket is given before that.
+**`multiplayer_room_seat`**: `multiplayer_room_seat_id`, `multiplayer_room_id`, `account_id`, `seat` (0 is the maker's, null until let
+in), `refused_at`. Who asked to join, and `admitted_at`, when the person who made the room let them in. No ticket is given before that.
 
 ## What is kept, and for how long
 

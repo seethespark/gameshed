@@ -253,8 +253,7 @@ The shelf must therefore work for any number of games, in any order, with the sl
 
 ## 10. Playing together
 
-The room service in `roomservice/SPEC.md` is renamed the **multiplayer service** and moves to `multiplayer/`. Its design
-stands, with these changes:
+The **multiplayer service** has its own spec, `multiplayer/SPEC.md`, with the messages byte by byte. These rules shape it:
 
 - **Signed-in players only.** The web server records each room, so it knows who made it before issuing a ticket.
 - **The Online Safety Act probably applies** once this opens. Its risk assessments are done first (GS36).
