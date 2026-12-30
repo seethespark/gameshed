@@ -801,8 +801,9 @@ func TestNothingPrivateIsLogged(t *testing.T) {
 		x.Hello(ctx(), testBuild, 0, b)
 		return p
 	}
-	a, b := connect(0, nil), connect(1, nil)
-	a.welcome()
+	a := connect(0, nil)
+	a.welcome() // first in, so the host
+	b := connect(1, nil)
 	b.welcome()
 	connect(2, func(b []byte) { b[len(b)-1] ^= 1 }).bye(protocol.BadTicket)
 	a.act(1, game)
