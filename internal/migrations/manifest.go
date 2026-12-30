@@ -36,11 +36,16 @@ var Tables = []db.Table{
 	{Name: "multiplayer_room", Class: db.Ephemeral, Gone: "least(ended_at, expires_at) < $1::timestamptz - interval '30 days'"},
 	{Name: "multiplayer_room_seat", Class: db.Ephemeral, Kept: "goes with its room"},
 	{Name: "tidy_run", Class: db.Record, Gone: "started_at < $1::timestamptz - interval '2 years'"},
+	// Usage and errors are deleted for real when their time is up, after the totals are kept.
+	{Name: "play_visit", Class: db.Record, Kept: withUsage},
+	{Name: "game_usage", Class: db.Record, Kept: nothingPersonal},
+	{Name: "client_error", Class: db.Record, Kept: withUsage},
 }
 
 const (
 	nothingPersonal = "nothing about a person"
 	withAccount     = "goes, or is scrubbed, when the account is erased"
+	withUsage       = "the job's usage step: totals are kept before anything goes"
 )
 
 // Functions are the ones the site's own role may call. Every other is for the owner alone.

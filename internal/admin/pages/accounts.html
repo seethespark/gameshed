@@ -17,7 +17,11 @@
 <td data-is="{{t "admin.accounts.joined"}}">{{day .JoinedAt}}</td>
 <td data-is="{{t "admin.accounts.used"}}">{{day .LastUsedOn}}</td>
 <td><div class="acts">
+{{- if .NicknameLocked}}
+<form method="post" action="/admin/accounts/nickname/allow"><input type="hidden" name="account" value="{{.ID}}"><button>{{t "admin.accounts.nickname_allow"}}</button></form>
+{{- else}}
 <form method="post" action="/admin/accounts/nickname"><input type="hidden" name="account" value="{{.ID}}"><button>{{t "admin.accounts.nickname"}}</button></form>
+{{- end}}
 {{- if .Active}}{{if ne .ID $.Data.Me}}
 <form method="post" action="/admin/accounts/stop"><input type="hidden" name="account" value="{{.ID}}"><button class="grave">{{t "admin.accounts.stop"}}</button></form>
 {{- end}}{{else}}

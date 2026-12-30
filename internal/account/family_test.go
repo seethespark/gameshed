@@ -257,3 +257,12 @@ func TestDeletingAParent(t *testing.T) {
 		t.Errorf("the child's account: %v", err)
 	}
 }
+
+// Only the family sees a username, so it may hold numbers that a nickname may not.
+func TestUsernamesMayHaveManyDigits(t *testing.T) {
+	for name, want := range map[string]error{"newt-20190704": nil, "adm1n": account.ErrUsername, "newt whatsapp": account.ErrUsername} {
+		if _, err := account.CleanUsername(name); !errors.Is(err, want) {
+			t.Errorf("CleanUsername(%q) = %v, want %v", name, err, want)
+		}
+	}
+}

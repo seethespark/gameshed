@@ -38,6 +38,8 @@ import (
 	stored "gameshed/internal/settings/mem"
 	"gameshed/internal/site"
 	"gameshed/internal/tidy"
+	"gameshed/internal/usage"
+	plays "gameshed/internal/usage/mem"
 )
 
 type changes struct{ list []audit.Change }
@@ -57,6 +59,8 @@ type world struct {
 	conf    *settings.Live
 	changes *changes
 	gates   *gate.Live
+	usage   *usage.Service
+	plays   *plays.Store
 	doors   *gates.Store
 	allowed bool
 	now     time.Time
@@ -86,8 +90,10 @@ func newWorld(t *testing.T) *world {
 	w.gates = &gate.Live{Store: w.doors, Now: func() time.Time { return w.now }, Declared: []gate.Declaration{{Key: "game.balloons", Title: "Balloons", Open: true}, {Key: "game.new", Title: "New"}}}
 	w.gates.For(ctx, gate.Viewer{}) // declares them
 	limits := &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: func() time.Time { return w.now }}
+	w.plays = plays.New("balloons", "new")
+	w.usage = &usage.Service{Store: w.plays, Now: func() time.Time { return w.now }}
 	var m *members.Pages
-	w.pages = admin.New(admin.Pages{Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key}, Gates: w.gates,
+	w.pages = admin.New(admin.Pages{Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key}, Gates: w.gates, Usage: w.usage,
 		Who: func(r *http.Request) (account.Account, string, bool, error) { return m.Who(r) }})
 	m = members.New(members.Pages{Accounts: w.people, Limits: limits, HasAdmin: w.pages.HasAny})
 	w.h = site.New(site.Options{Games: fstest.MapFS{}, Members: []site.Pages{m, w.pages}, Collecting: func(context.Context) bool { return w.allowed }})
@@ -533,5 +539,69 @@ func TestAnAdministratorWithGoogleStillNeedsAPasskey(t *testing.T) {
 	v.session = again
 	if code, _ := v.do("GET", "/admin/settings"); code != 303 {
 		t.Errorf("a new Google sign-in = %d", code)
+	}
+}
+
+func TestUsageAndErrors(t *testing.T) {
+	w := newWorld(t)
+	w.now = time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	ctx := context.Background()
+	today := usage.UKDay(w.now)
+	var players []ids.UUID
+	for range 6 {
+		players = append(players, ids.New())
+	}
+	add := func(game string, on time.Time, audience string, a ids.UUID, seconds int) {
+		w.ok(w.plays.Add(ctx, usage.Visit{ID: ids.New(), Game: game, Audience: audience, Account: a, Day: on, ActiveSeconds: seconds, ReadyMS: 1500, HadError: seconds > 100}))
+	}
+	for i, p := range players {
+		add("balloons", today.AddDate(0, 0, -7), usage.Player, p, 60)
+		add("balloons", today, usage.Player, p, 30*(i+1))
+	}
+	add("new", today, usage.Visitor, ids.UUID{}, 3599)
+	admin := w.person("Admin", admin.UsageRead, admin.ErrorsRead).prove()
+
+	code, body := admin.do("GET", "/admin/usage")
+	admin.want("the overview", code, body, 200, "Week of 28 Dec 2026")
+	row := func(body, name string) string {
+		t.Helper()
+		m := regexp.MustCompile(`(?s)<tr><td><strong>(?:<a[^>]*>)?` + name + `.*?</tr>`).FindString(body)
+		if m == "" {
+			t.Fatalf("no row for %s in\n%s", name, body)
+		}
+		return regexp.MustCompile(`(?s)<[^>]*>`).ReplaceAllString(m, "|")
+	}
+	// Six players, all of whom came back; 30 to 180 seconds; three visits over 100 s had an error.
+	for _, part := range []string{"|6|", "players 6", "1 min 45 s", "1.50 s", "50.0%"} {
+		if !strings.Contains(row(body, "Balloons"), part) {
+			t.Errorf("Balloons' row lacks %q: %s", part, row(body, "Balloons"))
+		}
+	}
+	// One visit: counted, and nothing else said of it.
+	if got := row(body, "New"); !strings.Contains(got, say("admin.usage.too_few")) || strings.Contains(got, "59 min") || strings.Contains(got, "%") {
+		t.Errorf("one visit = %s", got)
+	}
+	code, body = admin.do("GET", "/admin/usage?game=balloons&by=week")
+	admin.want("one game", code, body, 200, "Visits each week")
+	if !strings.Contains(body, "<svg") || strings.Count(body, "<path ") != 2 || !strings.Contains(body, "<title>Week of 28 Dec 2026: 6</title>") || strings.Contains(body, "<script") {
+		t.Errorf("the chart:\n%s", body)
+	}
+	if got := row(body, "Week of 28 Dec 2026"); !strings.Contains(got, "|6|") {
+		t.Errorf("came back = %s", got)
+	}
+	for _, q := range []string{"by=day", "by=month&at=2026-11-05", "game=balloons&by=month", "game=nothing&by=century&at=soon", "at=2999-01-01", "game=balloons&at=2000-01-01"} {
+		if code, body := admin.do("GET", "/admin/usage?"+q); code != 200 {
+			t.Errorf("%s = %d\n%s", q, code, body)
+		}
+	}
+
+	code, body = admin.do("GET", "/admin/errors")
+	admin.want("no errors", code, body, 200, say("admin.errors.nothing"))
+	w.ok(w.usage.Break(ctx, usage.Fault{Game: "balloons", Message: "<script>alert(1)</script>", Position: "index.html:3:9", Browser: "Firefox", Build: "abc123"}))
+	w.ok(w.usage.Break(ctx, usage.Fault{Message: "an admin page failed", Browser: "server"}))
+	code, body = admin.do("GET", "/admin/errors")
+	admin.want("errors", code, body, 200, "index.html:3:9")
+	if strings.Contains(body, "<script>alert") || !strings.Contains(body, "Balloons") || !strings.Contains(body, say("admin.errors.server")) {
+		t.Errorf("errors:\n%s", body)
 	}
 }
