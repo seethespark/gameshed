@@ -1530,7 +1530,7 @@ const AI = (() => {
   }
 
   /* ---------- looking ahead ---------- */
-  const PATIENCE = 8; // round after which holding back starts to look worse
+  const PATIENCE = 6; // round after which holding back starts to look worse
 
   // How good a position is for one nation, set against its strongest rival.
   function standing(state, me) {
@@ -1571,7 +1571,7 @@ const AI = (() => {
     for (const action of candidates) {
       // Careful players can wait for ever, so the longer the war, the more an attack is worth for its own sake.
       const commits = action.type === 'attack' || action.choice === 'press';
-      let value = commits ? futures * Math.max(0, state.round - PATIENCE) : 0;
+      let value = commits ? futures * 3 * Math.max(0, state.round - PATIENCE) : 0;
       for (let n = 0; n < futures; n++) value += future(state, action, n);
       if (value > bestValue) { best = action; bestValue = value; }
     }
