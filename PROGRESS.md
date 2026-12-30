@@ -105,3 +105,5 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS15 and GS37 (PR 35) built by an agent, reviewed and merged with their tables. None of the three is in the shadow log,
   which would keep comments past their two years. A concern keeps the names it was about after an account is deleted, until two years
   after it is dealt with.
+- **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
+  Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
