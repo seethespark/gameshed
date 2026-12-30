@@ -166,7 +166,7 @@ The AI wants the ocean it lacks, guards its only harbour on each, goes for a riv
 
 ## 14. South East Asia
 
-Champa, Brunei, Majapahit, Gowa and Ternate, about the fifteenth century. The map is stylised. 15 territories: two homes each, and five neutrals, in a ring: each power's harbour sails to a neutral on either side, and each capital is inland of its harbour. So every power is placed alike.
+Champa, Brunei, Majapahit, Gowa and Ternate, of the fifteenth to seventeenth centuries; they were not all at their height at once. The map is stylised and the harbours are placed for play, not by distance. 15 territories: two homes each, and five neutrals, in a ring: each power's harbour sails to a neutral on either side, and each capital is inland of its harbour. So every power is placed alike.
 
 **The rule: boats sail with the monsoon.** The wind blows east, then west, turning on a fixed count of rounds. A sea route can only be used downwind, to move or to attack. Land routes are not affected.
 
