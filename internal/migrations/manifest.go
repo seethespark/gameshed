@@ -29,6 +29,10 @@ var Tables = []db.Table{
 	{Name: "gate_account_exception", Class: db.Link},
 	{Name: "gate_group_grant", Class: db.Link},
 	{Name: "player_group_invitation", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
+	// Usage and errors are deleted for real when their time is up, after the totals are kept (usage.Tidy).
+	{Name: "play_visit", Class: db.Record},
+	{Name: "game_usage", Class: db.Record},
+	{Name: "client_error", Class: db.Record},
 }
 
 // Functions are the ones the site's own role may call. Every other is for the owner alone.
