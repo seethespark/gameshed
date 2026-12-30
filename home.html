@@ -334,6 +334,8 @@ svg { display: block; overflow: visible; }
 .inside.five .shelves li:last-child::after { right: -100%; }
 .inside.five .floor { height: calc(32 * var(--u)); z-index: 2; }
 .inside.five .floor::before { height: 100%; }
+/* five games sit two to a shelf: thin sides keep "Tactical Command" on one line at 320 wide */
+.inside.five .hero .name { padding-inline: 1px; }
 .inside.five .slate {
   display: block; width: min(43cqw, calc((var(--row) - 24px) * 1.75)); left: auto; right: 3cqw; bottom: calc(100% + 13px);
 }
