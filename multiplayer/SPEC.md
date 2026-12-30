@@ -55,6 +55,7 @@ All need a signed-in player, `collect_data` on, and the game's gate and `feature
 | `POST /play/rooms/{code}/remove` | The maker puts somebody out for good, by seat. Their page also tells the service (§4) |
 | `POST /play/rooms/{code}/leave` | Gives up a seat, or stops waiting. The last to go ends the room |
 | `POST /play/rooms/{code}/finished` | A game was played to its end. How we know this works |
+| `POST /play/rooms/{code}/back` | A browser that lost this room is in it again. Counted by the day, with nothing about who (`specs/insights.md`) |
 | `GET /play/rooms` | The games you have a seat in, so that you can go back to one. `?game=` picks one kind |
 | `POST /play/rooms/{code}/ticket` | A ticket, for somebody let in. Also how a browser comes back after a break |
 

@@ -156,4 +156,6 @@ casts is let be from its first cast, and `checkState: false` turns the check off
 | **Elevation:** nicknames as markup | Only ever set as text |
 | **Elevation:** a guest putting others out | Only seat 0 is offered it, and the web server and service each check for themselves |
 
-**Success signal:** `finished_at` on a room, and reconnections that succeed.
+**Success signal:** `finished_at` on a room, and reconnections that succeed. When a browser that had been in a room, and lost
+it, is welcomed back, the library posts to `/play/rooms/{code}/back`, and the web server adds one to the day's count
+(`specs/insights.md`). Nothing says who.

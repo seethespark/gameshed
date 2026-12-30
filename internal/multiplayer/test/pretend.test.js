@@ -276,3 +276,15 @@ test('after 2 minutes it stops trying, until asked', async () => {
   assert.deepEqual(games[1].connected, [false, true]);
   assert.equal(net.player(1).line.stopped, false);
 });
+
+test('the site is told when somebody gets back in, and only then', async () => {
+  const { net } = await table();
+  net.tick(30000);
+  assert.equal(net.cameBacks, 0, 'arriving is not coming back');
+  net.drop(1);
+  net.tick(30000);
+  assert.equal(net.cameBacks, 0, 'still away');
+  net.back(1);
+  net.tick(30000);
+  assert.equal(net.cameBacks, 1);
+});

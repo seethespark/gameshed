@@ -26,6 +26,8 @@ import (
 	"gameshed/internal/gate"
 	gates "gameshed/internal/gate/mem"
 	"gameshed/internal/ids"
+	"gameshed/internal/insights"
+	kept "gameshed/internal/insights/mem"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/members"
@@ -69,6 +71,7 @@ type world struct {
 	doors   *gates.Store
 	allowed bool
 	now     time.Time
+	tokens  *kept.Store
 }
 
 func newWorld(t *testing.T) *world {
@@ -99,9 +102,11 @@ func newWorld(t *testing.T) *world {
 	w.usage = &usage.Service{Store: w.plays, Now: func() time.Time { return w.now }}
 	w.heard = &heard.Store{Games: []string{"balloons", "new"}, Names: map[ids.UUID]string{}}
 	w.said = &feedback.Service{Store: w.heard, Now: func() time.Time { return w.now }}
+	w.tokens = kept.New()
 	var m *members.Pages
 	w.pages = admin.New(admin.Pages{Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key}, Gates: w.gates, Usage: w.usage, Feedback: w.said,
-		Who: func(r *http.Request) (account.Account, string, bool, error) { return m.Who(r) }})
+		Insights: &insights.Tokens{Store: w.tokens, Now: func() time.Time { return w.now }},
+		Who:      func(r *http.Request) (account.Account, string, bool, error) { return m.Who(r) }})
 	m = members.New(members.Pages{Accounts: w.people, Limits: limits, HasAdmin: w.pages.HasAny})
 	w.h = site.New(site.Options{Games: fstest.MapFS{}, Members: []site.Pages{m, w.pages}, Collecting: func(context.Context) bool { return w.allowed }})
 	return w

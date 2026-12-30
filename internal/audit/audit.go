@@ -35,7 +35,7 @@ type Log struct {
 
 // administrative tables are interesting whoever changed them, a command included.
 var administrative = map[string]bool{"setting": true, "role": true, "role_permission": true, "account_role": true, "gate": true,
-	"gate_account_exception": true, "gate_group_grant": true, "tier": true}
+	"gate_account_exception": true, "gate_group_grant": true, "tier": true, "insights_token": true}
 
 // Recent is the newest changes older than before (or all, if it is zero). Unless everything is
 // true it leaves out what players do, and shows only what was done by somebody who has ever had a

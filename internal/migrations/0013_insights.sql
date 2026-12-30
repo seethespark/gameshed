@@ -11,7 +11,7 @@ CREATE TABLE insights_token (
   created_at         timestamptz NOT NULL DEFAULT now(),
   updated_at         timestamptz NOT NULL DEFAULT now(),
   deleted_at         timestamptz,
-  CONSTRAINT insights_token_life_ck CHECK (expires_at > made_at AND expires_at <= made_at + interval '90 days')
+  CONSTRAINT insights_token_life_ck CHECK (expires_at > made_at AND expires_at <= made_at + interval '2160 hours')
 );
 CREATE UNIQUE INDEX insights_token_agent_uq ON insights_token (agent_name) WHERE revoked_at IS NULL;
 CREATE INDEX insights_token_made_by_ix ON insights_token (made_by_account_id);
