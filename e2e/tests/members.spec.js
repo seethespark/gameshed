@@ -1,0 +1,217 @@
+'use strict';
+// Joining, signing in and leaving, with a real database. Needs E2E_DATABASE_URL: a PostgreSQL 18
+// nobody minds being written to. Skipped without it.
+const { execFileSync, spawn } = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { test, expect } = require('@playwright/test');
+
+const root = path.join(__dirname, '..', '..');
+const url = process.env.E2E_DATABASE_URL;
+const port = Number(process.env.E2E_PORT || 8123) + 1;
+const base = `http://localhost:${port}`;
+const password = 'purple kettle on the third';
+
+test.describe('an account', () => {
+  test.skip(!url, 'E2E_DATABASE_URL is not set');
+  test.describe.configure({ mode: 'serial' });
+  test.use({ baseURL: base });
+
+  let server;
+  let log = '';
+  let bin, env;
+  const command = (what, typed) => execFileSync(path.join(bin, 'gameshed-admin'), [what], { cwd: root, env, input: typed, encoding: 'utf8' });
+
+  test.beforeAll(async () => {
+    bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gameshed-'));
+    // The same key every time, as the database outlives one run.
+    env = { ...process.env, APP_ENV: 'development', DATABASE_URL: url, ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), PORT: '' };
+    execFileSync('go', ['build', '-o', bin, '.', './cmd/gameshed-admin'], { cwd: root });
+    const admin = (...args) => execFileSync(path.join(bin, 'gameshed-admin'), args, { cwd: root, env, input: base });
+    admin('migrate');
+    admin('set', 'site_address');
+    admin('collect', 'on');
+    server = spawn(path.join(bin, 'gameshed'), ['-addr', `localhost:${port}`], { cwd: root, env });
+    server.stderr.on('data', d => { log += d; });
+    await expect.poll(() => fetch(base).then(r => r.status, () => 0), { timeout: 15_000 }).toBe(200);
+  });
+  test.afterAll(() => server && server.kill());
+
+  // The newest link emailed to an address. In development, emails go to the log.
+  const linkTo = email => {
+    const lines = log.split('\n').filter(l => l.includes(`to=${email} `));
+    return lines.length ? lines.at(-1).match(/link="?([^\s"]+)/)[1] : '';
+  };
+
+  test('can be made, used, recovered and deleted', async ({ page, context }) => {
+    test.setTimeout(90_000);
+    const email = `moth-${Date.now()}-${test.info().project.name}@example.com`;
+    const problems = [];
+    page.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) problems.push(m.text()); });
+    page.on('pageerror', e => problems.push(e.message));
+
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Your account' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await page.getByRole('link', { name: "I don't have an account" }).click();
+    await page.getByLabel('13 or over').check();
+    await page.getByLabel('Nickname').fill('Night Moth');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByLabel('New password').fill('passwordpassword');
+    await page.getByRole('button', { name: 'Join' }).click();
+    await expect(page.getByRole('alert')).toContainText('easy to guess');
+    await expect(page.getByLabel('Nickname')).toHaveValue('Night Moth');
+    await expect(page.getByLabel('13 or over')).toBeChecked();
+    await page.getByLabel('New password').fill(password);
+    await page.getByRole('button', { name: 'Join' }).click();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+
+    await page.goto(linkTo(email));
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+    await expect(page.getByRole('status')).toContainText('Welcome to the shed');
+    const cookies = await context.cookies();
+    expect(cookies.map(c => [c.name, c.httpOnly, c.sameSite])).toEqual([['session', true, 'Lax']]);
+
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Open the shed door' })).toBeVisible();
+    expect(await context.cookies()).toEqual([]);
+
+    await page.goto('/forgot');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByRole('button', { name: 'Send the link' }).click();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await page.goto(linkTo(email));
+    await page.getByLabel('New password').fill('seven quiet geese in a row');
+    await page.getByRole('button', { name: 'Save and sign in' }).click();
+    await expect(page.getByRole('status')).toContainText('new password is saved');
+
+    await page.getByText('Delete your account').click();
+    await page.getByLabel('Password', { exact: true }).last().fill('seven quiet geese in a row');
+    await page.getByRole('button', { name: 'Delete my account' }).click();
+    await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test('can look after a child', async ({ page, browser }, info) => {
+    test.setTimeout(90_000);
+    const stamp = `${Date.now()}`.slice(-9);
+    const email = `parent-${stamp}-${info.project.name}@example.com`;
+    const username = `newt-${stamp}-${info.project.name.slice(0, 3).toLowerCase()}`;
+    const shot = (p, name) => process.env.SHOTS ? p.screenshot({ path: path.join(process.env.SHOTS, `${name}-${info.project.name}.png`), fullPage: true }) : null;
+
+    await page.goto('/join');
+    await page.getByLabel('13 or over').check();
+    await page.getByLabel('Nickname').fill('Mothership');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByLabel('New password').fill(password);
+    await page.getByRole('button', { name: 'Join' }).click();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await page.goto(linkTo(email));
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+
+    await page.getByRole('link', { name: 'Go to your family' }).click();
+    await shot(page, 'family-empty');
+    await page.getByLabel('Their nickname').fill('Newt');
+    await page.getByLabel('A username for signing in').fill(username);
+    await page.getByLabel('Your own password').first().fill(password);
+    await page.getByLabel('I am 18 or over').check();
+    await page.getByRole('button', { name: 'Make the login' }).click();
+    await expect(page.getByRole('heading', { name: 'Write this down' })).toBeVisible();
+    const words = await page.locator('.secret').last().textContent();
+    expect(words).toMatch(/^[a-z]+(-[a-z]+){3}$/);
+    await shot(page, 'secret-words');
+
+    const childs = await (await browser.newContext({ baseURL: base })).newPage();
+    await childs.goto('/sign-in');
+    await childs.getByLabel('Email address or username').fill(username);
+    await childs.getByLabel('Password or secret words').fill(words.replaceAll('-', ' '));
+    await childs.getByRole('button', { name: 'Sign in' }).click();
+    await childs.getByRole('link', { name: 'Your account' }).click();
+    await expect(childs.getByRole('heading', { name: 'What your parent can do' })).toBeVisible();
+    await expect(childs.getByText('You can play together with your family.')).toBeVisible();
+    await shot(childs, 'child');
+
+    await page.getByRole('link', { name: 'Back to your family' }).click();
+    await page.locator('summary', { hasText: 'Playing with friends' }).click();
+    await page.locator('details[open]').getByLabel('Your own password').fill(password);
+    await shot(page, 'family');
+    await page.getByRole('button', { name: 'Allow playing with friends' }).click();
+    await expect(page.getByRole('status')).toBeVisible();
+    await expect(page.getByText('Allowed', { exact: true })).toBeVisible();
+    await childs.reload();
+    await expect(childs.getByText('Your parent says you can play with friends')).toBeVisible();
+
+    await page.goto('/account');
+    await page.getByText('Delete your account').click();
+    await expect(page.getByText("children's logins that only you look after")).toBeVisible();
+    await page.locator('details[open]').getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Delete my account' }).click();
+    await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
+    await childs.goto('/account');
+    await expect(childs.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+    await childs.context().close();
+  });
+
+  test('can look after the site', async ({ page, context }, info) => {
+    test.setTimeout(120_000);
+    const stamp = `${Date.now()}`.slice(-9);
+    const email = `boss-${stamp}-${info.project.name}@example.com`;
+    const shot = name => process.env.SHOTS ? page.screenshot({ path: path.join(process.env.SHOTS, `${name}-${info.project.name}.png`), fullPage: true }) : null;
+    const problems = [];
+    page.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) problems.push(m.text()); });
+    page.on('pageerror', e => problems.push(e.message));
+    // A pretend security key, plugged into the browser itself.
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+
+    await page.goto('/join');
+    await page.getByLabel('13 or over').check();
+    await page.getByLabel('Nickname').fill('Shed Keeper');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByLabel('New password').fill(password);
+    await page.getByRole('button', { name: 'Join' }).click();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await page.goto(linkTo(email));
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+    await expect(page.getByRole('status')).toBeVisible();
+    expect((await page.goto('/admin')).status()).toBe(404);
+
+    const code = command('make-admin', email).match(/[a-z2-7]{4}(-[a-z2-7]{4}){3}/)[0];
+    await page.goto('/account');
+    await page.getByRole('link', { name: 'Look after the site' }).click();
+    await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeVisible();
+    await shot('admin-first');
+    await page.getByLabel('Recovery code').fill(code);
+    await page.getByLabel('What should we call it?').fill('Test key');
+    await page.getByRole('button', { name: 'Add it' }).click();
+    await expect(page.locator('.secret')).toHaveCount(8);
+    await page.getByRole('link', { name: "I've saved them" }).click();
+    await expect(page.getByRole('heading', { name: 'Looking after the shed' })).toBeVisible();
+    for (const name of ['Accounts', 'Roles', 'Settings', 'Changes', 'Your passkeys']) {
+      await page.getByRole('navigation').getByRole('link', { name }).click();
+      await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(wide, `${name} is too wide`).toBeLessThanOrEqual(0);
+      await shot(`admin-${name.split(' ').at(-1).toLowerCase()}`);
+    }
+
+    // Signing in again elsewhere asks for the passkey.
+    await page.goto('/account');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.goto('/sign-in');
+    await page.getByLabel('Email address or username').fill(email);
+    await page.getByLabel('Password or secret words').fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('button', { name: 'Open the shed door' })).toBeVisible();
+    await page.goto('/admin/audit');
+    await shot('admin-passkey');
+    await page.getByRole('button', { name: 'Use my passkey' }).click();
+    await expect(page.getByRole('heading', { name: 'Looking after the shed' })).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+});

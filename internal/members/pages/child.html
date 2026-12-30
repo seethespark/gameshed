@@ -1,0 +1,18 @@
+{{define "content"}}
+<p class="name">{{.Nickname}}</p>
+<form method="post" action="/sign-out"><button>{{t "members.account.sign_out"}}</button></form>
+<section>
+<h2>{{t "members.child.parent"}}</h2>
+<ul>
+<li>{{t "members.child.parent.name"}}</li>
+<li>{{t "members.child.parent.words"}}</li>
+<li>{{t "members.child.parent.used"}}</li>
+<li>{{t "members.child.parent.friends"}}</li>
+<li>{{t "members.child.parent.copy"}}</li>
+<li>{{t "members.child.parent.delete"}}</li>
+</ul>
+<p>{{if .Friends}}{{t "members.child.friends_on"}}{{else}}{{t "members.child.friends_off"}}{{end}}</p>
+<p>{{t "members.child.safe"}}</p>
+<p><a href="/privacy">{{t "members.join.privacy"}}</a></p>
+</section>
+{{end}}

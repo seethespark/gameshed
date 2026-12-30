@@ -1,0 +1,118 @@
+# What `make lint`, `make test`, `make test-db` and `make test-e2e` do locally.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: 8.24.3
+  GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          fetch-depth: 0 # gitleaks reads the whole history
+          persist-credentials: false
+      - uses: actions/setup-go@v6.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version: 22.22.0
+      - name: Install gitleaks
+        run: |
+          curl -sSfL -o /tmp/gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          mkdir -p /tmp/gitleaks
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp/gitleaks gitleaks
+      - name: Lint
+        run: make lint GITLEAKS=/tmp/gitleaks/gitleaks
+      - name: Generated files are up to date
+        run: |
+          make generate
+          git diff --exit-code
+
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version: 22.22.0
+      - run: make test
+
+  database:
+    name: database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.1-alpine
+        env:
+          POSTGRES_PASSWORD: gameshed
+          POSTGRES_DB: gameshed
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gameshed"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: make test-db
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18.1-alpine
+        env:
+          POSTGRES_PASSWORD: gameshed
+          POSTGRES_DB: gameshed
+        ports: ["5434:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gameshed"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      E2E_DATABASE_URL: postgres://postgres:gameshed@localhost:5434/gameshed?sslmode=disable
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version: 22.22.0
+      - name: Install Playwright and Chromium
+        run: |
+          npm --prefix e2e ci
+          cd e2e && npx playwright install --with-deps chromium
+      - run: make test-e2e

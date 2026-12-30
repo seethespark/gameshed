@@ -1,0 +1,7 @@
+{{define "content"}}
+<form method="post" action="/reset">
+<input type="hidden" name="link" value="{{.Link}}">
+{{template "new-password" .}}
+<button>{{t "members.reset.go"}}</button>
+</form>
+{{end}}

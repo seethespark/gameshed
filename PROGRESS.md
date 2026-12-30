@@ -1,0 +1,74 @@
+# Progress
+
+The plan, and a log of decisions and departures from the standard or the spec.
+
+## Plan
+
+| Stage | What people get | Items | State |
+|---|---|---|---|
+| **0 Agree** | This spec and data design approved | GS1 | done, 2026-12-29 |
+| **1 Foundations** | Nothing visible: tests, CI, database, proof it runs on Vercel | GS4, GS38 (GS5, GS35 done) | in progress |
+| **2 Accounts** | Sign in, family logins, roles | GS6–GS9, GS39, GS40 | in progress |
+| **3 Control** | Tiers, groups and gates. Staff can try games in production | GS10, GS11 | todo |
+| **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17, GS37 | todo |
+| **5 Together** | The multiplayer service, then each game | GS18–GS26, GS36 | todo |
+| **6 Bigger games** | Theatres, characters, daily runs | GS27–GS34 | todo |
+
+Stages 1 to 3 are in order. Stage 6 needs none of the others except where marked, so it can run alongside. **Accounts
+don't open to the public until GS4 is accepted.**
+
+## Decisions
+
+| # | Decision | Why | Who |
+|---|---|---|---|
+| D1 | Every page is rendered by Go. No SvelteKit. **Departs from the default stack** | `intent.md` says all back-end code is Go, and the site already is. One deployment, not two | Nick, 2026-12-29 |
+| D2 | Children get logins of their own, made by a parent | | Nick, 2026-12-29 |
+| D3 | Visitors can play free games without an account | | Nick, 2026-12-29 |
+| D4 | Work goes through branches and pull requests on GitHub | `standards.md` §5 | Nick, 2026-12-29 |
+| D5 | Sign-in, roles, gates and settings live in this repo, built to `features.md`, starting from code copied out of `plinth`. Not WorkOS | WorkOS identifies users by email address, and children have none | Nick, 2026-12-29 (approved) |
+| D6 | Child accounts have no email address at all | We don't need one, so we don't ask | Nick, 2026-12-29 (approved) |
+| D7 | No tenants. **Departs from "multi-tenant from day one"** | Game Shed is one place for the public. Groups give access; they don't separate data | Nick, 2026-12-29 (approved) |
+| D9 | Passwords are at least 15 characters | Follows `features.md` | Nick, 2026-12-29 (approved) |
+| D10 | Visit records are really deleted after 90 days. **Departs from logical deletes** | Keeping them serves nobody and is a risk to children | Nick, 2026-12-29 (approved) |
+| D11 | Signed-out visitors are counted as visits, not people | Counting people would mean tracking them | Nick, 2026-12-29 (approved) |
+| D12 | `/insights/v1` ships in stage 4, not with the first release | It needs the data first | Nick, 2026-12-29 (approved) |
+| D13 | Don't depend on `plinth`. Its code and design may be copied | It is being discontinued | Nick, 2026-12-29 |
+| D14 | `standards.md` is copied into this public repo | | Nick, 2026-12-29 |
+| D15 | The site is `gameshed.fun`. The multiplayer service runs on an always-on VM | | Nick, 2026-12-29 |
+| D16 | 13 to 17-year-olds can play with friends. Under-13s can with their parent's agreement | | Nick, 2026-12-29 |
+| D17 | "Friends" means people sent a link and let in by whoever made the room. No friends list | Gives D16 real meaning without keeping a record of who children know | Nick, 2026-12-29 (approved) |
+| D18 | Nothing about anyone is collected unless the `collect_data` setting is on. Missing or unreadable means off | Nick has no ICO registration yet. A setting in the database, as `standards.md` §3 asks; an environment variable was tried first and dropped | Nick, 2026-12-29 |
+| D19 | PostgreSQL in local Docker for now. Neon unlikely; production host undecided. **Departs from the default stack** | | Nick, 2026-12-29 |
+| D20 | Visits stay linked to accounts of players 13 and over | To see ongoing use. A code that changed daily was proposed and turned down | Nick, 2026-12-29 |
+| D21 | A verified email and a declaration are enough of a check on a parent | Little is held, and there is no chat | Nick, 2026-12-29 |
+| D22 | From the privacy review: a way to turn statistics off, the "Something's wrong" button, nickname rules, one short-lived Google cookie, reasons beside questions, and limits on how long everything is kept | | Proposed; approved by merging PR 4 |
+| D23 | Sessions last 90 days from the last visit. **Departs from the 30 days in `features.md`** | Low-risk site; people shouldn't have to keep signing in | Nick, 2026-12-29 |
+| D24 | Accounts nobody uses are deleted after one year, not two | | Nick, 2026-12-29 |
+| D25 | Email goes through Postmark, with open and click tracking off | Nick already uses it, and `features.md` names it | Nick, 2026-12-29 |
+| D26 | Admin pages ask for the passkey again after 12 hours, though the session lasts 90 days | An administrator can see everyone's details | Nick, 2026-12-29 |
+| D27 | The lead agent reviews and merges every pull request, schema and security changes included, and deploys by merging `main` into `vercel`. Turning collecting on, and signing GS4 and GS36, stay with Nick | "This repo should be fast moving" | Nick, 2026-12-30 |
+
+## Log
+
+- **2026-12-29** Phase 1 finished before the standard was adopted, so it has no item history. Its specs are in each
+  game's folder.
+- **2026-12-29** D8 (import `plinth`) was withdrawn before approval, replaced by D13. `features.md` still names `plinth` as its
+  reference and will need changing in `standards`.
+- **2026-12-29** `standards.md` was copied from the 0.1.1 on Nick's machine, which isn't released. GitHub has a different
+  0.1.0 with later edits of its own. Refresh this copy once the two are brought together.
+- **2026-12-29** Nick approved the spec, the data design and every proposed decision (PR 1). He also lets the lead agent review,
+  accept and merge pull requests raised by its lower-cost sub-agents.
+- **2026-12-29** GS2 accepted and merged by the lead agent (PR 3), after rerunning lint, the Go tests and the browser tests.
+- **2026-12-29** GS3 closed. Password hashing works on Vercel. Its questions about Neon no longer apply; the same ones come back
+  when a production database is chosen (GS38).
+- **2026-12-29** GS35 merged by Nick (PR 5): the live site collects nothing and says so.
+- **2026-12-29** GS5 merged (PR 6), with the last 4 characters of long settings kept readable, as Nick asked.
+- **2026-12-29** GS6: confirming an address takes the password as well as the link (`specs/sign-in.md`). `spec.md` didn't say so.
+- **2026-12-30** GS6 merged by Nick (PR 7).
+- **2026-12-30** GS8: four decisions the spec left open. A parent's password is asked for before anything that gives a child more
+  freedom. When a second adult joins, friends stop until both agree. Deleting a parent keeps children another adult looks
+  after. A family has no name, as we don't need one. Handing over at 13 became GS40.
+- **2026-12-30** GS32 (PR 10) and GS27 (PR 11) built by agents, reviewed and merged by the lead agent.
+- **2026-12-30** GS9: changes made on the account pages now carry who made them into the log. Until then they were recorded
+  with nobody's name, though `specs/families.md` said otherwise.
+- **2026-12-30** Deploying is a pull request from `main` into `vercel`, as the lead agent may not write to branches directly.

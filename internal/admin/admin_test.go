@@ -1,0 +1,415 @@
+package admin_test
+
+import (
+	"context"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"gameshed/internal/account"
+	accounts "gameshed/internal/account/mem"
+	"gameshed/internal/admin"
+	"gameshed/internal/audit"
+	"gameshed/internal/collect"
+	"gameshed/internal/ids"
+	"gameshed/internal/limit"
+	"gameshed/internal/mail"
+	"gameshed/internal/members"
+	"gameshed/internal/messages"
+	"gameshed/internal/migrations"
+	"gameshed/internal/passkey"
+	passkeys "gameshed/internal/passkey/mem"
+	"gameshed/internal/passkey/passkeytest"
+	"gameshed/internal/password"
+	"gameshed/internal/rbac"
+	roles "gameshed/internal/rbac/mem"
+	"gameshed/internal/settings"
+	stored "gameshed/internal/settings/mem"
+	"gameshed/internal/site"
+)
+
+type changes struct{ list []audit.Change }
+
+func (c *changes) Recent(context.Context, bool, ids.UUID, int) ([]audit.Change, error) {
+	return c.list, nil
+}
+
+type world struct {
+	t       *testing.T
+	h       http.Handler
+	pages   *admin.Pages
+	people  *account.Service
+	roles   *rbac.Service
+	rolled  rbac.Store
+	keys    *passkey.Service
+	conf    *settings.Live
+	changes *changes
+	allowed bool
+	now     time.Time
+}
+
+func newWorld(t *testing.T) *world {
+	ctx := context.Background()
+	w := &world{t: t, allowed: true, now: time.Now(), changes: &changes{}}
+	w.people = account.New(accounts.New(), nil)
+	w.people.Hash, w.people.Now = password.HashForTests, func() time.Time { return w.now }
+	w.rolled = roles.New()
+	w.roles = rbac.NewService(admin.Roles(), w.rolled)
+	if err := w.roles.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	w.keys = &passkey.Service{Store: passkeys.New(), Now: func() time.Time { return w.now },
+		Address: func(context.Context) (string, error) { return "https://gameshed.fun", nil }}
+	cipher, err := settings.NewCipher(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.conf = settings.NewLive(settings.NewRegistry().Declare(collect.Declaration).Declare(mail.Declarations...), stored.New(), cipher, time.Now)
+	if _, err := w.conf.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	limits := &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: func() time.Time { return w.now }}
+	var m *members.Pages
+	w.pages = admin.New(admin.Pages{Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key},
+		Who: func(r *http.Request) (account.Account, string, bool, error) { return m.Who(r) }})
+	m = members.New(members.Pages{Accounts: w.people, Limits: limits, HasAdmin: w.pages.HasAny})
+	w.h = site.New(site.Options{Games: fstest.MapFS{}, Members: []site.Pages{m, w.pages}, Collecting: func(context.Context) bool { return w.allowed }})
+	return w
+}
+
+// visitor is somebody's browser.
+type visitor struct {
+	*world
+	who     account.Account
+	session string
+	device  *passkeytest.Device
+}
+
+// person is somebody signed in, with a role allowing these.
+func (w *world) person(name string, may ...string) *visitor {
+	w.t.Helper()
+	ctx := context.Background()
+	v := &visitor{world: w, who: account.Account{ID: ids.New(), Nickname: name, Active: true, LastUsedOn: w.now}, session: ids.Token(), device: passkeytest.New("gameshed.fun")}
+	at := w.now
+	hash, _ := password.HashForTests("a long enough password")
+	w.ok(w.people.Store.Create(ctx, v.who, account.Method{ID: ids.New(), AccountID: v.who.ID, Email: strings.ToLower(name) + "@example.com", VerifiedAt: &at, SecretHash: hash}))
+	w.ok(w.people.Store.AddSession(ctx, account.Session{TokenHash: ids.HashToken(v.session), AccountID: v.who.ID, CreatedAt: at, LastSeenAt: at, ExpiresAt: at.Add(account.SessionTTL)}))
+	if len(may) > 0 {
+		r := rbac.Role{ID: ids.New(), Name: name, Permissions: may}
+		w.ok(w.rolled.CreateRole(ctx, r))
+		w.ok(w.rolled.Grant(ctx, v.who.ID, r.ID))
+	}
+	return v
+}
+
+func (w *world) ok(err error) {
+	w.t.Helper()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// prove uses a passkey in this browser, adding one first.
+func (v *visitor) prove() *visitor {
+	v.t.Helper()
+	c, err := v.keys.FirstCode(context.Background(), v.who.ID)
+	v.ok(err)
+	_, body := v.do("GET", "/admin/passkey/add")
+	code, body := v.do("POST", "/admin/passkey/add", "code", c, "label", "Phone", "answer", v.device.Make(options(v.t, body)))
+	if code != 200 || strings.Count(body, `class="secret"`) != 8 {
+		v.t.Fatalf("adding a passkey: %d\n%s", code, body)
+	}
+	return v
+}
+
+func options(t *testing.T, body string) string {
+	t.Helper()
+	m := regexp.MustCompile(`data-options="([^"]+)"`).FindStringSubmatch(body)
+	if m == nil {
+		t.Fatalf("no passkey options in\n%s", body)
+	}
+	return html.UnescapeString(m[1])
+}
+
+func (v *visitor) do(method, path string, form ...string) (int, string) {
+	v.t.Helper()
+	q := url.Values{}
+	for i := 0; i+1 < len(form); i += 2 {
+		q.Add(form[i], form[i+1])
+	}
+	r := httptest.NewRequest(method, "https://gameshed.fun"+path, strings.NewReader(q.Encode()))
+	if method == "POST" {
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	if v.session != "" {
+		r.AddCookie(&http.Cookie{Name: "session", Value: v.session})
+	}
+	w := httptest.NewRecorder()
+	v.h.ServeHTTP(w, r)
+	if l := w.Header().Get("Location"); l != "" {
+		return w.Code, l
+	}
+	return w.Code, w.Body.String()
+}
+
+func (v *visitor) want(what string, code int, body string, wantCode int, words string) {
+	v.t.Helper()
+	if code != wantCode || !strings.Contains(html.UnescapeString(body), words) {
+		v.t.Errorf("%s: %d, want %d with %q\n%s", what, code, wantCode, words, body[max(0, strings.Index(body, "<h1>")):])
+	}
+}
+
+func say(id string) string { return messages.Text(id, nil) }
+
+// The rule for every route: "not found", in the same words as an address that doesn't exist, for
+// anybody without the permission it declares, and a passkey first for anybody with it.
+func TestEveryRouteNeedsItsPermission(t *testing.T) {
+	w := newWorld(t)
+	all := admin.Roles().Declared()
+	anybody := &visitor{world: w}
+	player := w.person("Player")
+	mum := w.person("Mum")
+	pass, err := w.people.AddChild(context.Background(), mum.who.ID, "a long enough password", "Newt", "newt", true)
+	w.ok(err)
+	ses, err := w.people.SignIn(context.Background(), "newt", pass)
+	w.ok(err)
+	child := &visitor{world: w, session: ses}
+
+	routes := w.pages.Routes()
+	if len(routes) < 20 {
+		t.Fatalf("only %d routes", len(routes))
+	}
+	for i, rt := range routes {
+		method, path, _ := strings.Cut(rt.Pattern, " ")
+		others := slices.DeleteFunc(slices.Clone(all), func(p string) bool { return p == rt.Permission })
+		without := w.person("Without-"+string(rune('a'+i)), others...).prove()
+		only := []string{rt.Permission}
+		if rt.Permission == "" {
+			if path != "/admin" && !strings.HasPrefix(path, "/admin/passkey") {
+				t.Errorf("%s names no permission", rt.Pattern)
+			}
+			only = []string{admin.VotesRead}
+			without = player
+		}
+		with := w.person("With-"+string(rune('a'+i)), only...)
+		for who, v := range map[string]*visitor{"a visitor": anybody, "a player": player, "a child": child, "somebody with every other permission": without} {
+			if code, body := v.do(method, path); code != 404 || strings.TrimSpace(body) != say("site.not_found") {
+				t.Errorf("%s as %s: %d %.80s", rt.Pattern, who, code, body)
+			}
+		}
+		code, to := with.do(method, path)
+		if rt.Open == (code == 303 && to == "/admin/passkey") {
+			t.Errorf("%s before a passkey: %d %.80s", rt.Pattern, code, to)
+		}
+		with.prove()
+		if code, body := with.do(method, path); code == 404 || code >= 500 || body == "/admin/passkey" {
+			t.Errorf("%s with the permission: %d %.80s", rt.Pattern, code, body)
+		}
+	}
+	if code, body := player.do("GET", "/admin/nonsense"); code != 404 || strings.TrimSpace(body) != say("site.not_found") {
+		t.Errorf("a made-up page: %d %s", code, body)
+	}
+	w.allowed = false
+	boss := w.person("Boss", all...)
+	for _, rt := range routes {
+		method, path, _ := strings.Cut(rt.Pattern, " ")
+		if code, _ := boss.do(method, path); code != 404 && code != 405 {
+			t.Errorf("%s with collecting off: %d", rt.Pattern, code)
+		}
+	}
+}
+
+func TestThePasskeyIsAskedForAgain(t *testing.T) {
+	w := newWorld(t)
+	v := w.person("Boss", admin.Roles().Declared()...).prove()
+	if code, _ := v.do("GET", "/admin/accounts"); code != 200 {
+		t.Fatalf("after a passkey: %d", code)
+	}
+	w.now = w.now.Add(passkey.ConfirmFor)
+	if code, to := v.do("GET", "/admin/accounts"); code != 303 || to != "/admin/passkey" {
+		t.Errorf("12 hours later: %d %s", code, to)
+	}
+	if code, _ := v.do("GET", "/account"); code != 200 {
+		t.Errorf("they were signed out of playing too: %d", code)
+	}
+	_, body := v.do("GET", "/admin/passkey")
+	code, body := v.do("POST", "/admin/passkey", "answer", passkeytest.New("gameshed.fun").Use(options(t, body)))
+	v.want("somebody else's passkey", code, body, 422, say("passkey.refused"))
+	if code, to := v.do("POST", "/admin/passkey", "answer", v.device.Use(options(t, body))); code != 303 || to != "/admin" {
+		t.Errorf("their passkey: %d %s", code, to)
+	}
+	if code, _ := v.do("GET", "/admin/accounts"); code != 200 {
+		t.Errorf("after using it: %d", code)
+	}
+}
+
+func TestAccounts(t *testing.T) {
+	w := newWorld(t)
+	v, moth := w.person("Boss", admin.AccountsManage).prove(), w.person("Rude Moth")
+	code, body := v.do("POST", "/admin/accounts", "name", "rude")
+	v.want("finding somebody", code, body, 200, "Rude Moth")
+	if strings.Contains(body, "Boss</strong>") || strings.Contains(body, "@example.com") {
+		t.Error("the search shows other people, or an address")
+	}
+	id := moth.who.ID.String()
+	if code, to := v.do("POST", "/admin/accounts/nickname", "account", id); code != 303 || to != "/admin/accounts?done=nickname" {
+		t.Errorf("resetting a nickname: %d %s", code, to)
+	}
+	v.do("POST", "/admin/accounts/stop", "account", id)
+	if code, _ := moth.do("GET", "/account"); code != 303 {
+		t.Errorf("a stopped player is still signed in: %d", code)
+	}
+	code, body = v.do("GET", "/admin/accounts")
+	v.want("the list", code, body, 200, account.PlainNickname)
+	v.want("the list", code, body, 200, say("admin.accounts.stopped"))
+	v.do("POST", "/admin/accounts/allow", "account", id)
+	if a, _ := w.people.Store.Account(context.Background(), moth.who.ID); !a.Active {
+		t.Error("not allowed back")
+	}
+	for _, bad := range []string{"", "nonsense", ids.New().String()} {
+		code, body = v.do("POST", "/admin/accounts/stop", "account", bad)
+		v.want("stopping nobody", code, body, 422, say("account.not_found"))
+	}
+}
+
+func TestRoles(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	boss := w.person("Boss")
+	w.ok(w.roles.Bootstrap(ctx, boss.who.ID, admin.Administrator))
+	boss.prove()
+	moth := w.person("Moth")
+	all, _ := w.roles.Roles(ctx)
+	role := all[0].ID.String()
+
+	code, body := boss.do("POST", "/admin/roles/take", "role", role, "account", boss.who.ID.String())
+	boss.want("taking away the last administrator", code, body, 422, say("rbac.last_holder"))
+	code, body = boss.do("POST", "/admin/roles/give", "role", role, "email", "nobody@example.com")
+	boss.want("giving it to nobody", code, body, 422, say("account.not_found"))
+	code, body = boss.do("POST", "/admin/roles/give", "role", role, "email", "Moth@example.com")
+	boss.want("giving it", code, body, 200, say("admin.first_code.title"))
+	c := regexp.MustCompile(`class="secret">([^<]+)<`).FindStringSubmatch(body)[1]
+	_, body = moth.do("GET", "/admin/passkey/add")
+	if code, body := moth.do("POST", "/admin/passkey/add", "code", c, "label", "Key", "answer", moth.device.Make(options(t, body))); code != 200 {
+		t.Errorf("the new administrator's first passkey: %d %s", code, body)
+	}
+	if code, to := moth.do("POST", "/admin/roles/take", "role", role, "account", boss.who.ID.String()); code != 303 {
+		t.Errorf("one of two: %d %s", code, to)
+	}
+	if code, _ := boss.do("GET", "/admin"); code != 404 {
+		t.Errorf("somebody whose role was taken away: %d", code)
+	}
+
+	if code, to := moth.do("POST", "/admin/roles/make", "name", "Helper", "permission", admin.UsageRead, "permission", admin.VotesRead); code != 303 {
+		t.Errorf("making a role: %d %s", code, to)
+	}
+	code, body = moth.do("POST", "/admin/roles/make", "name", "helper")
+	moth.want("the same name", code, body, 422, say("rbac.role_exists"))
+	all, _ = w.roles.Roles(ctx)
+	if len(all) != 2 || !slices.Equal(all[1].Permissions, []string{admin.UsageRead, admin.VotesRead}) {
+		t.Fatalf("roles = %+v", all)
+	}
+	code, body = moth.do("POST", "/admin/roles/delete", "role", role)
+	moth.want("deleting the built-in role", code, body, 422, say("rbac.system_role"))
+	if code, _ := moth.do("POST", "/admin/roles/delete", "role", all[1].ID.String()); code != 303 {
+		t.Errorf("deleting a role: %d", code)
+	}
+}
+
+func TestSettings(t *testing.T) {
+	w := newWorld(t)
+	v := w.person("Boss", admin.SettingsManage).prove()
+	if code, to := v.do("POST", "/admin/settings", "key", mail.KeyToken, "value", "a-made-up-token-4c1d"); code != 303 {
+		t.Errorf("saving: %d %s", code, to)
+	}
+	code, body := v.do("GET", "/admin/settings?done=setting")
+	v.want("the page", code, body, 200, "4c1d")
+	v.want("the page", code, body, 200, say("admin.done.setting"))
+	if strings.Contains(body, "made-up") {
+		t.Error("a secret was shown")
+	}
+	for what, c := range map[string][3]string{
+		"a blank secret":            {mail.KeyToken, "", say("admin.blank")},
+		"turning on collecting":     {collect.Key, "true", say("admin.command_only")},
+		"an unknown setting":        {"nonsense", "x", messages.Text("settings.unknown_key", map[string]string{"key": "nonsense"})},
+		"an address that isn't one": {mail.KeyFrom, "nonsense", messages.Text("settings.not_address", map[string]string{"key": mail.KeyFrom})},
+	} {
+		code, body := v.do("POST", "/admin/settings", "key", c[0], "value", c[1])
+		v.want(what, code, body, 422, c[2])
+	}
+	if s, _ := w.conf.Snapshot(context.Background()); s.String(mail.KeyToken) != "a-made-up-token-4c1d" {
+		t.Error("a refused change was kept")
+	}
+	if code, _ := v.do("POST", "/admin/settings", "key", collect.Key, "value", "false"); code != 303 {
+		t.Errorf("turning off collecting: %d", code)
+	}
+}
+
+func TestAudit(t *testing.T) {
+	w := newWorld(t)
+	v := w.person("Boss", admin.AuditRead).prove()
+	code, body := v.do("GET", "/admin/audit")
+	v.want("no changes", code, body, 200, say("admin.audit.none"))
+	by := ids.New()
+	for range 100 {
+		w.changes.list = append(w.changes.list, audit.Change{ID: ids.New(), At: w.now, Table: "account_role", Op: "I", By: &by, ByName: "Sam <b>", Subject: &by, Name: "-"})
+	}
+	code, body = v.do("GET", "/admin/audit?before=nonsense")
+	v.want("changes", code, body, 200, say("admin.audit.table.account_role")+": "+say("admin.audit.op.I"))
+	v.want("a deleted account", code, body, 200, say("admin.audit.deleted"))
+	if strings.Contains(body, "Sam <b>") || !strings.Contains(body, "before="+w.changes.list[99].ID.String()) {
+		t.Error("a name wasn't escaped, or there is no way to older changes")
+	}
+}
+
+func TestAccountPageLeadsHere(t *testing.T) {
+	w := newWorld(t)
+	for name, want := range map[string]bool{"Player": false, "Boss": true} {
+		v := w.person(name)
+		if want {
+			w.ok(w.roles.Bootstrap(context.Background(), v.who.ID, admin.Administrator))
+		}
+		if _, body := v.do("GET", "/account"); strings.Contains(body, `href="/admin"`) != want {
+			t.Errorf("%s: a link to the admin area should be %v", name, want)
+		}
+	}
+}
+
+// Every message the pages ask for has words, as does everything they build an id for.
+func TestAllTheWords(t *testing.T) {
+	files, _ := filepath.Glob("pages/*.html")
+	n := 0
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		w := newWorld(t)
+		w.ok(err)
+		for _, m := range regexp.MustCompile(`\{\{t "([^"]+)"\}\}`).FindAllStringSubmatch(string(b), -1) {
+			if n++; !messages.Has(m[1]) {
+				t.Errorf("%s: no words for %s", f, m[1])
+			}
+		}
+	}
+	if n < 60 {
+		t.Errorf("only found %d messages", n)
+	}
+	for _, p := range admin.Roles().Declared() {
+		if !messages.Has("permission." + p) {
+			t.Errorf("no words for %s", p)
+		}
+	}
+	for _, tb := range migrations.Tables {
+		if tb.Logged() && !messages.Has("admin.audit.table."+tb.Name) {
+			t.Errorf("no words for changes to %s", tb.Name)
+		}
+	}
+}

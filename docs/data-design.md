@@ -1,0 +1,200 @@
+# Game Shed: data design
+
+**Status:** approved by Nick, 29 December 2026. Later changes need a person's approval before their migration (`standards.md` §3).
+
+PostgreSQL 18. Conventions are the standard's: UUIDv7 keys named after their table, `created_at` and `deleted_at` on every
+table, `updated_at` set by trigger, a shadow log unless marked exempt, a comment on every column, and logical deletes that
+scrub personal data.
+
+The shadow-log migrations are copied from `plinth`. The tables below are Game Shed's own: `plinth`'s accounts insist on an
+email address, and its flags know nothing of groups or visitors.
+
+### Accounts and signing in
+
+An account is a player. A sign-in method is one way of proving who they are, and an account can have several.
+
+**`account`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `account_id` | uuid | Key |
+| `nickname` | text | 1–24 characters, not unique. *Personal, indirect.* Scrubbed from the log too when the account is deleted, by `scrub_account_log`, the only way the site can change a log |
+| `tier_id` | uuid | Their own tier. A group can lift it |
+| `is_active` | boolean | False can't sign in |
+| `last_used_on` | date | The last day they visited while signed in. Set at most once a day |
+
+**`sign_in_method`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `sign_in_method_id` | uuid | Key |
+| `account_id` | uuid | |
+| `kind` | text | `password`, `google` or `child` |
+| `email` | text | Lower case. *Personal, direct.* Required for `password` and `google`; **always null for `child`** |
+| `email_verified_at` | timestamptz | |
+| `username` | text | `child` only. 3–24 lower-case letters, digits and hyphens. *Personal, indirect* |
+| `google_subject` | text | `google` only. Google's own identifier; we match on this, not the email |
+| `secret_hash` | text | `password` and `child`. Argon2id. Excluded from the log |
+
+The log leaves out the email, username and Google subject as well as the hash. Check constraints hold each kind to its own
+columns, and hold a deleted row to none of them. Email (among `password` rows), username and Google subject are each
+unique among live rows.
+
+**`session`**: `token_hash` (key, SHA-256), `account_id`, `last_seen_at`, `expires_at`, `passkey_confirmed_at` (admin
+pages need this within the last 12 hours), `passkey_challenge` and `passkey_challenge_expires_at` (what a passkey was asked
+to sign, used once). *Exempt from
+the log* and really deleted on expiry. An ordinary durable table, not `UNLOGGED`: Postgres empties those after a crash, which
+would sign everyone out.
+
+**`sign_in_token`**: single-use links to verify an address (48 hours) or reset a password (1 hour): `token_hash` (key),
+`sign_in_method_id`, `purpose`, `expires_at`, `used_at`. *Exempt from the log.*
+
+**`passkey`**: `passkey_id`, `account_id`, `credential_id`, `public_key`, `sign_count`, `label`,
+`is_backup_eligible`, `is_backed_up`. A deleted one keeps neither key nor credential. **`recovery_code`**:
+`recovery_code_id`, `account_id`, `code_hash`, `used_at`. *Exempt from the log*, and really deleted when replaced.
+
+**`sign_in_event`**: append-only record of sign-ins, failures, resets and sign-outs: `sign_in_event_id`, `account_id` (null
+if unknown), `kind`, `occurred_at`. No address or browser details, and never the name that was tried.
+
+**`attempt_count`**: rate limits, shared by every server instance: `bucket` (key, a keyed hash of the address or account),
+`attempts`, `window_ends_at`. *Exempt from the log*; rows are deleted when their window ends.
+
+### Roles
+
+**`permission`** (`permission_code`, `is_retired`), filled from the code. **`role`** (`role_id`, `name`,
+`is_system`). **`role_permission`** and **`account_role`** link them: rows are
+really deleted, and the log keeps them. Copied into the database by `gameshed-admin migrate`. A deferred trigger stops the last holder of
+`roles.assign` being removed.
+
+### Settings and email
+
+**`setting`**: `setting_key` (key), `value_encrypted`, `value_ending`, `is_secret`. AES-256-GCM. `value_ending` is the last 4
+characters, readable, to tell one token from another; null if the value is 10 characters or shorter. Both are excluded from
+the log. A small `log_exclusion` table in the log schema lists every column the logs leave out, and why.
+`collect_data` is one of these, and is off unless its row can be read and says otherwise.
+
+**`email_sent`**: `email_sent_id`, `account_id`, `template`, `provider_reference`, `sent_at`. Not the address or contents.
+
+### Children and families
+
+A child signs in with a `sign_in_method` of kind `child`.
+
+**`guardianship`**: which adult looks after which child.
+
+| Column | Type | Notes |
+|---|---|---|
+| `guardianship_id` | uuid | Key |
+| `guardian_account_id`, `child_account_id` | uuid | A child has one or two guardians, enforced by trigger |
+| `responsibility_confirmed_at` | timestamptz | When the adult said they hold parental responsibility |
+| `may_play_with_friends` | boolean | Default false. With two guardians, both rows must be true |
+
+An account is a child's when it has a live `guardianship` row as the child.
+
+### Groups and gates
+
+**`player_group`**: `player_group_id`, `kind` (`family`, `staff`), `name` (what administrators call a staff group; null for
+a family, as we don't ask), `tier_id` (null, or the tier it lifts members to).
+
+**`player_group_membership`**: `player_group_membership_id`, `player_group_id`, `account_id`, `role` (`owner`,
+`member`). One live row per account and group. An account belongs to at most one family.
+
+**`player_group_invitation`**: `player_group_invitation_id`, `player_group_id`, `invited_by_account_id`, `token_hash`, `expires_at` (7 days),
+`accepted_by_account_id`. *Exempt from the log: short-lived.*
+
+**`tier`**: `tier_id`, `name`, `position` (higher includes everything lower), `is_available`.
+
+**`gate`**: one per game and feature, filled in at start-up.
+
+| Column | Type | Notes |
+|---|---|---|
+| `gate_id` | uuid | Key |
+| `gate_key` | text | `game.<folder>` or `feature.<name>`. Unique |
+| `is_open` | boolean | Default false |
+| `minimum_tier_id` | uuid | Null: open to all, visitors included |
+| `is_stopped` | boolean | Closed to everyone, whatever else is set. Default false |
+
+**`gate_account_exception`**: `gate_account_exception_id`, `gate_id`, `account_id`, `is_allowed`. Allows or blocks one
+account.
+
+**`gate_group_grant`**: `gate_group_grant_id`, `gate_id`, `player_group_id`. Opens a gate to a group.
+
+One pure function resolves a gate, in the order in `spec.md` §6.
+
+### Games
+
+**`game`**: one row per folder, filled in at start-up.
+
+| Column | Type | Notes |
+|---|---|---|
+| `game_id` | uuid | Key |
+| `folder` | text | Unique. Survives a rename of the title |
+| `title` | text | From the page |
+| `released_at` | timestamptz | When its gate was first opened. Decides "new" |
+
+**`game_vote`**: `game_vote_id`, `game_id`, `account_id`. One live row per account and game.
+
+**`game_feedback`**: `game_feedback_id`, `account_id`, `game_id` (null for the shed itself), `score` (1–5 or null),
+`comment` (≤ 4,000, *personal, direct*: people type anything), `page_path`, `build`. A score or comment is required.
+
+### Usage
+
+Written constantly and never edited by people, so *exempt from the log*, with extract views instead.
+
+**`play_visit`**: one row per page opened, updated by its own running total.
+
+| Column | Type | Notes |
+|---|---|---|
+| `play_visit_id` | uuid | Made in the browser's memory and never stored there |
+| `game_id`, `build` | | |
+| `audience` | text | `visitor`, `player` or `child` |
+| `account_id` | uuid | For `player` only, so that people coming back can be counted. Always null for `visitor` and `child`, by check constraint |
+| `active_seconds` | integer | Only rises. At most 12 hours |
+| `ready_milliseconds` | integer | Until the game was ready |
+| `had_error` | boolean | |
+
+Deleted for real after 90 days, once rolled up: this departs from logical deletes, because keeping it is the harm.
+
+**`game_usage`**: totals, kept for good: `game_id`, `period` (`day`, `week`, `month`), `period_start`, `audience`, visits,
+distinct accounts, accounts also seen in the period before, total and median seconds, median and 95th-percentile ready
+time, visits with errors, rooms started and finished. Weeks and months are worked out from the visits, not from the days.
+
+**`client_error`**: one row per distinct fault: `fingerprint`, `game_id`, `message` (cut to 300 characters), `position`,
+`browser_family`, `build`, `occurrence_count`, `first_seen_at`, `last_seen_at`, `resolved_at`.
+
+### Something's wrong
+
+**`concern`**: `concern_id`, `raised_by_account_id`, `kind` (`bad_name`, `unknown_person`, `something_else`),
+`multiplayer_room_id` (null from the shed), `parent_told_at`, `resolved_at`, `resolved_by_account_id`. *Personal, indirect.*
+
+### Multiplayer
+
+**`multiplayer_room`**: `multiplayer_room_id`, `room_code` (unique among live rows), `game_id`, `created_by_account_id`,
+`seats`, `expires_at`, `finished_at`. The game itself lives in the multiplayer service, never here.
+
+**`multiplayer_room_seat`**: `multiplayer_room_seat_id`, `multiplayer_room_id`, `account_id`. Who asked to join, and `admitted_at`,
+when the person who made the room let them in. No ticket is given before that.
+
+## What is kept, and for how long
+
+| Data | Kept |
+|---|---|
+| Account, nickname, family | Until deleted, then scrubbed within 30 days, including from logs |
+| Feedback | Two years, then the comment is scrubbed and the score kept |
+| Visit records | 90 days |
+| Rooms | 30 days after they end |
+| Sign-in events | 90 days |
+| Accounts whose address was never confirmed | 7 days |
+| Unused accounts | One year after `last_used_on`, with a warning by email first. In a family, the latest of anyone's counts for all |
+| Sessions | 90 days after the last visit |
+| Used or expired links and invitations | 7 days |
+| Record of email sent | 90 days |
+| Errors | 90 days after last seen |
+| Concerns | Two years after they are resolved |
+| Change history (shadow logs) | Two years |
+| Backups | 30 days at most |
+| Daily, weekly and monthly totals | Kept for good, so trends outlast the visits they came from: nothing personal in them |
+
+## Database roles
+
+Two: an owner that runs migrations, and a runtime role that can't change the schema or write to a log. The server
+refuses to start in production with more rights than it needs.

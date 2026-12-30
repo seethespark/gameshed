@@ -1,0 +1,174 @@
+# Backlog
+
+What isn't built yet, in the order I propose. Ids are `GS` and a number, never reused. Sizes: S under a day, M a few days,
+L a week or more of agent and review time.
+
+### GS4 Privacy: impact assessment and privacy pages
+**Status:** in progress · **Size:** M · **Plan:** stage 1 · **For:** person · **Branch:** `docs/gs4-privacy`
+
+Agent drafts the assessment against the Children's code, a child's privacy page and an adult's one. Nick reviews, decides on the ICO fee, and signs off. **Blocks any public account.**
+
+### GS38 Choose where the production database runs
+**Status:** todo · **Size:** S · **Plan:** stage 1 · **For:** person
+
+Needed before accounts go live, not before they are built. The always-on VM is one choice, with backups to arrange. Then measure how long the first request takes, and settle who runs migrations.
+
+### GS39 Delete what has had its time
+**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
+
+A daily job for the limits in `docs/data-design.md` that signing in doesn't already see to: sign-in events and email records at 90 days, accounts never confirmed at 7 days, and accounts unused for a year, after a warning by email. Proved with a clock that can be moved. Must run before accounts go live.
+
+### GS7 Google sign-in
+**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
+
+Copied from `plinth`: PKCE, state and nonce, matched on Google's subject, with safe linking to an existing account. The button is hidden until the credentials are set. **Needs from Nick:** a Google OAuth client.
+
+### GS8 Families and children's logins
+**Status:** built · **Size:** L · **Plan:** stage 2 · **For:** person
+
+Built to `specs/families.md`. **To check:** on your own machine with collecting on, make a login for a child, sign in with it on another device, and read the words on every page as a parent and as a nine-year-old.
+
+### GS40 Handing a login over at 13
+**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
+
+A parent gives the young person's email; they open a link and choose a password, and the login becomes their own (`spec.md` §3). Needs its own short-lived record of the pending address, never an unconfirmed sign-in method, or anyone joining with that address could take the login over.
+
+### GS9 Roles, passkeys and the admin area
+**Status:** built · **Size:** L · **Plan:** stage 2 · **For:** person
+
+Built to `specs/admin.md`. **To check:** on your own machine, join, run `go run ./cmd/gameshed-admin make-admin`, add a passkey on a real device, and look round `/admin`.
+
+### GS10 Tiers and gates
+**Status:** todo · **Size:** M · **Plan:** stage 3 · **Waiting:** GS9 · **For:** agent.claude.opus
+
+The gate function (`spec.md` §6) with a table-driven test of every line; closed games are not found; padlocks; `game.json`; safe caching; the admin page.
+
+### GS11 Groups
+**Status:** todo · **Size:** M · **Plan:** stage 3 · **Waiting:** GS10, GS8 · **For:** agent.claude.sonnet
+
+Family and staff groups, invitations, a group's tier, opening a gate to a group. **Success:** a staff member plays an unreleased game in production and nobody else can see it.
+
+### GS12 The shared script and play time
+**Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS5 · **For:** agent.claude.sonnet
+
+`/lib/shed.js`, added to pages as they are served; visits, active time and ready time; the switch to turn statistics off; daily, weekly and monthly totals; noting a signed-in player's visit, as cached pages don't reach the server and their session would otherwise run out; deletion after 90 days. Games must still work without it.
+
+### GS13 Errors
+**Status:** todo · **Size:** S · **Plan:** stage 4 · **Waiting:** GS12 · **For:** agent.claude.sonnet
+
+Browser and server errors, grouped by fingerprint, with no personal data.
+
+### GS14 Usage pages for administrators
+**Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS9, GS12 · **For:** agent.claude.sonnet
+
+Everything in `spec.md` §7, on one page per game and one overview.
+
+### GS15 Feedback
+**Status:** todo · **Size:** S · **Plan:** stage 4 · **Waiting:** GS9 · **For:** agent.claude.sonnet
+
+Five faces and a comment; faces only for children; the admin page.
+
+### GS16 Votes, and a shelf for any number of games
+**Status:** todo · **Size:** M · **Plan:** stage 4 · **For:** agent.claude.sonnet
+
+Stars and ordering, and the shed's inside redrawn so that 1 to 30 games fit in any order with the slate always there.
+
+### GS17 Insights API
+**Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS13, GS15 · **For:** agent.claude.opus
+
+`standards.md` §6. Groups under five are suppressed and every call is audited.
+
+### GS37 The "Something's wrong" button
+**Status:** todo · **Size:** S · **Plan:** stage 4 · **Waiting:** GS8, GS9 · **For:** agent.claude.sonnet
+
+Fixed choices and no typing, telling the administrator and a child's parent. Must be in place before GS23.
+
+### GS36 Online Safety Act assessments
+**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS18 · **For:** person
+
+Agent drafts the illegal content risk assessment and children's access assessment from Ofcom's own guidance; Nick uses Ofcom's checking tool, reviews and signs. **Blocks multiplayer going live.**
+
+### GS18 Multiplayer: move and revise the spec
+**Status:** todo · **Size:** S · **Plan:** stage 5 · **For:** agent.claude.opus
+
+`roomservice/` becomes `multiplayer/`. Bring its spec into line with `spec.md` §10: accounts, family rooms and the binary format, byte by byte.
+
+### GS19 Multiplayer: rooms, actions and updates
+**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS18 · **For:** agent.claude.opus
+
+The service in memory, tested with the race detector.
+
+### GS20 Multiplayer: tickets and room records
+**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS19, GS8 · **For:** agent.claude.opus
+
+Both servers, sharing test vectors. The room's maker lets each friend in, and the rules for under-13s are enforced here.
+
+### GS21 Multiplayer: saving, restarts and limits
+**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS19 · **For:** agent.claude.opus
+
+Planned and crash restarts, every limit, a load test, and deployment. Runs at `play.gameshed.fun`. **Needs from Nick:** the VM.
+
+### GS22 Multiplayer: the browser library
+**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS20 · **For:** agent.claude.opus
+
+`Shed.multiplayer`: lobby, reconnecting, packing, checksums, and the fake network for tests.
+
+### GS23 Tactical Command together
+**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet
+
+Two or three players; the AI takes the rest. **Success:** a game survives the service restarting halfway.
+
+### GS24 Shed Golf together
+**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet
+
+Two to four, taking turns.
+
+### GS25 Helium High together
+**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.opus
+
+First make the simulation handle several players, with no change to the solo game. Then the shared sky.
+
+### GS26 Duck Face and Moth to a Flame together
+**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet
+
+Racing to a duck; sharing the lights. Moth needs levels designed for two.
+
+### GS27 Tactical Command: saved games and difficulty
+**Status:** built · **Size:** M · **Plan:** stage 6 · **For:** person
+
+Carry on where you left off, and three levels that change how well the AI plays, not its rules.
+
+### GS28 Tactical Command: Middle East
+**Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS27 · **For:** agent.claude.opus
+
+Its own spec first. One new rule, balanced by simulation as Europe was.
+
+### GS29 Tactical Command: Central Africa
+**Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS28 · **For:** agent.claude.opus
+
+As GS28.
+
+### GS30 Tactical Command: Americas
+**Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS28 · **For:** agent.claude.opus
+
+As GS28.
+
+### GS31 Tactical Command: SE Asia
+**Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS28 · **For:** agent.claude.opus
+
+As GS28, with five powers.
+
+### GS32 Helium High: characters
+**Status:** built · **Size:** M · **Plan:** stage 6 · **For:** person
+
+Four to choose from, each flying differently, none simply better. Proved with the balance bots.
+
+### GS33 Helium High: wind and new hazards
+**Status:** todo · **Size:** M · **Plan:** stage 6 · **For:** agent.claude.sonnet
+
+Visible gusts and thermals, then storm clouds, kites and planes.
+
+### GS34 Helium High: the daily run
+**Status:** todo · **Size:** S · **Plan:** stage 6 · **For:** agent.claude.sonnet
+
+One seed a day, the same sky for everyone. No streaks.

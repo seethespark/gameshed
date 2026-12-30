@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}} · Game Shed</title>
+<style>
+  *, ::before, ::after { box-sizing: border-box; }
+  html { background: #5b3a22; }
+  body {
+    margin: 0; min-height: 100vh; padding: 1.5rem 1rem 3rem; color: #2b1710; font: 1.0625rem/1.5 "Trebuchet MS", Verdana, sans-serif;
+    background: repeating-linear-gradient(90deg, #7d5231 0 5.75rem, #5b3a22 5.75rem 6rem, #875a37 6rem 11.75rem, #5b3a22 11.75rem 12rem);
+  }
+  .back { display: block; width: fit-content; margin: 0 auto 1.25rem; padding: .5rem .75rem; color: #fdf8ea; background: #3a2318; border-radius: .375rem; }
+  main { position: relative; max-width: 27rem; margin: 0 auto; padding: 2.25rem 1.5rem 1.75rem; background: #f7ecd6; border: 3px solid #2b1710; border-radius: .25rem; box-shadow: .375rem .5rem 0 #2b171055; }
+  main::before { content: ""; position: absolute; top: .625rem; left: 50%; width: 1rem; height: 1rem; margin-left: -.5rem; background: #c8452d; border: 3px solid #2b1710; border-radius: 50%; }
+  h1 { margin: 0 0 .75rem; font-size: 1.75rem; line-height: 1.2; }
+  h2 { margin: 0 0 .5rem; font-size: 1.1875rem; }
+  p { margin: 0 0 1rem; }
+  a { color: #7a2e12; }
+  form { margin: 0; }
+  label, legend { display: block; padding: 0; font-weight: bold; }
+  .why { margin: 0 0 .375rem; font-size: .9375rem; color: #5b4636; }
+  input:not([type=radio], [type=checkbox]) { width: 100%; margin: 0 0 1.125rem; padding: .625rem .75rem; font: inherit; color: inherit; background: #fffaf0; border: 2px solid #2b1710; border-radius: .25rem; }
+  fieldset { margin: 0 0 1.125rem; padding: 0; border: 0; }
+  fieldset label { display: flex; gap: .625rem; align-items: center; min-height: 2.75rem; font-weight: normal; }
+  input[type=radio], input[type=checkbox] { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #7a2e12; }
+  button { width: 100%; min-height: 3rem; padding: .625rem 1rem; font: inherit; font-weight: bold; color: #2b1710; background: #f0b13c; border: 3px solid #2b1710; border-radius: .375rem; cursor: pointer; }
+  button:hover { background: #f8c560; }
+  button.plain { background: #fffaf0; }
+  button.plain:hover { background: #fff; }
+  button.grave { color: #fff; background: #a3321d; }
+  button.grave:hover { background: #b93d26; }
+  :focus-visible { outline: 3px solid #1f5fa8; outline-offset: 2px; }
+  .problem, .done { padding: .75rem; border: 2px solid #2b1710; border-radius: .25rem; }
+  .problem { background: #f6cdbf; }
+  .done { background: #d3e4b4; }
+  .tick { display: flex; gap: .625rem; align-items: center; margin: 0 0 1.125rem; font-weight: normal; }
+  .tick input { flex: none; }
+  .name { font-size: 1.375rem; font-weight: bold; }
+  .secret { padding: .75rem; font: bold 1.25rem/1.4 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; background: #fffaf0; border: 2px dashed #2b1710; border-radius: .25rem; user-select: all; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: .25rem .75rem; margin: 0 0 .75rem; }
+  dt { font-weight: bold; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  ul { margin: 0 0 1rem; padding-left: 1.25rem; }
+  form + form { margin-top: .75rem; }
+  section.child:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+  .also { margin: 1.25rem 0 0; }
+  section { margin: 1.75rem 0 0; padding: 1.5rem 0 0; border-top: 2px dashed #b79c78; }
+  summary { min-height: 2.75rem; padding: .5rem 0; font-weight: bold; cursor: pointer; }
+</style>
+</head>
+<body>
+<a class="back" href="/">{{t "members.back"}}</a>
+<main>
+<h1>{{.Title}}</h1>
+{{- with .Problem}}
+<p class="problem" role="alert">{{.}}</p>
+{{- end}}
+{{- with .Done}}
+<p class="done" role="status">{{.}}</p>
+{{- end}}
+{{template "content" .}}
+</main>
+</body>
+</html>
+{{define "new-password"}}
+<label for="password">{{t "members.new_password"}}</label>
+<p class="why" id="password-why">{{t "members.new_password.why"}}</p>
+<input id="password" name="password" type="password" autocomplete="new-password" minlength="{{.Min}}" required aria-describedby="password-why">
+{{end}}

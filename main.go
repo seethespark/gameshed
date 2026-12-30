@@ -8,21 +8,39 @@
 //
 // Hosts such as Vercel set PORT. The server then listens on that port and
 // serves the copies of the games built into the binary, not the disk.
+//
+// It needs no database. Without DATABASE_URL every game is open, there are no
+// accounts and nothing about anyone is collected.
 package main
 
 import (
+	"context"
 	"embed"
+	"errors"
 	"flag"
-	"html"
-	"html/template"
-	"io/fs"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
-	"path"
-	"regexp"
-	"strings"
 	"time"
+
+	"gameshed/internal/account"
+	accounts "gameshed/internal/account/pg"
+	"gameshed/internal/admin"
+	"gameshed/internal/audit"
+	"gameshed/internal/collect"
+	"gameshed/internal/limit"
+	"gameshed/internal/mail"
+	"gameshed/internal/members"
+	"gameshed/internal/messages"
+	"gameshed/internal/migrations"
+	"gameshed/internal/passkey"
+	passkeys "gameshed/internal/passkey/pg"
+	"gameshed/internal/rbac"
+	roles "gameshed/internal/rbac/pg"
+	"gameshed/internal/setup"
+	"gameshed/internal/shadowlog"
+	"gameshed/internal/site"
 )
 
 // builtIn holds every game's page and shelf drawing, so a deployed binary needs
@@ -31,112 +49,8 @@ import (
 //go:embed */index.html */shed.svg
 var builtIn embed.FS
 
-const (
-	// Always revalidate, so an edited game shows up on refresh.
-	cacheLocal = "no-cache"
-	// Browsers revalidate, but the host's CDN may keep a copy for a day.
-	// Vercel starts each deployment with an empty cache, so none goes stale.
-	cacheHosted = "public, max-age=0, s-maxage=86400, must-revalidate"
-)
-
-type game struct {
-	Folder string
-	Title  string
-	HasArt bool // has a shed.svg to stand on the shelf in place of a plain box
-}
-
-var titleTag = regexp.MustCompile(`(?is)<title>(.*?)</title>`)
-
-// findGames lists the top-level folders under root that hold an index.html.
-func findGames(root fs.FS) ([]game, error) {
-	entries, err := fs.ReadDir(root, ".")
-	if err != nil {
-		return nil, err
-	}
-	var games []game
-	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
-			continue
-		}
-		page, err := fs.ReadFile(root, path.Join(e.Name(), "index.html"))
-		if err != nil {
-			continue // no page yet, so not playable
-		}
-		title := e.Name()
-		if m := titleTag.FindSubmatch(page); m != nil {
-			if t := strings.TrimSpace(html.UnescapeString(string(m[1]))); t != "" {
-				title = t
-			}
-		}
-		_, err = fs.Stat(root, path.Join(e.Name(), "shed.svg"))
-		games = append(games, game{Folder: e.Name(), Title: title, HasArt: err == nil})
-	}
-	return games, nil
-}
-
-// newHandler serves the landing page at /, its icons, and each game at /<folder>/.
-// Nothing else is reachable: not the repository root, and not dotfiles.
-func newHandler(root fs.FS, cacheControl string) http.Handler {
-	files := http.FileServerFS(root)
-
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			w.Header().Set("Allow", "GET, HEAD")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-
-		games, err := findGames(root)
-		if err != nil {
-			log.Printf("listing games: %v", err)
-			http.Error(w, "could not list games", http.StatusInternalServerError)
-			return
-		}
-
-		if r.URL.Path == "/" {
-			w.Header().Set("Cache-Control", cacheControl)
-			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			if err := landing.Execute(w, games); err != nil {
-				log.Printf("rendering landing page: %v", err)
-			}
-			return
-		}
-
-		if r.URL.Path == "/favicon.ico" || r.URL.Path == "/favicon.svg" {
-			w.Header().Set("Cache-Control", cacheControl)
-			http.ServeFileFS(w, r, icons, path.Base(r.URL.Path))
-			return
-		}
-
-		if !servable(r.URL.Path, games) {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Cache-Control", cacheControl)
-		files.ServeHTTP(w, r)
-	})
-}
-
-// servable reports whether urlPath is inside a game folder and has no dotfiles.
-func servable(urlPath string, games []game) bool {
-	parts := strings.Split(strings.TrimPrefix(urlPath, "/"), "/")
-	for _, p := range parts {
-		if strings.HasPrefix(p, ".") {
-			return false
-		}
-	}
-	for _, g := range games {
-		if parts[0] == g.Folder {
-			return true
-		}
-	}
-	return false
-}
-
-// homePage is the shed: a template given the list of games to put on its shelves.
-//
 //go:embed home.html
-var homePage string
+var home string
 
 // icons are the browser tab pictures. Browsers ask for /favicon.ico by themselves
 // on any page that names no icon, so the games get the shed without mentioning it.
@@ -144,24 +58,106 @@ var homePage string
 //go:embed favicon.ico favicon.svg
 var icons embed.FS
 
-var landing = template.Must(template.New("home").Parse(homePage))
+// privacy describes the site while it collects nothing. Collecting must not be turned on
+// for real until docs/privacy is signed off and there is a page saying what is collected.
+//
+//go:embed privacy.html
+var privacy []byte
 
 func main() {
 	addr := flag.String("addr", "localhost:8080", "address to listen on")
 	root := flag.String("root", ".", "folder that holds the games")
 	flag.Parse()
 
-	handler := newHandler(os.DirFS(*root), cacheLocal)
-	if port := os.Getenv("PORT"); port != "" {
+	port := os.Getenv("PORT")
+	hosted := port != ""
+	d, err := connect(context.Background(), hosted)
+	if err != nil {
+		log.Fatal(messages.ForError(err))
+	}
+	o := site.Options{Games: os.DirFS(*root), Home: home, Icons: icons, Privacy: privacy, Cache: site.CacheNever}
+	if hosted {
 		*addr = ":" + port
-		handler = newHandler(builtIn, cacheHosted)
+		o.Games, o.Cache = builtIn, site.CacheDay
+	}
+	if d != nil {
+		o.Collecting, o.Members = d.gate.Allowed, []site.Pages{d.members, d.admin}
+		if hosted {
+			o.Cache = site.CacheMinute
+		}
 	}
 
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           handler,
+		Handler:           site.New(o),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 	log.Printf("Gameshed listening on %s", *addr)
 	log.Fatal(srv.ListenAndServe())
+}
+
+// database is everything that needs one.
+type database struct {
+	gate    *collect.Gate
+	members *members.Pages
+	admin   *admin.Pages
+}
+
+// connect sets up what needs a database, or returns nil without one.
+//
+// Most faults are logged and leave the games running with nothing collected. The one that stops
+// the server is a production database role that could rewrite the log (docs/data-design.md).
+func connect(ctx context.Context, hosted bool) (*database, error) {
+	env, err := setup.FromEnviron()
+	if err != nil {
+		slog.Error("no database, so nothing is collected", "problem", messages.ForError(err))
+		return nil, nil
+	}
+	if env.DatabaseURL == "" {
+		slog.Info("no database: every game is open and nothing is collected")
+		return nil, nil
+	}
+	pool, live, err := env.Open(ctx)
+	if err != nil {
+		slog.Error("no database, so nothing is collected", "problem", messages.ForError(err))
+		return nil, nil
+	}
+	ready := func(ctx context.Context) error { return env.Ready(ctx, pool) }
+
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if err := ready(ctx); errors.Is(err, shadowlog.ErrUnsafeRole) && env.Production() {
+		pool.Close()
+		return nil, err
+	} else if err != nil {
+		slog.Warn("the database isn't ready; the games are unaffected", "problem", err)
+	}
+	limitKey, err := env.LimitKey()
+	if err != nil {
+		return nil, err // can't happen: Open has just read the same key
+	}
+	sender := &mail.Sender{Settings: live, Record: mail.Recorder(pool), Development: env.Development()}
+	people := account.New(accounts.New(pool), sender)
+	limits := &limit.Limiter{Counter: limit.PG{Pool: pool}, Key: limitKey, Now: time.Now}
+	var joining *members.Pages
+	looking := admin.New(admin.Pages{
+		Who:      func(r *http.Request) (account.Account, string, bool, error) { return joining.Who(r) },
+		Accounts: people,
+		Roles:    rbac.NewService(admin.Roles(), roles.New(pool)),
+		Passkeys: &passkey.Service{Store: passkeys.New(pool), Address: sender.Address, Now: time.Now},
+		Settings: live,
+		Changes:  audit.Log{Pool: pool, Tables: migrations.Tables},
+		Limits:   limits,
+		Fixed:    []string{collect.Key},
+	})
+	joining = members.New(members.Pages{
+		Accounts:    people,
+		Limits:      limits,
+		HasAdmin:    looking.HasAny,
+		Secure:      hosted,
+		BehindProxy: hosted,
+		Address:     sender.Address,
+		Settle:      1500 * time.Millisecond,
+	})
+	return &database{gate: collect.NewGate(live, ready), members: joining, admin: looking}, nil
 }

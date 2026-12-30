@@ -1,0 +1,277 @@
+// Package admin is the pages for running the site (spec.md §5). Like the pages for accounts, they
+// exist only while collecting is allowed.
+//
+// Every route names the permission it needs. Anything somebody may not see is "not found", in the
+// same words as an address that doesn't exist. And no page opens until its visitor has used a
+// passkey in this browser in the last 12 hours.
+package admin
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"html/template"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"gameshed/internal/account"
+	"gameshed/internal/actor"
+	"gameshed/internal/audit"
+	"gameshed/internal/code"
+	"gameshed/internal/ids"
+	"gameshed/internal/limit"
+	"gameshed/internal/messages"
+	"gameshed/internal/passkey"
+	"gameshed/internal/rbac"
+	"gameshed/internal/settings"
+)
+
+//go:embed pages/*
+var files embed.FS
+
+// proof limits recovery codes and passkeys, tried by one account.
+var proof = limit.Rule{Name: "admin_proof", Max: 20, Window: 15 * time.Minute}
+
+// Pages serves them.
+type Pages struct {
+	// Who is somebody signed in and their session. ok is false for a visitor.
+	Who      func(r *http.Request) (a account.Account, session string, ok bool, err error)
+	Accounts *account.Service
+	Roles    *rbac.Service
+	Passkeys *passkey.Service
+	Settings *settings.Live
+	Changes  interface {
+		Recent(ctx context.Context, everything bool, before ids.UUID, limit int) ([]audit.Change, error)
+	}
+	Limits *limit.Limiter
+	// Fixed are settings that can only be turned off here.
+	Fixed []string
+
+	mux    *http.ServeMux
+	guard  http.Handler
+	routes map[string]route
+	layout map[string]*template.Template
+}
+
+// visit is one request from somebody allowed to make it.
+type visit struct {
+	w       http.ResponseWriter
+	r       *http.Request
+	who     account.Account
+	session string
+	may     []string // their permissions
+}
+
+func (v *visit) form(name string) string { return v.r.PostFormValue(name) }
+
+type route struct {
+	permission string // empty: anyone with a role
+	open       bool   // before a passkey has been used, which is how one gets to be
+	do         func(*visit) error
+}
+
+// Route is a route and what it needs, for the test that tries them all.
+type Route struct {
+	Pattern, Permission string
+	Open                bool
+}
+
+// Section is a page in the menu.
+type section struct{ Path, Permission string }
+
+// The menu, in the standard's order.
+var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"settings", SettingsManage}, {"audit", AuditRead}}
+
+// New prepares the pages.
+func New(p Pages) *Pages {
+	p.routes = map[string]route{
+		"GET /admin":                    {"", false, p.index},
+		"GET /admin/passkey":            {"", true, p.askPasskey},
+		"POST /admin/passkey":           {"", true, p.usePasskey},
+		"GET /admin/passkey/add":        {"", true, p.askToAdd},
+		"POST /admin/passkey/add":       {"", true, p.addPasskey},
+		"GET /admin/passkeys":           {"", false, p.passkeys},
+		"POST /admin/passkeys/remove":   {"", false, p.removePasskey},
+		"POST /admin/passkeys/codes":    {"", false, p.newCodes},
+		"GET /admin/accounts":           {AccountsManage, false, p.accounts},
+		"POST /admin/accounts":          {AccountsManage, false, p.accounts}, // a search: names don't belong in addresses, which are logged
+		"POST /admin/accounts/stop":     {AccountsManage, false, p.account("stop", p.Accounts.Stop)},
+		"POST /admin/accounts/allow":    {AccountsManage, false, p.account("allow", p.Accounts.Allow)},
+		"POST /admin/accounts/nickname": {AccountsManage, false, p.account("nickname", p.Accounts.ResetNickname)},
+		"GET /admin/roles":              {rbac.RolesAssign, false, p.roles},
+		"POST /admin/roles/give":        {rbac.RolesAssign, false, p.giveRole},
+		"POST /admin/roles/take":        {rbac.RolesAssign, false, p.takeRole},
+		"POST /admin/roles/make":        {rbac.RolesManage, false, p.makeRole},
+		"POST /admin/roles/delete":      {rbac.RolesManage, false, p.deleteRole},
+		"GET /admin/settings":           {SettingsManage, false, p.settings},
+		"POST /admin/settings":          {SettingsManage, false, p.changeSetting},
+		"GET /admin/audit":              {AuditRead, false, p.audit},
+	}
+	p.layout = map[string]*template.Template{}
+	funcs := template.FuncMap{
+		"t":   func(id string) string { return messages.Text(id, nil) },
+		"day": func(t time.Time) string { return t.Format("2 Jan 2006") },
+		"at":  func(t time.Time) string { return t.In(london).Format("2 Jan 2006, 15:04") },
+	}
+	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit"} {
+		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
+	}
+	p.mux = http.NewServeMux()
+	for pattern, rt := range p.routes {
+		p.mux.Handle(pattern, p.need(rt))
+	}
+	script, err := files.ReadFile("pages/passkey.js")
+	if err != nil {
+		panic(err)
+	}
+	p.mux.HandleFunc("GET /admin/passkey.js", func(w http.ResponseWriter, r *http.Request) { // no secret in it
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		_, _ = w.Write(script)
+	})
+	p.mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { notFound(w) })
+	cross := http.NewCrossOriginProtection()
+	cross.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { notFound(w) }))
+	p.guard = cross.Handler(p.mux)
+	return &p
+}
+
+var london = func() *time.Location {
+	l, err := time.LoadLocation("Europe/London")
+	if err != nil {
+		return time.UTC
+	}
+	return l
+}()
+
+// Routes lists every route.
+func (p *Pages) Routes() (out []Route) {
+	for pattern, r := range p.routes {
+		out = append(out, Route{pattern, r.permission, r.open})
+	}
+	return out
+}
+
+// Has reports whether a request is for the admin area.
+func (p *Pages) Has(r *http.Request) bool {
+	return r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/")
+}
+
+// HasAny reports whether somebody has any administrator's page to go to.
+func (p *Pages) HasAny(ctx context.Context, id ids.UUID) bool {
+	may, err := p.Roles.Permissions(ctx, id)
+	return err == nil && len(may) > 0
+}
+
+func (p *Pages) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	p.guard.ServeHTTP(w, r)
+}
+
+// notFound is word for word what the site says about an address that doesn't exist.
+func notFound(w http.ResponseWriter) {
+	http.Error(w, messages.Text("site.not_found", nil), http.StatusNotFound)
+}
+
+// need lets through only somebody signed in, with the permission, who has used a passkey lately.
+func (p *Pages) need(rt route) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		who, session, ok, err := p.Who(r)
+		if err != nil {
+			p.broken(w, err)
+			return
+		}
+		if !ok || who.Child {
+			notFound(w)
+			return
+		}
+		may, err := p.Roles.Permissions(r.Context(), who.ID)
+		if err != nil {
+			p.broken(w, err)
+			return
+		}
+		if len(may) == 0 || rt.permission != "" && !slices.Contains(may, rt.permission) {
+			notFound(w)
+			return
+		}
+		if !rt.open {
+			if ok, err := p.Passkeys.Confirmed(r.Context(), session); err != nil {
+				p.broken(w, err)
+				return
+			} else if !ok {
+				http.Redirect(w, r, "/admin/passkey", http.StatusSeeOther)
+				return
+			}
+		}
+		v := &visit{w, r.WithContext(actor.With(r.Context(), who.ID)), who, session, may}
+		if err := rt.do(v); err != nil {
+			p.broken(w, err)
+		}
+	})
+}
+
+func (p *Pages) broken(w http.ResponseWriter, err error) {
+	slog.Error("an admin page failed", "err", err)
+	http.Error(w, messages.Text("error.unexpected", nil), http.StatusInternalServerError)
+}
+
+// page is what every page is drawn from.
+type page struct {
+	Page    string
+	Title   string
+	Menu    []item
+	Problem string
+	Done    string
+	Data    any
+}
+
+type item struct {
+	Path, Name string
+	Here       bool
+}
+
+func (p *Pages) draw(v *visit, status int, name string, pg page) error {
+	pg.Page = name
+	if pg.Title == "" {
+		pg.Title = messages.Text("admin."+name+".title", nil)
+	}
+	if name != "passkey" && name != "passkey-add" {
+		for _, s := range sections {
+			if slices.Contains(v.may, s.Permission) {
+				pg.Menu = append(pg.Menu, item{"/admin/" + s.Path, messages.Text("admin."+s.Path+".title", nil), s.Path == name})
+			}
+		}
+		pg.Menu = append(pg.Menu, item{"/admin/passkeys", messages.Text("admin.passkeys.title", nil), name == "passkeys"})
+	}
+	if d := v.r.URL.Query().Get("done"); d != "" && pg.Problem == "" && messages.Has("admin.done."+d) {
+		pg.Done = messages.Text("admin.done."+d, nil)
+	}
+	v.w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	v.w.WriteHeader(status)
+	if err := p.layout[name].Execute(v.w, pg); err != nil {
+		slog.Error("drawing a page", "page", name, "err", err)
+	}
+	return nil
+}
+
+// problem words an error the visitor can do something about, and hands back any other.
+func problem(err error) (string, error) {
+	var c *code.Error
+	if errors.As(err, &c) && messages.Has(c.Code) && c.Code != "error.unexpected" {
+		return messages.ForError(err), nil
+	}
+	return "", err
+}
+
+func (v *visit) back(path, done string) error {
+	http.Redirect(v.w, v.r, "/admin/"+path+"?done="+done, http.StatusSeeOther)
+	return nil
+}
+
+func (p *Pages) index(v *visit) error { return p.draw(v, http.StatusOK, "index", page{}) }

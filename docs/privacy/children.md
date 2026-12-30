@@ -1,0 +1,48 @@
+# Your stuff in Game Shed
+
+*Draft. You can't make an account yet. This is how it will work.*
+
+You can play lots of games here without signing in.
+
+## What we know
+
+If you're under 13, a parent can make you a login. We keep:
+
+- your nickname, username and a scrambled copy of your secret words
+- your stars and face ratings
+- who you played with in game rooms, for a while
+
+We don't ask for your email, birthday or where you are. We count how games are played, to make them better. We don't
+show you adverts or sell what we know.
+
+## Keep yourself safe
+
+- Pick a nickname that isn't your real full name.
+- Keep your secret words private. Only you and your parent need them.
+- Only let in people you know.
+
+Nobody can chat with you here. Friends in your game see your nickname and your moves.
+
+## What your parent can do
+
+Your parent can:
+
+- change your nickname
+- get you new secret words
+- sign you out
+- say yes or no to playing with friends outside your family
+- see a copy of what we keep about you
+- delete your account
+
+Until they say yes, you can only play together with your family.
+
+## Your choices
+
+You can ask what we know about you, ask us to fix it, or ask us to delete it. Ask a grown-up to help.
+
+## Is something wrong?
+
+If something worries or upsets you, **tell your parent or another grown-up you trust**. You can stop playing at any
+time. You can also press **Something's wrong** and pick what it is. The person who runs
+Game Shed will see it, and so will your parent. Your grown-up can write to us too. If you are in danger right now, ask a grown-up
+to call 999.

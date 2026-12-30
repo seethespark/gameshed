@@ -1,6 +1,39 @@
 # gameshed
 
-A collection of games, one per folder.
+A collection of games, one per folder, live at [gameshed.fun](https://gameshed.fun).
+
+## Nick: what needs you
+
+Agents keep this list up to date. Nothing here stops the building, only the going live.
+
+**Before anyone can have an account**
+
+1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
+2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
+3. **Database (GS38):** choose where PostgreSQL 18 runs in production.
+4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
+
+**On your machine,** when convenient. `intent.md` and `notes.md` are only on bear, and it is behind `main`:
+
+```sh
+git stash push README.md tacticalcommand/SPEC.md   # old copies of changes already on GitHub
+git add intent.md notes.md && git commit -m "Add intent and notes"
+git pull --no-rebase && git push
+```
+
+**To try and accept,** on your own machine with `make db`, `make migrate`, then `go run ./cmd/gameshed-admin collect on`. Emails go to the
+server's log:
+
+- **GS6** joining, signing in, a forgotten password and deleting.
+- **GS8** a child's login at `/family`, and what the child sees.
+- **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
+
+Playable on the live site now:
+
+- **GS27** Tactical Command: carrying on a saved game, and the three levels.
+- **GS32** Helium High: four flyers. Does one feel stronger than the others?
+
+**Small things:** delete the branch `spike/gs3-throwaway`; decide on GSB1 in `bugs.md`.
 
 ## Play
 
@@ -9,6 +42,39 @@ go run .
 ```
 
 Then open <http://localhost:8080>. To play on a phone on the same network, run `go run . -addr :8080` and open `http://<this machine's IP>:8080`.
+
+## Work on it
+
+| Command | Does |
+|---|---|
+| `make dev` | Runs the server |
+| `make test` | Go tests and the game tests, a few minutes (needs Node) |
+| `make test-e2e` | Playwright, from the shed into every game. First time: `cd e2e && npm ci && npx playwright install chromium` |
+| `make lint` | `go vet`, `gofmt` and, if installed, `gitleaks` |
+| `make generate` | Rebuilds `duckface/index.html` |
+
+## Database
+
+Not needed to run the site or work on a game. For accounts and everything else that remembers people, PostgreSQL 18 runs in Docker:
+
+| Command | Does |
+|---|---|
+| `make db` | Starts it, sets it up, and writes a `.env` for this machine. `go run .` then uses it |
+| `make migrate` | Applies new migrations |
+| `make test-db` | Runs every Go test against it |
+| `make db-down` | Stops it, keeping its data |
+
+## Collecting information
+
+The site collects nothing about anyone. It accepts no data, sets no cookies and tells browsers to block anything a page tries to send. The `collect_data` setting in the database lifts that. If it is missing or can't be read, or there is no database, nothing is collected.
+
+```sh
+go run ./cmd/gameshed-admin collect status   # or on, or off
+```
+
+To try accounts on your own machine: `make db`, `collect on`, then `go run .`. Emails are written to the log until there is a Postmark token, which `go run ./cmd/gameshed-admin set postmark_token` asks for.
+
+A change takes up to a minute to reach the site. It can't be turned on in production until the privacy work (GS4) is signed off.
 
 ## Games
 
@@ -26,7 +92,7 @@ The home page is `home.html`, a Go template built into the server, so restart af
 
 ## Add a game
 
-Create a folder with an `index.html`. It appears on the shelf in the shed on the next refresh, named after its `<title>`.
+Create a folder with an `index.html` that needs nothing from anywhere else. It appears on the shelf in the shed on the next refresh, named after its `<title>`.
 
 To give it an object of its own instead of a plain box, add a `shed.svg` beside it: a drawing about 200 × 170, transparent, standing on its bottom edge.
 
@@ -34,4 +100,4 @@ Deployments include only those two files, so a game with separate images or scri
 
 ## Deploy
 
-`vercel.json` deploys the Go server to Vercel. Run `vercel` for a preview, or `vercel --prod` to go live.
+Work is merged to `main` by pull request. Merging `main` into the `vercel` branch puts it live. Every other branch gets a preview.
