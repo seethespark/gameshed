@@ -28,6 +28,7 @@ import (
 	"gameshed/internal/passkey"
 	"gameshed/internal/rbac"
 	"gameshed/internal/settings"
+	"gameshed/internal/tidy"
 )
 
 //go:embed pages/*
@@ -49,6 +50,10 @@ type Pages struct {
 	}
 	Limits *limit.Limiter
 	Gates  *gate.Live
+	// Runs are what the daily deleting did. Optional.
+	Runs interface {
+		Recent(ctx context.Context, limit int) ([]tidy.Run, error)
+	}
 	// Fixed are settings that can only be turned off here.
 	Fixed []string
 

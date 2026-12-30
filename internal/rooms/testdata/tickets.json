@@ -1,0 +1,444 @@
+{
+  "about": "Sample multiplayer tickets (SPEC.md §3). Made by `go test ./ticket -update` in multiplayer/. Check each at the time `now`. Where `already_connected_as` is given, the ticket is sent as a renewal on that connection.",
+  "TEST_ONLY_key_pair_public_by_design": {
+    "TEST_ONLY_seed_published_on_purpose_hex": "67616d65736865642074657374206b65792c206e6f7420612073656372657421",
+    "public_hex": "9d325e5595bcd5d78335017b9a03a721541fdfccac1350bfbfb2627900099322",
+    "public_base64url": "nTJeVZW81deDNQF7mgOnIVQf38ysE1C_v7JieQAJkyI"
+  },
+  "signature_prefix_hex": "67616d6573686564207469636b657400",
+  "samples": [
+    {
+      "name": "maker",
+      "why": "the room's maker",
+      "expect": "accept",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d686967680353616df65d35bafb09dd511bb11d5e25846885907fbb83f00621bb7acc27b6314f162106db2ce62c739d5b0d7229ae22ee7c7e6465dd7a33deaba05ef738875d39240a",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2Ft9l01uvsJ3VEbsR1eJYRohZB_u4PwBiG7eswntjFPFiEG2yzmLHOdWw1yKa4i7nx-ZGXdejPeq6Be9ziHXTkkCg"
+    },
+    {
+      "name": "friend",
+      "why": "seat 1, with letters outside ASCII",
+      "expect": "accept",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 1,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "Zoë ✨"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb010200000e106b49d23c0a68656c69756d68696768085a6fc3ab20e29ca8832b9f9658f4ce0d9e4ee408fb8c986f133e435af8a0195fe04dad04fbe9053656d676ae66ca98744b2f5dcc2a2c159a52f02b816e9940dea9a75e9f17e45301",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsBAgAADhBrSdI8CmhlbGl1bWhpZ2gIWm_DqyDinKiDK5-WWPTODZ5O5Aj7jJhvEz5DWvigGV_gTa0E--kFNlbWdq5myph0Sy9dzCosFZpS8CuBbplA3qmnXp8X5FMB"
+    },
+    {
+      "name": "largest",
+      "why": "every field at its limit",
+      "expect": "accept",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 7,
+        "seats": 8,
+        "keep": 604800,
+        "expires": 1800000060,
+        "game": "gggggggggggggggggggggggggggggggggggggggg",
+        "nickname": "éééééééééééééééééééééééééééééééééééééééééééééééé"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb070800093a806b49d23c286767676767676767676767676767676767676767676767676767676767676767676767676767676760c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a911da4c1fe181f3892d3d4eeb487702274536f78b38c545eb62206293481483853fb30ed509984654775bb66a9030247c9f05704fcb980c5034e2984f4dcdbc09",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsHCAAJOoBrSdI8KGdnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dgw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpw6nDqcOpEdpMH-GB84ktPU7rSHcCJ0U294s4xUXrYiBik0gUg4U_sw7VCZhGVHdbtmqQMCR8nwVwT8uYDFA04phPTc28CQ"
+    },
+    {
+      "name": "last second",
+      "why": "expires is now, which still gets in",
+      "expect": "accept",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000000,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d2000a68656c69756d686967680353616d903d546eb9d0edeafe5acf8e4ef7cfde127d25168a8610e576ad6e2926070c1a704e062564aa0c536abaeeabf80f9841bad02be17adf96759a7b165fffc34201",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdIACmhlbGl1bWhpZ2gDU2FtkD1UbrnQ7er-Ws-OTvfP3hJ9JRaKhhDldq1uKSYHDBpwTgYlZKoMU2q67qv4D5hButAr4XrflnWaexZf_8NCAQ"
+    },
+    {
+      "name": "renewal",
+      "why": "a fresh ticket for the seat already held",
+      "expect": "accept",
+      "now": 1800000000,
+      "already_connected_as": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "game": "heliumhigh"
+      },
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d686967680353616df65d35bafb09dd511bb11d5e25846885907fbb83f00621bb7acc27b6314f162106db2ce62c739d5b0d7229ae22ee7c7e6465dd7a33deaba05ef738875d39240a",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2Ft9l01uvsJ3VEbsR1eJYRohZB_u4PwBiG7eswntjFPFiEG2yzmLHOdWw1yKa4i7nx-ZGXdejPeq6Be9ziHXTkkCg"
+    },
+    {
+      "name": "expired",
+      "why": "one second late",
+      "expect": "expired_ticket",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1799999999,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d1ff0a68656c69756d686967680353616d200cd8354d3a2d27e5e035a7329d799eb67de546218cfd849e50ad8fbc783e1b44940d09005117cbc75f239f4c3b3cf9ba0026d926bf470138c85d8da402e10b",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdH_CmhlbGl1bWhpZ2gDU2FtIAzYNU06LSfl4DWnMp15nrZ95UYhjP2EnlCtj7x4PhtElA0JAFEXy8dfI59MOzz5ugAm2Sa_RwE4yF2NpALhCw"
+    },
+    {
+      "name": "seat out of range",
+      "why": "seat 2 of 2",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 2,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb020200000e106b49d23c0a68656c69756d686967680353616d5501bbbe3b90ec51f03486a5ef120cff526c819e6f2d01bc40cca150717988f4c8eff6ec29e93b90169d535c5d97e01973f628c254d2d915f51b6635bb3a0d07",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsCAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2FtVQG7vjuQ7FHwNIal7xIM_1JsgZ5vLQG8QMyhUHF5iPTI7_bsKek7kBadU1xdl-AZc_YowlTS2RX1G2Y1uzoNBw"
+    },
+    {
+      "name": "one seat",
+      "why": "a room has at least 2",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 1,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000100000e106b49d23c0a68656c69756d686967680353616df3685acff4e17f18887bf67d0ca11d3100136e6906d3910f88e07a47c9d2a7e7fb21814518a41eed9c9982981a7cbc9e802d551f02b58a991ac23f86211d6f02",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAQAADhBrSdI8CmhlbGl1bWhpZ2gDU2Ft82haz_ThfxiIe_Z9DKEdMQATbmkG05EPiOB6R8nSp-f7IYFFGKQe7ZyZgpgafLyegC1VHwK1ipkawj-GIR1vAg"
+    },
+    {
+      "name": "nine seats",
+      "why": "a room has at most 8",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 9,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000900000e106b49d23c0a68656c69756d686967680353616d5acfbc00183ee3558530fd430d67fd7ef89bedb52764ac875ab4bcfc8e9fdde5d3835a415f368de69bf8e5c594efeb1e8088b2588067bdabe1460424993b5e0e",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsACQAADhBrSdI8CmhlbGl1bWhpZ2gDU2FtWs-8ABg-41WFMP1DDWf9fvib7bUnZKyHWrS8_I6f3eXTg1pBXzaN5pv45cWU7-segIiyWIBnvavhRgQkmTteDg"
+    },
+    {
+      "name": "kept too long",
+      "why": "keep is a second over 7 days",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 604801,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200093a816b49d23c0a68656c69756d686967680353616d6037dfed39f81949376ebd18f3d5f7ef096db09fd8edb2aa1d30d746608399df749bdb9daefd1b1356fdbf3dcd643e21e7196de31cdcfb8d0b5a7cb35498860d",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAJOoFrSdI8CmhlbGl1bWhpZ2gDU2FtYDff7Tn4GUk3br0Y89X37wltsJ_Y7bKqHTDXRmCDmd90m9udrv0bE1b9vz3NZD4h5xlt4xzc-40LWnyzVJiGDQ"
+    },
+    {
+      "name": "no game",
+      "why": "empty folder name",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c000353616dba75fdaf1480144551f3d28a1784150109fed5b3710c40ec96e9863a37fb04e23b188adf8210a642306aafb4b6d6c0fbf0907fc9b3d436ba3897e37cadf80609",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8AANTYW26df2vFIAURVHz0ooXhBUBCf7Vs3EMQOyW6YY6N_sE4jsYit-CEKZCMGqvtLbWwPvwkH_Js9Q2ujiX43yt-AYJ"
+    },
+    {
+      "name": "game with a path",
+      "why": "a folder name has only a-z, 0-9, - and _",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "../secrets",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a2e2e2f736563726574730353616d8f90751476008038b1660881404653f62d249d77c6d264d1234c56e4799f48e829f45515a6caa8179131172103908fbddfa13cfb2899fdce28c310bd795f060e",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8Ci4uL3NlY3JldHMDU2Ftj5B1FHYAgDixZgiBQEZT9i0knXfG0mTRI0xW5HmfSOgp9FUVpsqoF5ExFyEDkI-936E8-yiZ_c4owxC9eV8GDg"
+    },
+    {
+      "name": "game too long",
+      "why": "41 bytes",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "ggggggggggggggggggggggggggggggggggggggggg",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c2967676767676767676767676767676767676767676767676767676767676767676767676767676767670353616d2895280266122fe885019e1550e9a93d3177c319c90679398e9b21318a40b83c3b53719c47e0d24fee01b419390dffd57f644ac1f2e411296fb558e3ff65ba07",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8KWdnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnZ2dnA1NhbSiVKAJmEi_ohQGeFVDpqT0xd8MZyQZ5OY6bITGKQLg8O1NxnEfg0k_uAbQZOQ3_1X9kSsHy5BEpb7VY4_9lugc"
+    },
+    {
+      "name": "no nickname",
+      "why": "empty nickname",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": ""
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d6869676800b9d9f3778767d5b13942febd5763895bfba3ae3baf6cfa1e2e9a9a89ff0133c1cad4cc806013b5375805c2f845cb26ac066c5c322cb9c74f9ebf9b1bc52e1307",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gAudnzd4dn1bE5Qv69V2OJW_ujrjuvbPoeLpqaif8BM8HK1MyAYBO1N1gFwvhFyyasBmxcMiy5x0-ev5sbxS4TBw"
+    },
+    {
+      "name": "nickname too long",
+      "why": "97 bytes",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d68696768616e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6e6ecbc735e28c48519b4fcbeb2f7b99b33eed1484b51f1138f635d8f87278a76bc00e32dfd9db257eadf6aa88188daa9555df549cc973ad66baeafc9dd5817b9e03",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2hhbm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubsvHNeKMSFGbT8vrL3uZsz7tFIS1HxE49jXY-HJ4p2vADjLf2dslfq32qogYjaqVVd9UnMlzrWa66vyd1YF7ngM"
+    },
+    {
+      "name": "nickname not UTF-8",
+      "why": "the nickname's bytes are Latin-1",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d68696768035a6febe19da5eb9dde881fb1900b9d6c1fb89783c8b0d9de4749ae828dd07a4985adfeff9d87edc7d5cb3b251e4f141870124020e4063ec4034eb2898bf8ba6e161f08",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gDWm_r4Z2l653eiB-xkAudbB-4l4PIsNneR0mugo3QekmFrf7_nYftx9XLOyUeTxQYcBJAIOQGPsQDTrKJi_i6bhYfCA"
+    },
+    {
+      "name": "version 2",
+      "why": "correctly signed, unknown version",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "ticket_hex": "02018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d686967680353616d25a4f674b3cd5e019b754da229185c85378f03551906b5ea81dce2e21834dd91f635834205f7d852d218f4d64e47ccb615123a6c3bd3a7a7ec1e35c8b4973808",
+      "ticket_base64url": "AgGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2FtJaT2dLPNXgGbdU2iKRhchTePA1UZBrXqgdzi4hg03ZH2NYNCBffYUtIY9NZOR8y2FRI6bDvTp6fsHjXItJc4CA"
+    },
+    {
+      "name": "trailing byte",
+      "why": "correctly signed, with a byte after the nickname",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d686967680353616d00e82a21a972674f9a27297f26211bd429246cc2db0dd9471305e05a938f18ad6c7f1d3a3a32ac80b4710f508ef86099566ec1b081c28d308f2ff54c68fd55c700",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2FtAOgqIalyZ0-aJyl_JiEb1CkkbMLbDdlHEwXgWpOPGK1sfx06OjKsgLRxD1CO-GCZVm7BsIHCjTCPL_VMaP1VxwA"
+    },
+    {
+      "name": "altered seat",
+      "why": "the seat was changed after signing",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "ticket_hex": "01018f3a1122337044805566778899aabb010200000e106b49d23c0a68656c69756d686967680353616df65d35bafb09dd511bb11d5e25846885907fbb83f00621bb7acc27b6314f162106db2ce62c739d5b0d7229ae22ee7c7e6465dd7a33deaba05ef738875d39240a",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsBAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2Ft9l01uvsJ3VEbsR1eJYRohZB_u4PwBiG7eswntjFPFiEG2yzmLHOdWw1yKa4i7nx-ZGXdejPeq6Be9ziHXTkkCg"
+    },
+    {
+      "name": "altered signature",
+      "why": "one bit of the signature flipped",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d686967680353616df65d35bafb09dd511bb11d5e25846885907fbb83f00621bb7acc27b6314f162106db2ce62c739d5b0d7229ae22ee7c7e6465dd7a33deaba05ef738875d39240b",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2Ft9l01uvsJ3VEbsR1eJYRohZB_u4PwBiG7eswntjFPFiEG2yzmLHOdWw1yKa4i7nx-ZGXdejPeq6Be9ziHXTkkCw"
+    },
+    {
+      "name": "another key",
+      "why": "signed by a different private key",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d686967680353616de9863758c32cbc00f3d106077bb168194161c1897fd5057f23bb4f3d54695e872aa1ef5b0412153290f7496fee3da1970d40c3d6d5f568636f904c3957cd3309",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2Ft6YY3WMMsvADz0QYHe7FoGUFhwYl_1QV_I7tPPVRpXocqoe9bBBIVMpD3SW_uPaGXDUDD1tX1aGNvkEw5V80zCQ"
+    },
+    {
+      "name": "no prefix",
+      "why": "signed without the prefix in front",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d686967680353616d02ce370c2812253a4bc313ab6fc21e7c741d88063574c14d148087a0b29fa61108e6a222acc3c24412b24a13206822838dd7bd2d99c0f40d45abc7fb52a8030e",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2FtAs43DCgSJTpLwxOrb8IefHQdiAY1dMFNFICHoLKfphEI5qIirMPCRBKyShMgaCKDjde9LZnA9A1Fq8f7UqgDDg"
+    },
+    {
+      "name": "cut short",
+      "why": "the last byte is missing",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d686967680353616df65d35bafb09dd511bb11d5e25846885907fbb83f00621bb7acc27b6314f162106db2ce62c739d5b0d7229ae22ee7c7e6465dd7a33deaba05ef738875d3924",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2Ft9l01uvsJ3VEbsR1eJYRohZB_u4PwBiG7eswntjFPFiEG2yzmLHOdWw1yKa4i7nx-ZGXdejPeq6Be9ziHXTkk"
+    },
+    {
+      "name": "extra byte",
+      "why": "a byte after the signature",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0a68656c69756d686967680353616df65d35bafb09dd511bb11d5e25846885907fbb83f00621bb7acc27b6314f162106db2ce62c739d5b0d7229ae22ee7c7e6465dd7a33deaba05ef738875d39240a00",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2Ft9l01uvsJ3VEbsR1eJYRohZB_u4PwBiG7eswntjFPFiEG2yzmLHOdWw1yKa4i7nx-ZGXdejPeq6Be9ziHXTkkCgA"
+    },
+    {
+      "name": "empty",
+      "why": "nothing at all",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "ticket_hex": "",
+      "ticket_base64url": ""
+    },
+    {
+      "name": "wrong room",
+      "why": "genuine, but renews a connection in another room",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "already_connected_as": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "game": "heliumhigh"
+      },
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabc",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabc000200000e106b49d23c0a68656c69756d686967680353616dba8b670063627b4f288ec8e8225cbd4362530cb7794db2a4a15fd9c4ee625691285c6bbe792d82bebd766b2ca1aed9ba37a926038a2e6fe7ba4101c2bde5de02",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrwAAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2FtuotnAGNie08ojsjoIly9Q2JTDLd5TbKkoV_ZxO5iVpEoXGu-eS2Cvr12ayyhrtm6N6kmA4oub-e6QQHCveXeAg"
+    },
+    {
+      "name": "wrong seat",
+      "why": "genuine, but renews another seat's connection",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "already_connected_as": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "game": "heliumhigh"
+      },
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 1,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb010200000e106b49d23c0a68656c69756d686967680353616d42f4ace6320f2e2ebb0bfb51f0d6da1d81d4e8ee5fbd0cb754d8df59dbeb6da0a093df79a4e03c8d7f8d5824b4159ddf28e346572a306d68cf59b1e8dafcf405",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsBAgAADhBrSdI8CmhlbGl1bWhpZ2gDU2FtQvSs5jIPLi67C_tR8NbaHYHU6O5fvQy3VNjfWdvrbaCgk995pOA8jX-NWCS0FZ3fKONGVyowbWjPWbHo2vz0BQ"
+    },
+    {
+      "name": "wrong game",
+      "why": "genuine, but the room is another game",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "already_connected_as": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "game": "heliumhigh"
+      },
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "shedgolf",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000200000e106b49d23c0873686564676f6c660353616dbb534a3625fa48c33f8e40f9a93366a7e8e1194ae0fc980ed52713dea53a58318dfb85299505f570e239cf8d2fb20837db8cbd34e7487c823e30ca7034ff0305",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsAAgAADhBrSdI8CHNoZWRnb2xmA1NhbbtTSjYl-kjDP45A-akzZqfo4RlK4PyYDtUnE96lOlgxjfuFKZUF9XDiOc-NL7IIN9uMvTTnSHyCPjDKcDT_AwU"
+    },
+    {
+      "name": "wrong seat count",
+      "why": "genuine, but the room has 2 seats",
+      "expect": "bad_ticket",
+      "now": 1800000000,
+      "already_connected_as": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 2,
+        "game": "heliumhigh"
+      },
+      "fields": {
+        "room_hex": "018f3a1122337044805566778899aabb",
+        "seat": 0,
+        "seats": 4,
+        "keep": 3600,
+        "expires": 1800000060,
+        "game": "heliumhigh",
+        "nickname": "Sam"
+      },
+      "ticket_hex": "01018f3a1122337044805566778899aabb000400000e106b49d23c0a68656c69756d686967680353616d238267f17b15028964ee3cc6b777b892438e926be84083f37bd0ed193cea0ffb18a971ce1a0edf7fbe91037dfdd8ecc7d23a83a22ef7bdd8c9942462a097fc0a",
+      "ticket_base64url": "AQGPOhEiM3BEgFVmd4iZqrsABAAADhBrSdI8CmhlbGl1bWhpZ2gDU2FtI4Jn8XsVAolk7jzGt3e4kkOOkmvoQIPze9DtGTzqD_sYqXHOGg7ff76RA3392OzH0jqDoi73vdjJlCRioJf8Cg"
+    }
+  ]
+}

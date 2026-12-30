@@ -3,8 +3,11 @@ package admin
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
+	"strconv"
+	"time"
 
 	"gameshed/internal/account"
 	"gameshed/internal/audit"
@@ -369,7 +372,10 @@ func (p *Pages) changeSetting(v *visit) error {
 
 // --- Audit ---
 
-const changesShown = 100
+const (
+	changesShown = 100
+	runsShown    = 7
+)
 
 type changeView struct {
 	audit.Change
@@ -397,9 +403,36 @@ func (p *Pages) audit(v *visit) error {
 	if len(changes) == changesShown {
 		next = changes[len(changes)-1].ID.String()
 	}
+	var runs []runView
+	show := p.Runs != nil && before.IsZero() // on the newest page only
+	if show {
+		found, err := p.Runs.Recent(v.r.Context(), runsShown)
+		if err != nil {
+			return err
+		}
+		for _, r := range found {
+			x := runView{At: r.Started, Stopped: r.Finished == nil}
+			for _, name := range slices.Sorted(maps.Keys(r.Counts)) {
+				id := "admin.tidy." + name
+				if !messages.Has(id) {
+					id = "admin.tidy.rows" // a table without words of its own
+				}
+				x.Did = append(x.Did, messages.Text(id, map[string]string{"count": strconv.Itoa(r.Counts[name]), "what": name}))
+			}
+			runs = append(runs, x)
+		}
+	}
 	return p.draw(v, http.StatusOK, "audit", page{Data: struct {
 		Changes []changeView
 		All     bool
 		Next    string
-	}{out, all, next}})
+		Runs    []runView
+		Show    bool
+	}{out, all, next, runs, show}})
+}
+
+type runView struct {
+	At      time.Time
+	Stopped bool
+	Did     []string
 }

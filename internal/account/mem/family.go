@@ -49,7 +49,7 @@ func (s *Store) FamilyOf(_ context.Context, id ids.UUID) (account.Family, error)
 			continue
 		}
 		m := account.Member{Account: s.accounts[who], Owner: s.families[fid].owner == who}
-		m.Child = s.isChild(who)
+		m.Child, m.Grown = s.isChild(who), s.grown[who]
 		for _, x := range s.methods {
 			if x.AccountID == who && x.Username != "" {
 				m.Username = x.Username
@@ -89,6 +89,7 @@ func (s *Store) EndFamily(_ context.Context, id ids.UUID) error {
 	for who, in := range s.members {
 		if in == id {
 			delete(s.members, who)
+			delete(s.grown, who)
 		}
 	}
 	return nil
@@ -111,6 +112,7 @@ func (s *Store) EndMember(_ context.Context, id, who ids.UUID) error {
 		return account.ErrNotFound
 	}
 	delete(s.members, who)
+	delete(s.grown, who)
 	return nil
 }
 
@@ -144,7 +146,11 @@ func (s *Store) EndGuardian(_ context.Context, guardian, child ids.UUID) error {
 		return account.ErrNotFound
 	}
 	delete(s.guardians, pair{guardian, child})
-	if !s.isChild(child) {
+	hasChildLogin := false
+	for _, m := range s.methods {
+		hasChildLogin = hasChildLogin || m.AccountID == child && m.Username != ""
+	}
+	if hasChildLogin && !s.isChild(child) {
 		s.guardians[pair{guardian, child}] = account.Guardianship{Guardian: guardian, Child: child}
 		return errors.New("a child needs a guardian")
 	}

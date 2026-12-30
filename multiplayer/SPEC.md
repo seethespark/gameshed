@@ -52,10 +52,17 @@ All need a signed-in player, `collect_data` on, and the game's gate and `feature
 | `POST /play/rooms/{code}/ask` | Asks to join. The maker sees the nickname |
 | `GET /play/rooms/{code}` | The lobby: who is in, and who is asking if you made the room. The page asks every 2 seconds while a lobby is open |
 | `POST /play/rooms/{code}/let-in`, `/refuse` | The maker decides. A refused player can't ask again |
+| `POST /play/rooms/{code}/leave` | Gives up a seat, or stops waiting. The last to go ends the room |
+| `POST /play/rooms/{code}/finished` | A game was played to its end. How we know this works |
+| `GET /play/rooms` | The games you have a seat in, so that you can go back to one. `?game=` picks one kind |
 | `POST /play/rooms/{code}/ticket` | A ticket, for somebody let in. Also how a browser comes back after a break |
 
 - **The rule for under-13s** (`spec.md` §10) is checked when making a room, asking, letting in and at every ticket, in both
   directions. Somebody who may only play with family is told so without being told who is in the room.
+- **At a ticket** the rule looks only at the person asking. When a parent changes their mind, it is their child who leaves the game, not
+  the child's friends.
+- Requests and answers are JSON. An error has a `code` for the page and a `message` for the player. Nobody is told an account's id.
+- `game.json` says how many can play and `keep_hours`.
 - A room that doesn't exist, has ended or isn't yours to see is "not found".
 - **The link** is the game's own page with the code on the end: `/tacticalcommand/#room=K7QM2XWP`. After the `#`, so that it stays out
   of logs. Codes are 8 characters from 32 with no lookalikes (no `0`, `O`, `1` or `I`): 40 bits.

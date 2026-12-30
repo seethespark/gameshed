@@ -48,6 +48,13 @@ type Table struct {
 	// NoExtract withholds the table's log twin from the extract role: a log the warehouse has no
 	// business with, such as encrypted settings, whose ciphertext the log must keep for history.
 	NoExtract bool
+	// How long what is in it is kept (specs/deletion.md). Every table says one or the other.
+	//
+	// Gone is an SQL condition that picks the rows whose time is up, with $1 as the time now. The
+	// daily job deletes them.
+	Gone string
+	// Kept is why the daily job needs no condition of its own for this table.
+	Kept string
 }
 
 // Deletable reports whether the runtime role may delete from the table.
