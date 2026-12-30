@@ -107,3 +107,5 @@ don't open to the public until GS4 is accepted.**
   after it is dealt with.
 - **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
   Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
+- **2026-12-30** GS16 (PR 39) built by an agent, reviewed and merged with its table. With stars showing, shelves are taller and scroll from
+  three games. The order is read once a minute; if it can't be, the shelf keeps its default order.
