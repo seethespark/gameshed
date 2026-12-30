@@ -175,7 +175,7 @@ func TestSignInNeverSaysWhy(t *testing.T) {
 	}
 	_, err = w.SignIn(w.ctx, addr, "the wrong password here")
 	w.is("a wrong password", err, account.ErrWrong)
-	w.store.SetActive(a.ID, false)
+	w.is("SetActive", w.store.SetActive(w.ctx, a.ID, false), nil)
 	_, err = w.SignIn(w.ctx, addr, good)
 	w.is("an account that's switched off", err, account.ErrWrong)
 }
@@ -200,7 +200,7 @@ func TestSessionsLastNinetyDaysFromTheLastVisit(t *testing.T) {
 func TestSwitchingAnAccountOffEndsItsSessions(t *testing.T) {
 	w := newWorld(t)
 	a, ses := w.joined()
-	w.store.SetActive(a.ID, false)
+	w.is("SetActive", w.store.SetActive(w.ctx, a.ID, false), nil)
 	_, err := w.Who(w.ctx, ses)
 	w.is("Who", err, account.ErrSignedOut)
 }

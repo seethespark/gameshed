@@ -1,0 +1,10 @@
+{{define "content"}}
+<p>{{t "admin.passkey.why"}}</p>
+<form method="post" action="/admin/passkey" data-passkey="get" data-options="{{.Data.Options}}" data-failed="{{t "admin.passkey.failed"}}" data-missing="{{t "admin.passkey.missing"}}">
+<input type="hidden" name="answer">
+<button class="main">{{t "admin.passkey.go"}}</button>
+<p class="problem" role="alert" hidden></p>
+</form>
+<p><br><a href="/admin/passkey/add">{{t "admin.passkey.lost"}}</a></p>
+<script src="/admin/passkey.js"></script>
+{{end}}

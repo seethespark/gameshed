@@ -34,14 +34,14 @@ type Options struct {
 	Icons   fs.FS  // favicon.ico and favicon.svg
 	Privacy []byte
 	Cache   string
-	// Members serves the pages for joining and signing in. Nil means there are none.
-	Members Members
+	// Members serves the pages for joining, signing in and looking after the site.
+	Members []Pages
 	// Collecting reports whether anything about people may be collected. Nil means never.
 	Collecting func(context.Context) bool
 }
 
-// Members is the pages for joining and signing in, which exist only while collecting is allowed.
-type Members interface {
+// Pages are pages that hold something about people, so they exist only while collecting is allowed.
+type Pages interface {
 	http.Handler
 	Has(*http.Request) bool
 }
@@ -137,11 +137,13 @@ func New(o Options) http.Handler {
 	nothing := collectNothing(pages)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if o.Collecting != nil && o.Collecting(r.Context()) {
-			if o.Members != nil {
-				if o.Members.Has(r) {
-					o.Members.ServeHTTP(w, r)
+			for _, m := range o.Members {
+				if m.Has(r) {
+					m.ServeHTTP(w, r)
 					return
 				}
+			}
+			if len(o.Members) > 0 {
 				r = r.WithContext(context.WithValue(r.Context(), membersOpen{}, true))
 			}
 			pages.ServeHTTP(w, r)

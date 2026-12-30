@@ -10,6 +10,9 @@
 <p>{{t "members.account.family"}}</p>
 <p><a href="/family">{{t "members.account.family.go"}}</a></p>
 </section>
+{{- if .Admin}}
+<section><p><a href="/admin">{{t "members.account.admin"}}</a></p></section>
+{{- end}}
 <section>
 <form method="post" action="/sign-out"><button>{{t "members.account.sign_out"}}</button></form>
 </section>

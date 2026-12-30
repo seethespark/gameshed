@@ -1,0 +1,17 @@
+{{define "content"}}
+<p>{{if .Data.First}}{{t "admin.passkey-add.first"}}{{else}}{{t "admin.passkey-add.another"}}{{end}}</p>
+<form method="post" action="/admin/passkey/add" data-passkey="create" data-options="{{.Data.Options}}" data-failed="{{t "admin.passkey.failed"}}" data-missing="{{t "admin.passkey.missing"}}">
+<input type="hidden" name="answer">
+{{- if .Data.Code}}
+<label for="code">{{t "admin.passkey-add.code"}}</label>
+<p class="why" id="code-why">{{t "admin.passkey-add.code.why"}}</p>
+<input id="code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="code-why">
+{{- end}}
+<label for="label">{{t "admin.passkey-add.label"}}</label>
+<p class="why" id="label-why">{{t "admin.passkey-add.label.why"}}</p>
+<input id="label" name="label" value="{{.Data.Label}}" maxlength="60" required aria-describedby="label-why">
+<button class="main">{{t "admin.passkey-add.go"}}</button>
+<p class="problem" role="alert" hidden></p>
+</form>
+<script src="/admin/passkey.js"></script>
+{{end}}

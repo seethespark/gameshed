@@ -10,7 +10,7 @@ var Tables = []db.Table{
 	{Name: "tier", Class: db.Reference},
 	{Name: "account", Class: db.Entity},
 	{Name: "sign_in_method", Class: db.Entity, Secrets: []string{"secret_hash", "google_subject"}},
-	{Name: "session", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
+	{Name: "session", Class: db.Ephemeral, Secrets: []string{"token_hash", "passkey_challenge"}},
 	{Name: "sign_in_token", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
 	{Name: "sign_in_event", Class: db.Record},
 	{Name: "attempt_count", Class: db.Ephemeral},
@@ -18,6 +18,12 @@ var Tables = []db.Table{
 	{Name: "guardianship", Class: db.Entity},
 	{Name: "player_group", Class: db.Entity},
 	{Name: "player_group_membership", Class: db.Entity},
+	{Name: "permission", Class: db.Reference},
+	{Name: "role", Class: db.Entity},
+	{Name: "role_permission", Class: db.Link},
+	{Name: "account_role", Class: db.Link},
+	{Name: "passkey", Class: db.Entity, Secrets: []string{"credential_id", "public_key"}},
+	{Name: "recovery_code", Class: db.Ephemeral, Secrets: []string{"code_hash"}},
 	{Name: "player_group_invitation", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
 }
 

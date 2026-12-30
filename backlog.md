@@ -34,9 +34,9 @@ Built to `specs/families.md`. **To check:** on your own machine with collecting 
 A parent gives the young person's email; they open a link and choose a password, and the login becomes their own (`spec.md` §3). Needs its own short-lived record of the pending address, never an unconfirmed sign-in method, or anyone joining with that address could take the login over.
 
 ### GS9 Roles, passkeys and the admin area
-**Status:** todo · **Size:** L · **Plan:** stage 2 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 2 · **For:** person
 
-Roles, starting from `plinth`'s `rbac`, with an allow and deny test for every route; the bootstrap command; passkeys required for administrators, and again after 12 hours; the `/admin` frame with Accounts, Roles, Settings and Audit.
+Built to `specs/admin.md`. **To check:** on your own machine, join, run `go run ./cmd/gameshed-admin make-admin`, add a passkey on a real device, and look round `/admin`.
 
 ### GS10 Tiers and gates
 **Status:** todo · **Size:** M · **Plan:** stage 3 · **Waiting:** GS9 · **For:** agent.claude.opus
@@ -134,7 +134,7 @@ First make the simulation handle several players, with no change to the solo gam
 Racing to a duck; sharing the lights. Moth needs levels designed for two.
 
 ### GS27 Tactical Command: saved games and difficulty
-**Status:** todo · **Size:** M · **Plan:** stage 6 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 6 · **For:** person
 
 Carry on where you left off, and three levels that change how well the AI plays, not its rules.
 
@@ -159,7 +159,7 @@ As GS28.
 As GS28, with five powers.
 
 ### GS32 Helium High: characters
-**Status:** todo · **Size:** M · **Plan:** stage 6 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 6 · **For:** person
 
 Four to choose from, each flying differently, none simply better. Proved with the balance bots.
 

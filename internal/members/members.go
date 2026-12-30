@@ -17,7 +17,9 @@ import (
 	"time"
 
 	"gameshed/internal/account"
+	"gameshed/internal/actor"
 	"gameshed/internal/code"
+	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/messages"
@@ -51,6 +53,8 @@ type Pages struct {
 	// Address is this site's own, for a link somebody passes on themselves. It comes from the
 	// settings, never from the request.
 	Address func(context.Context) (string, error)
+	// HasAdmin reports whether somebody has any administrator's page to go to. Optional.
+	HasAdmin func(ctx context.Context, account ids.UUID) bool
 	// Settle is the least time joining and asking for a new password take, so that how long the
 	// answer took doesn't say whether an email was sent.
 	Settle time.Duration
@@ -134,6 +138,7 @@ type view struct {
 	Min, Max int
 
 	Family   *familyView // on the family page
+	Admin    bool        // whether they have an administrator's page to go to
 	Children int         // who would go with a deleted account
 	Friends  bool        // whether a child may play with them
 	Shown    []shown     // on the page that shows something once
@@ -178,7 +183,7 @@ var expected = map[string]bool{}
 func init() {
 	for _, e := range []*code.Error{account.ErrWrong, account.ErrUnconfirmed, account.ErrLink, account.ErrEmail,
 		password.ErrTooShort, password.ErrKnown, nickname.ErrShape, nickname.ErrBlocked,
-		account.ErrUsername, account.ErrUsernameTaken, account.ErrDeclare, account.ErrFull, account.ErrTwoAdults, account.ErrInFamily, account.ErrOwnLink} {
+		account.ErrLastAdmin, account.ErrUsername, account.ErrUsernameTaken, account.ErrDeclare, account.ErrFull, account.ErrTwoAdults, account.ErrInFamily, account.ErrOwnLink} {
 		expected[e.Code] = true
 	}
 }
@@ -384,6 +389,16 @@ func (p *Pages) session(r *http.Request) string {
 	return c.Value
 }
 
+// Who is somebody signed in, and their session, for pages elsewhere. ok is false for a visitor.
+func (p *Pages) Who(r *http.Request) (a account.Account, session string, ok bool, err error) {
+	session = p.session(r)
+	a, err = p.Accounts.Who(r.Context(), session)
+	if errors.Is(err, account.ErrSignedOut) {
+		return a, "", false, nil
+	}
+	return a, session, err == nil, err
+}
+
 func (p *Pages) signedIn(h func(http.ResponseWriter, *http.Request, account.Account)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		session := p.session(r)
@@ -395,8 +410,8 @@ func (p *Pages) signedIn(h func(http.ResponseWriter, *http.Request, account.Acco
 			p.failed(w, err)
 			return
 		}
-		p.setCookie(w, session) // so the browser keeps it for another 90 days too
-		h(w, r, a)
+		p.setCookie(w, session)                               // so the browser keeps it for another 90 days too
+		h(w, r.WithContext(actor.With(r.Context(), a.ID)), a) // the log says who made each change
 	}
 }
 
@@ -414,6 +429,7 @@ func (p *Pages) adult(h func(http.ResponseWriter, *http.Request, account.Account
 // accountView is the account page as it stands.
 func (p *Pages) accountView(ctx context.Context, a account.Account) (v view, err error) {
 	v.Nickname = a.Nickname
+	v.Admin = p.HasAdmin != nil && p.HasAdmin(ctx, a.ID)
 	f, err := p.Accounts.Family(ctx, a.ID)
 	if errors.Is(err, account.ErrNotFound) {
 		return v, nil
