@@ -3,7 +3,8 @@
 **An AI agent drafted these on 30 December 2026. It is not a lawyer and this is not legal advice.** Nothing is signed.
 
 **In short:** the Act very probably applies once accounts open, not only once multiplayer does. Children are likely to use
-the site. Every risk is rated low or negligible. The work left is mainly a way to report, published terms and a process.
+the site. Every risk is rated low or negligible,
+but **grooming is low only if nickname changes stop reaching rooms** (change 4). The work left is mainly a way to report, published terms and a process.
 
 ## Read, in this order
 
@@ -18,7 +19,7 @@ the site. Every risk is rated low or negligible. The work left is mainly a way t
 
 - That it applies from the day accounts open.
 - The report email address, and the times for answering.
-- Which recommended changes to make, and whether "low" for grooming stands without changes 4 and 5.
+- Which recommended changes to make, and change 4 before multiplayer, or record grooming as medium.
 - Cover when you are away.
 - Whether to register now with the National Crime Agency's reporting portal.
 

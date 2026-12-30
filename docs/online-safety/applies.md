@@ -42,7 +42,7 @@ user. How much of the service that is makes no difference, and it is enough that
 
 - "Content" covers anything communicated by means of an internet service, publicly or privately [L5].
 - A nickname is chosen by a user and seen by others. A game move is made by a user and seen by others.
-- A user name is the Act's own kind of example of "identifying content" [L5]. Identifying content is left out of the
+- A user name is one of the Act's own examples of "identifying content" [L5]. Identifying content is left out of the
   regulated kind only when it goes with email, text messages, one-to-one live voice or comments on the provider's
   content [L4]. Ours goes with none of those, so it counts.
 - Ofcom's page for games counts users creating or changing profiles, avatars, objects or environments that others may

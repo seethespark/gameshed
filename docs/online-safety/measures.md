@@ -66,7 +66,7 @@ A user control to remove somebody from a room is not required. It is recommended
 | Regard to free expression and privacy when deciding measures [L12] | **Done here** | Measures act on names and accounts only. Nothing reads private messages, as there are none. Reports hold as little as they can |
 | Report child abuse content to the National Crime Agency [L18] | **Gap** | See below |
 | Records and review [L13] | **Drafted** | See below |
-| Intimate image takedown within 48 hours, now in section 10 [L7] | Covered by a line in the terms | No pictures can be shared. Commencement not checked |
+| Intimate image takedown within 48 hours, now in section 10 [L7] | Covered by a line in the terms | No pictures can be shared. Shown as in force from 29 June 2026 [L7] |
 
 ## The process (proposed)
 
@@ -105,7 +105,7 @@ sooner** (rooms after 30 days; accounts on request), so a way to hold it is need
    it past the 30-day room deletion, privately.
 3. **Treat these papers, the terms and reporting as needed before accounts open,** not only before multiplayer (GS35,
    GS36). Family pages already show nicknames between accounts.
-4. **Stop nicknames being a message channel:** freeze the name for the life of a room, limit changes (say 3 a day), refuse
+4. **Stop nicknames being a message channel** (the illegal content assessment's low rating for grooming depends on it): freeze the name for the life of a room, limit changes (say 3 a day), refuse
    long runs of digits, and lock a name after an administrator resets it.
 5. **Let the maker remove somebody already in** the room, and not let them back.
 6. **Duck Face together (GS26):** never show another player's table or picture; show only the judge's verdict. If pictures

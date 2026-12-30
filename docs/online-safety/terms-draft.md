@@ -46,8 +46,8 @@ possible. If anybody reports an intimate image of themselves, we will remove it 
 else is checked automatically. It can be wrong both ways.
 
 **What we may do.** Reset your nickname, stop your account, or close a game or playing together. We **ban anybody** who
-shares, makes, receives or views child sexual abuse content, and try to stop them coming back. A child who was groomed
-into sharing a picture of themselves will not be treated as an offender.
+shares, makes, receives or views child sexual abuse content, and try to stop them coming back. We treat children differently: for
+example, we may not ban a child who was groomed into sharing a picture of themselves.
 
 **Your rights.** If we remove your content, or suspend or ban you, in a way that breaks these terms, you can bring a claim
 against us for breach of contract.

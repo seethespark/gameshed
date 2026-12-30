@@ -51,7 +51,7 @@ game sending hidden bytes to people already in the room.
 | # | Kind | Level | Reason |
 |---|---|---|---|
 | 1 | Terrorism | **Low** | A nickname could name or praise a group. Seen by at most a room. The filter does not look for this |
-| 2a | Grooming | **Low** | See below. The most serious harm |
+| 2a | Grooming | **Low, with a condition** | See below. The most serious harm |
 | 2b | Child abuse images | **Negligible** | No way to upload or send pictures. Route (d) would need two people who had each altered the game |
 | 2c | Links to child abuse images | **Low** | A nickname is text and may contain dots, though not `/` or `:`, and is never a link. Ofcom's "negligible" for this assumes no text can be shared [O4] |
 | 3 | Hate | **Low** | An English word list only. Slurs in other languages, joined words and coded terms get through |
@@ -84,15 +84,26 @@ address and they cannot change their nickname.
 - So can an under-13 whose parents have agreed, or one who said they were 13 or over.
 - A nickname can hold a phone number or an account name elsewhere. This was checked: the filter accepts both.
 - An adult can change their nickname at any time, with no limit found in the code. The lobby shows the current one and
-  refreshes every 2 seconds, so **it can be used as a slow, 24-character message channel**, including by somebody only
+  is designed to ask again every 2 seconds, so **it can be used as a slow, 24-character message channel**, including by somebody only
   waiting to be let in.
 - Nicknames need not be unique, so somebody can copy a friend's.
 
-**Level: low, with less margin than the word suggests.** Ofcom's grooming table gives medium or high, without evidence
-of grooming, where children can access the service **and one-to-one messaging is enabled** [O4]. We have no messaging.
-Negligible is only for services children cannot access. Its wording for low expects few or no risk factors, and we have
-three or four. Changes 1 and 2 in [`measures.md`](measures.md) would make "low" much safer. **If nickname changes are
-left unlimited, consider recording this as medium.**
+**Level: low, on condition that nickname changes are stopped from reaching a room (change 4 in
+[`measures.md`](measures.md)). Without that change, record it as medium.**
+
+Ofcom's grooming table [O4], for a service children can access, gives:
+
+- **Medium** where grooming has happened, or users can communicate one-to-one with children **and** there are several
+  risk factors.
+- **Low** where comprehensive systems make grooming very unlikely, or there is no evidence of it and few or no risk
+  factors.
+- **Negligible** only where children cannot access the service.
+
+We have no messaging and no evidence. But a nickname changed again and again, between a maker and one person asking to
+join, is a thin form of one-to-one communication. Freeze the name and it is gone. Gaming is one of our risk factors;
+child users and profiles also point to grooming in Ofcom's general table. Whether that is "few" or "several" is a
+judgement. A level of medium would make this a service with one specific risk, and more measures would then apply
+(for example complaint timeframes, ICU D4) [O3, O5].
 
 ### Impact and who is affected
 
@@ -101,7 +112,7 @@ rare. Harm from a rude name is usually slight and short.
 
 ## Step 3: measures
 
-**Result: low risk for every kind, so a "low-risk service"** [O3]. The Codes' measures for all services still apply.
+**Result: low or negligible for every kind, so a "low-risk service"** [O3], if the grooming condition is met. The Codes' measures for all services still apply.
 They are tabled in [`measures.md`](measures.md).
 
 **Already designed**
@@ -111,9 +122,9 @@ They are tabled in [`measures.md`](measures.md).
 | No chat, free-text messages, public profiles or friend search | Design rule |
 | Blocked-word list for nicknames; administrators can reset one and stop an account | Built (GS6, GS9) |
 | Rooms never listed; the maker lets each person in; refused people cannot ask again | Built (GS20), unused until GS22 |
-| Under-13 family-only rule, checked at every step and both directions | Built (GS8, GS20) |
+| Under-13 family-only rule, checked on making, asking, letting in and at every ticket | Built (GS8, GS20) |
 | Limits on making, asking and joining rooms | Built (GS20) |
-| A change of mind or a stopped account reaches a game in progress within 15 minutes | Designed (GS22); immediate effect is not |
+| A parent's change of mind or a stopped account reaches a game in progress within 15 minutes, not at once | Designed; needs GS22 |
 | The whole multiplayer feature can be closed | Built (GS10) |
 | "Something's wrong" button | **Planned, not built** (GS37) |
 
