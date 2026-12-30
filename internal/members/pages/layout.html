@@ -47,6 +47,9 @@
   form + form { margin-top: .75rem; }
   section.child:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
   .also { margin: 1.25rem 0 0; }
+  .or { margin: 1rem 0 .5rem; text-align: center; }
+  a.button { display: flex; align-items: center; justify-content: center; min-height: 3rem; margin: 0 0 1rem; padding: .625rem 1rem; font-weight: bold; text-align: center; color: #2b1710; background: #fffaf0; border: 3px solid #2b1710; border-radius: .375rem; text-decoration: none; }
+  a.button:hover { background: #fff; }
   section { margin: 1.75rem 0 0; padding: 1.5rem 0 0; border-top: 2px dashed #b79c78; }
   summary { min-height: 2.75rem; padding: .5rem 0; font-weight: bold; cursor: pointer; }
 </style>
@@ -69,4 +72,12 @@
 <label for="password">{{t "members.new_password"}}</label>
 <p class="why" id="password-why">{{t "members.new_password.why"}}</p>
 <input id="password" name="password" type="password" autocomplete="new-password" minlength="{{.Min}}" required aria-describedby="password-why">
+{{end}}
+{{define "google-way"}}
+<p class="or">{{t "members.google.or"}}</p>
+<a class="button" href="/google">{{t "members.google.go"}}</a>
+{{end}}
+{{define "google-check"}}
+<p>{{t "members.google.check"}}</p>
+<a class="button" href="/google?for=confirm{{if .}}&amp;back={{.}}{{end}}">{{t "members.google.check.go"}}</a>
 {{end}}

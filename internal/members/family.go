@@ -82,7 +82,10 @@ func (p *Pages) familyView(ctx context.Context, a account.Account) (*familyView,
 
 func (p *Pages) drawFamily(w http.ResponseWriter, r *http.Request, a account.Account, status int, v view) {
 	var err error
-	if v.Family, err = p.familyView(r.Context(), a); err != nil {
+	if err = p.ways(r.Context(), a.ID, &v); err == nil {
+		v.Family, err = p.familyView(r.Context(), a)
+	}
+	if err != nil {
 		p.failed(w, err)
 		return
 	}
@@ -92,7 +95,7 @@ func (p *Pages) drawFamily(w http.ResponseWriter, r *http.Request, a account.Acc
 func (p *Pages) family(w http.ResponseWriter, r *http.Request, a account.Account) {
 	var v view
 	switch d := r.URL.Query().Get("done"); d {
-	case "nickname", "sign-out", "friends", "delete", "join", "remove", "leave":
+	case "nickname", "sign-out", "friends", "delete", "join", "remove", "leave", "checked":
 		v.Done = words("members.family.done." + d)
 	}
 	p.drawFamily(w, r, a, http.StatusOK, v)

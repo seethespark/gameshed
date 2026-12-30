@@ -18,6 +18,7 @@ import (
 
 	"gameshed/internal/account"
 	"gameshed/internal/code"
+	"gameshed/internal/google"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/messages"
@@ -51,6 +52,11 @@ type Pages struct {
 	// Address is this site's own, for a link somebody passes on themselves. It comes from the
 	// settings, never from the request.
 	Address func(context.Context) (string, error)
+	// Google is signing in with it, offered while GoogleConfig says both settings are set. Key,
+	// of 32 bytes, encrypts what a sign-in remembers.
+	Google       *google.Provider
+	GoogleConfig func(context.Context) (google.Config, bool)
+	Key          []byte
 	// Settle is the least time joining and asking for a new password take, so that how long the
 	// answer took doesn't say whether an email was sent.
 	Settle time.Duration
@@ -65,7 +71,7 @@ type Pages struct {
 func New(p Pages) *Pages {
 	p.layout = map[string]*template.Template{}
 	funcs := template.FuncMap{"t": func(id string) string { return messages.Text(id, nil) }}
-	for _, name := range []string{"join", "note", "confirm", "sign-in", "forgot", "reset", "account", "child", "family", "once", "family-join"} {
+	for _, name := range []string{"join", "note", "confirm", "sign-in", "forgot", "reset", "account", "child", "family", "once", "family-join", "google-link", "google-join"} {
 		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
 	}
 	p.mux, p.paths = http.NewServeMux(), map[string]bool{}
@@ -95,6 +101,13 @@ func New(p Pages) *Pages {
 		"POST /family/leave":                p.adult(p.leave),
 		"GET /family/join":                  p.openInvitation,
 		"POST /family/join":                 p.adult(p.acceptInvitation),
+		"GET /google":                       p.withGoogle(p.startGoogle),
+		"GET /google/callback":              p.withGoogle(p.fromGoogle),
+		"GET /google/finish":                p.withGoogle(p.finishGoogle),
+		"POST /google/link":                 p.withGoogle(p.linkGoogle),
+		"POST /google/join":                 p.withGoogle(p.joinWithGoogle),
+		"POST /account/google/disconnect":   p.withGoogle(p.adult(p.disconnectGoogle)),
+		"POST /account/password/add":        p.withGoogle(p.adult(p.addPassword)),
 	} {
 		p.mux.HandleFunc(route, h)
 		_, path, _ := strings.Cut(route, " ")
@@ -137,6 +150,11 @@ type view struct {
 	Children int         // who would go with a deleted account
 	Friends  bool        // whether a child may play with them
 	Shown    []shown     // on the page that shows something once
+
+	GoogleOn   bool // offer it
+	HasGoogle  bool // this account uses it
+	NoPassword bool // and has no password, so don't ask for one
+	Check      bool // and must sign in with Google again before a change that would have
 }
 
 func (p *Pages) render(w http.ResponseWriter, status int, page string, v view) {
@@ -178,13 +196,16 @@ var expected = map[string]bool{}
 func init() {
 	for _, e := range []*code.Error{account.ErrWrong, account.ErrUnconfirmed, account.ErrLink, account.ErrEmail,
 		password.ErrTooShort, password.ErrKnown, nickname.ErrShape, nickname.ErrBlocked,
-		account.ErrUsername, account.ErrUsernameTaken, account.ErrDeclare, account.ErrFull, account.ErrTwoAdults, account.ErrInFamily, account.ErrOwnLink} {
+		account.ErrUsername, account.ErrUsernameTaken, account.ErrDeclare, account.ErrFull, account.ErrTwoAdults, account.ErrInFamily, account.ErrOwnLink,
+		account.ErrCheckGoogle, account.ErrOtherGoogle, account.ErrGoogleTaken, account.ErrHasGoogle, account.ErrHasPassword, account.ErrOnlyWayIn, account.ErrTaken, google.ErrFailed} {
 		expected[e.Code] = true
 	}
 }
 
 func (p *Pages) show(page string) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) { p.render(w, http.StatusOK, page, view{}) }
+	return func(w http.ResponseWriter, r *http.Request) {
+		p.render(w, http.StatusOK, page, view{GoogleOn: p.googleOn(r.Context())})
+	}
 }
 
 // from is who is asking, for limits only. It is never stored except as a keyed hash.
@@ -230,7 +251,7 @@ func (p *Pages) settle(ctx context.Context, start time.Time) {
 }
 
 func (p *Pages) join(w http.ResponseWriter, r *http.Request) {
-	v := view{Email: r.PostFormValue("email"), Nickname: r.PostFormValue("nickname")}
+	v := view{Email: r.PostFormValue("email"), Nickname: r.PostFormValue("nickname"), GoogleOn: p.googleOn(r.Context())}
 	switch r.PostFormValue("age") {
 	case "over":
 		v.Over13 = true
@@ -313,7 +334,7 @@ func (p *Pages) withLink(w http.ResponseWriter, r *http.Request, page string, do
 }
 
 func (p *Pages) signIn(w http.ResponseWriter, r *http.Request) {
-	v := view{Email: r.PostFormValue("who")}
+	v := view{Email: r.PostFormValue("who"), GoogleOn: p.googleOn(r.Context())}
 	who, err := account.CleanWho(v.Email)
 	if err != nil {
 		who = "malformed"
@@ -396,7 +417,7 @@ func (p *Pages) signedIn(h func(http.ResponseWriter, *http.Request, account.Acco
 			return
 		}
 		p.setCookie(w, session) // so the browser keeps it for another 90 days too
-		h(w, r, a)
+		h(w, r.WithContext(account.WithSession(r.Context(), session)), a)
 	}
 }
 
@@ -414,6 +435,9 @@ func (p *Pages) adult(h func(http.ResponseWriter, *http.Request, account.Account
 // accountView is the account page as it stands.
 func (p *Pages) accountView(ctx context.Context, a account.Account) (v view, err error) {
 	v.Nickname = a.Nickname
+	if err := p.ways(ctx, a.ID, &v); err != nil {
+		return v, err
+	}
 	f, err := p.Accounts.Family(ctx, a.ID)
 	if errors.Is(err, account.ErrNotFound) {
 		return v, nil
@@ -439,7 +463,7 @@ func (p *Pages) account(w http.ResponseWriter, r *http.Request, a account.Accoun
 		return
 	}
 	switch d := r.URL.Query().Get("done"); d {
-	case "confirm", "reset", "nickname", "password":
+	case "confirm", "reset", "nickname", "password", "google", "joined", "checked", "disconnected", "password_added":
 		v.Done = messages.Text("members.done."+d, nil)
 	}
 	p.render(w, http.StatusOK, "account", v)
@@ -448,6 +472,10 @@ func (p *Pages) account(w http.ResponseWriter, r *http.Request, a account.Accoun
 // changed shows the account page again, with what happened.
 func (p *Pages) changed(w http.ResponseWriter, r *http.Request, a account.Account, done string, err error) {
 	if err != nil {
+		if errors.Is(err, account.ErrNotFound) {
+			p.note(w, http.StatusNotFound, "members.not_here")
+			return
+		}
 		status, words := problem(err)
 		if errors.Is(err, account.ErrWrong) {
 			words = messages.Text("members.account.wrong", nil)

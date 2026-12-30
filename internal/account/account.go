@@ -62,6 +62,8 @@ const (
 	MailConfirm = "confirm_address"
 	MailAlready = "already_joined"
 	MailReset   = "reset_password"
+	// MailUsesGoogle answers a forgotten password for an account that hasn't got one.
+	MailUsesGoogle = "uses_google"
 )
 
 // Service is everything a player can do to their account.
@@ -112,6 +114,13 @@ func (s *Service) Join(ctx context.Context, email, pass, nick string) error {
 	}
 	now := s.Now()
 	m, err := s.Store.MethodByEmail(ctx, email)
+	if errors.Is(err, ErrNotFound) {
+		if g, gerr := s.Store.GoogleByEmail(ctx, email); gerr == nil {
+			return s.Mail.Send(ctx, MailAlready, email, g.AccountID, "/sign-in")
+		} else if !errors.Is(gerr, ErrNotFound) {
+			return gerr
+		}
+	}
 	switch {
 	case errors.Is(err, ErrNotFound):
 		a := Account{ID: ids.NewAt(now, rand.Reader), Nickname: nick, Active: true, LastUsedOn: day(now)}
@@ -333,7 +342,13 @@ func (s *Service) Forgot(ctx context.Context, email string) error {
 	}
 	m, err := s.Store.MethodByEmail(ctx, email)
 	if errors.Is(err, ErrNotFound) {
-		return nil
+		g, err := s.Store.GoogleByEmail(ctx, email)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		return s.Mail.Send(ctx, MailUsesGoogle, email, g.AccountID, "/sign-in")
 	} else if err != nil {
 		return err
 	}
@@ -366,6 +381,14 @@ func (s *Service) ResetPassword(ctx context.Context, link, pass string) (session
 				return err
 			}
 		}
+		// Somebody taking their account back shouldn't leave anybody else's Google on it.
+		if g, err := s.Store.GoogleOf(ctx, m.AccountID); err == nil && g.Email != m.Email {
+			if err := s.endGoogle(ctx, m.AccountID); err != nil {
+				return err
+			}
+		} else if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
 		session, err = s.newPassword(ctx, m, hash, "password_reset")
 		return err
 	})
@@ -390,8 +413,11 @@ func (s *Service) newPassword(ctx context.Context, m Method, hash, event string)
 }
 
 // ChangePassword takes the current password as well, because a signed-in browser doesn't prove who
-// is sitting at it.
+// is sitting at it. An account with no password gets one with AddPassword.
 func (s *Service) ChangePassword(ctx context.Context, id ids.UUID, current, next string) (session string, err error) {
+	if _, err := s.Store.MethodOf(ctx, id); err != nil {
+		return "", err
+	}
 	m, err := s.prove(ctx, id, current)
 	if err != nil {
 		return "", err
@@ -437,10 +463,14 @@ func (s *Service) Delete(ctx context.Context, id ids.UUID, pass string) error {
 	})
 }
 
-// prove checks the password of somebody already signed in. A child has none of these powers.
+// prove checks that whoever is asking is the account's owner, not just somebody at their signed-in
+// browser. An account with a password types it. One with only Google must have signed in with
+// Google in the last GoogleFresh. A child has none of these powers.
 func (s *Service) prove(ctx context.Context, id ids.UUID, pass string) (Method, error) {
 	m, err := s.Store.MethodOf(ctx, id)
-	if err != nil {
+	if errors.Is(err, ErrNotFound) {
+		return s.fresh(ctx, id)
+	} else if err != nil {
 		return Method{}, err
 	}
 	if m.Username != "" {

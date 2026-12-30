@@ -16,14 +16,16 @@ type Account struct {
 	Child      bool      // somebody looks after it
 }
 
-// Method is a way of signing in: an email address and password, or a child's username and passphrase.
+// Method is a way of signing in: an email address and password, a child's username and passphrase,
+// or a Google account.
 type Method struct {
 	ID         ids.UUID
 	AccountID  ids.UUID
 	Email      string // empty for a child
 	Username   string // empty for everyone else
 	VerifiedAt *time.Time
-	SecretHash string
+	SecretHash string // empty for Google
+	Subject    string // Google's own identifier, for Google alone
 }
 
 // Session is one signed-in browser. Only the cookie's hash is known.
@@ -68,10 +70,20 @@ type Store interface {
 	// in any family, and is refused if that would leave a child with nobody.
 	Erase(ctx context.Context, id ids.UUID, at time.Time) error
 
+	// AddMethod adds another way into an account. It is ErrTaken if the address already has a
+	// password, or the Google account is already somebody's.
+	AddMethod(ctx context.Context, m Method) error
+	// The first four find passwords and passphrases, never Google.
 	MethodByEmail(ctx context.Context, email string) (Method, error)
 	MethodByUsername(ctx context.Context, username string) (Method, error)
 	MethodOf(ctx context.Context, account ids.UUID) (Method, error)
 	Method(ctx context.Context, id ids.UUID) (Method, error)
+	MethodByGoogle(ctx context.Context, subject string) (Method, error)
+	GoogleOf(ctx context.Context, account ids.UUID) (Method, error)
+	// GoogleByEmail is any Google sign-in that came with this address.
+	GoogleByEmail(ctx context.Context, email string) (Method, error)
+	// EndGoogle removes Google from an account, and everything personal about it.
+	EndGoogle(ctx context.Context, account ids.UUID) error
 	// SetSecret changes a password.
 	SetSecret(ctx context.Context, method ids.UUID, hash string) error
 	SetVerified(ctx context.Context, method ids.UUID, at time.Time) error

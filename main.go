@@ -27,6 +27,7 @@ import (
 	"gameshed/internal/account"
 	accounts "gameshed/internal/account/pg"
 	"gameshed/internal/collect"
+	"gameshed/internal/google"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/members"
@@ -128,6 +129,10 @@ func connect(ctx context.Context, hosted bool) (*database, error) {
 	if err != nil {
 		return nil, err // can't happen: Open has just read the same key
 	}
+	flowKey, err := env.FlowKey()
+	if err != nil {
+		return nil, err
+	}
 	sender := &mail.Sender{Settings: live, Record: mail.Recorder(pool), Development: env.Development()}
 	return &database{
 		gate: collect.NewGate(live, ready),
@@ -137,7 +142,16 @@ func connect(ctx context.Context, hosted bool) (*database, error) {
 			Secure:      hosted,
 			BehindProxy: hosted,
 			Address:     sender.Address,
-			Settle:      1500 * time.Millisecond,
+			Google:      &google.Provider{},
+			GoogleConfig: func(ctx context.Context) (google.Config, bool) {
+				s, err := live.Snapshot(ctx)
+				if err != nil {
+					return google.Config{}, false
+				}
+				return google.FromSettings(s)
+			},
+			Key:    flowKey,
+			Settle: 1500 * time.Millisecond,
 		}),
 	}, nil
 }

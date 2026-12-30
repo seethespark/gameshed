@@ -51,7 +51,7 @@ func (s *Store) FamilyOf(_ context.Context, id ids.UUID) (account.Family, error)
 		m := account.Member{Account: s.accounts[who], Owner: s.families[fid].owner == who}
 		m.Child = s.isChild(who)
 		for _, x := range s.methods {
-			if x.AccountID == who {
+			if x.AccountID == who && x.Username != "" {
 				m.Username = x.Username
 			}
 		}
@@ -187,7 +187,8 @@ func (s *Store) Held(ctx context.Context, id ids.UUID) (account.Held, error) {
 		return account.Held{}, err
 	}
 	m, _ := s.MethodOf(ctx, id)
-	h := account.Held{Nickname: a.Nickname, Email: m.Email, Username: m.Username, JoinedAt: id.Time(), LastUsed: a.LastUsedOn.Format(time.DateOnly)}
+	g, _ := s.GoogleOf(ctx, id)
+	h := account.Held{Nickname: a.Nickname, Email: cmp.Or(m.Email, g.Email), Username: m.Username, Google: g.Subject, JoinedAt: id.Time(), LastUsed: a.LastUsedOn.Format(time.DateOnly)}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.sessions {

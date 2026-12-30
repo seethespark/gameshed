@@ -49,15 +49,52 @@ func (s *Store) Create(ctx context.Context, a account.Account, m account.Method)
 			VALUES ($1, $2, (SELECT tier_id FROM tier WHERE name = 'free'), $3, $4)`, a.ID, a.Nickname, a.Active, a.LastUsedOn); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO sign_in_method (sign_in_method_id, account_id, kind, email, username, email_verified_at, secret_hash)
-			VALUES ($1, $2, CASE WHEN $4 = '' THEN 'password' ELSE 'child' END, nullif($3, ''), nullif($4, ''), $5, $6)`,
-			m.ID, m.AccountID, m.Email, m.Username, m.VerifiedAt, m.SecretHash)
-		return err
+		return insert(ctx, tx, m)
 	})
-	if c := db.Constraint(err); c == "sign_in_method_email_uq" || c == "sign_in_method_username_uq" {
+	return taken(err)
+}
+
+func insert(ctx context.Context, tx pgx.Tx, m account.Method) error {
+	_, err := tx.Exec(ctx, `INSERT INTO sign_in_method (sign_in_method_id, account_id, kind, email, username, email_verified_at, secret_hash, google_subject)
+		VALUES ($1, $2, CASE WHEN $7 <> '' THEN 'google' WHEN $4 <> '' THEN 'child' ELSE 'password' END,
+		        nullif($3, ''), nullif($4, ''), $5, nullif($6, ''), nullif($7, ''))`,
+		m.ID, m.AccountID, m.Email, m.Username, m.VerifiedAt, m.SecretHash, m.Subject)
+	return err
+}
+
+// taken turns a broken unique index into ErrTaken.
+func taken(err error) error {
+	switch db.Constraint(err) {
+	case "sign_in_method_email_uq", "sign_in_method_username_uq", "sign_in_method_google_subject_uq":
 		return account.ErrTaken
 	}
 	return err
+}
+
+func (s *Store) AddMethod(ctx context.Context, m account.Method) error {
+	return taken(db.Run(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error { return insert(ctx, tx, m) }))
+}
+
+const google = `SELECT sign_in_method_id, account_id, email, email_verified_at, google_subject
+	FROM sign_in_method WHERE kind = 'google' AND deleted_at IS NULL AND `
+
+func (s *Store) google(ctx context.Context, where string, arg any) (m account.Method, err error) {
+	err = db.Q(ctx, s.pool).QueryRow(ctx, google+where+` ORDER BY sign_in_method_id LIMIT 1`, arg).Scan(&m.ID, &m.AccountID, &m.Email, &m.VerifiedAt, &m.Subject)
+	return m, found(err)
+}
+
+func (s *Store) MethodByGoogle(ctx context.Context, subject string) (account.Method, error) {
+	return s.google(ctx, `google_subject = $1`, subject)
+}
+func (s *Store) GoogleOf(ctx context.Context, id ids.UUID) (account.Method, error) {
+	return s.google(ctx, `account_id = $1`, id)
+}
+func (s *Store) GoogleByEmail(ctx context.Context, email string) (account.Method, error) {
+	return s.google(ctx, `email = $1`, email)
+}
+func (s *Store) EndGoogle(ctx context.Context, id ids.UUID) error {
+	return s.exec(ctx, true, `UPDATE sign_in_method SET email = NULL, email_verified_at = NULL, google_subject = NULL, deleted_at = now()
+		WHERE account_id = $1 AND kind = 'google' AND deleted_at IS NULL`, id)
 }
 
 func (s *Store) Account(ctx context.Context, id ids.UUID) (a account.Account, err error) {

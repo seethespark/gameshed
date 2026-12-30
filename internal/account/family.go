@@ -75,6 +75,7 @@ type Held struct {
 	Nickname string      `json:"nickname"`
 	Email    string      `json:"email,omitempty"`
 	Username string      `json:"username,omitempty"`
+	Google   string      `json:"google_identifier,omitempty"`
 	JoinedAt time.Time   `json:"joined_at"`
 	LastUsed string      `json:"last_used_on"`
 	Sessions []time.Time `json:"signed_in_browsers_since"`
