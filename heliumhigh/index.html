@@ -1393,7 +1393,7 @@ const Duet = (() => {
   const MOST_LEAD = 24;                    // steps the guest will run ahead
   // The guest's controls take a while to arrive, so the host's own wait too, or it would always win.
   // Raising MOST_WAIT: fairer over a slow network, and the host's flyer answers later.
-  const MOST_WAIT = 6, WAIT_SHARE = 0.55;   // steps at most, and the share of the round trip
+  const MOST_WAIT = 6, WAIT_SHARE = 0.7;   // steps at most, and the share of the round trip
   const MOST_BALLOONS = 34, MOST_BIRDS = 8, MOST_EVENTS = 8, EVENT_LIFE = 30, KEPT = 90;
 
   // ---- Numbers small ----
@@ -1808,7 +1808,7 @@ const Duet = (() => {
       fix = { x: theirs.x - then.x, y: theirs.y - then.y };
       const off = { vx: theirs.vx - then.vx, vy: theirs.vy - then.vy, buoyancy: theirs.buoyancy - then.buoyancy };
       // A burp's dash starts all at once. Caught a step apart, "correcting" it would throw us back and then on.
-      if (theirs.burpTimer > 0 || then.burpTimer > 0) off.vx = 0;
+      if (theirs.burpTimer > 0 || then.burpTimer > 0 || mine.burpTimer > 0) off.vx = 0;
       for (const key in off) {
         mine[key] += off[key];
         for (const h of history) h[key] += off[key];

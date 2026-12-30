@@ -87,8 +87,8 @@ async function jumps(options, seconds) {
       const d = t.duets[n], g = d.view(), s = d.status();
       const p = g && g.players[s.seat];
       const key = p && `${s.round}:${s.wins}`;
-      if (p && at[n] && at[n].key === key && g.mode === 'playing') most[n] = Math.max(most[n], Math.hypot(p.x - at[n].x, p.y - at[n].y));
-      at[n] = p ? { x: p.x, y: p.y, key } : null;
+      if (p && at[n] && at[n].sky === g && at[n].key === key && g.mode === 'playing') most[n] = Math.max(most[n], Math.hypot(p.x - at[n].x, p.y - at[n].y));
+      at[n] = p ? { x: p.x, y: p.y, key, sky: g } : null;   // a new sky starts them somewhere new
       if (s.phase === 'done') d.again();
     }
   }
@@ -248,7 +248,9 @@ async function main(args) {
   }
   const share = guest / (host + guest) * 100;
   const median = seconds.sort((a, b) => a - b)[seconds.length >> 1];
-  check(share >= 42 && share <= 58, `the guest wins ${share.toFixed(0)}% of rounds`);
+  // Ninety rounds can be ten points out by luck alone, so the quick run only catches a large unfairness.
+  const [low, high] = quick ? [35, 65] : [42, 58];
+  check(share >= low && share <= high, `the guest wins ${share.toFixed(0)}% of rounds`);
   check(largest.act <= 32 && largest.cast <= 512, `messages in play: ${JSON.stringify(largest)}`);
   console.log(`ok?  80 ms each way, ${host + guest + draws} rounds: the guest wins ${share.toFixed(1)}%, median ${median.toFixed(0)} s; largest in play: action ${largest.act}, cast ${largest.cast} bytes`);
 

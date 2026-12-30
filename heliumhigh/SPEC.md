@@ -230,7 +230,7 @@ The other, the guest, sends its controls (at most 16 bytes, with a count of burp
 - The guest's own flyer moves at once. When the host's answer differs, the difference is eased in over a few steps.
 - The host's friend is drawn about 100 ms behind. Balloons, birds and weather are run forward instead, so that
   they line up with the guest's own flyer. A balloon plainly under your flyer is hidden before the host confirms it.
-- The host's own controls wait about half the round trip, so that hosting is no advantage.
+- The host's own controls wait up to 100 ms, about as long as the guest's take to arrive, so that hosting is no advantage.
 - A shove is judged by where the burper saw their friend.
 - If the host goes, the other carries on from the last sky received, after a count of three.
 
