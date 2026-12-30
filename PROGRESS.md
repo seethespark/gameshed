@@ -46,6 +46,7 @@ don't open to the public until GS4 is accepted.**
 | D24 | Accounts nobody uses are deleted after one year, not two | | Nick, 2026-12-29 |
 | D25 | Email goes through Postmark, with open and click tracking off | Nick already uses it, and `features.md` names it | Nick, 2026-12-29 |
 | D26 | Admin pages ask for the passkey again after 12 hours, though the session lasts 90 days | An administrator can see everyone's details | Nick, 2026-12-29 |
+| D27 | The lead agent reviews and merges every pull request, schema and security changes included, and deploys by merging `main` into `vercel`. Turning collecting on, and signing GS4 and GS36, stay with Nick | "This repo should be fast moving" | Nick, 2026-12-30 |
 
 ## Log
 
@@ -63,3 +64,4 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-29** GS35 merged by Nick (PR 5): the live site collects nothing and says so.
 - **2026-12-29** GS5 merged (PR 6), with the last 4 characters of long settings kept readable, as Nick asked.
 - **2026-12-29** GS6: confirming an address takes the password as well as the link (`specs/sign-in.md`). `spec.md` didn't say so.
+- **2026-12-30** GS6 merged by Nick (PR 7).
