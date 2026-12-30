@@ -220,5 +220,31 @@ change flyer first. Nothing is kept but the flyers chosen: no table of wins, whi
 **Which is which.** Each seat has a colour and a shape, so colour is never the only sign: one wears a round
 badge, the other a diamond. Yours also says **You** and has a ring round it.
 
+**Playing it.** **Play with a friend** shows only where the server has added the multiplayer library
+(`multiplayer/SPEC.md`). Opened from disk, or with data collection off, the game is for one. A round starts
+with a count of three. There is no pause: if a friend drops or hides the page, the sky stops, and counts three
+again when they are back. Leaving, or being put out of the room, ends the match for both.
+
+**Over the network.** One browser, the host, runs the sky. It sends it 20 times a second (at most 512 bytes).
+The other, the guest, sends its controls (at most 16 bytes, with a count of burps).
+- The guest's own flyer moves at once. When the host's answer differs, the difference is eased in over a few steps.
+- The host's friend is drawn about 100 ms behind. Balloons, birds and weather are run forward instead, so that
+  they line up with the guest's own flyer. A balloon plainly under your flyer is hidden before the host confirms it.
+- The host's own controls wait up to 100 ms, about as long as the guest's take to arrive, so that hosting is no advantage.
+- A shove is judged by where the burper saw their friend.
+- If the host goes, the other carries on from the last sky received, after a count of three.
+
+**What could go wrong** (STRIDE; the room, its tickets and its limits are the library's).
+- *Pretending to be somebody else:* the library says which seat sent a message. The game believes nothing else.
+- *Changing the game:* a host who edits their page can cheat, and so can a guest who sends odd controls. Controls
+  are held to their range. It is a game between friends, and nothing is kept or ranked.
+- *Denying it:* nothing is kept, so there is nothing to argue over.
+- *Telling what it shouldn't:* messages hold the sky, the controls and the flyers chosen. The only name shown is
+  the nickname the library gives.
+- *Stopping the game:* messages of the wrong size or kind are dropped.
+- *Gaining more than allowed:* there are no powers to gain. Nothing here is stored or trusted by the server.
+
 **Proved by** `test/duelbot.js`, with bots: rounds last one to three minutes between equals, neither seat and no
-flyer has much of an edge, and a much better player nearly always wins.
+flyer has much of an edge, and a much better player nearly always wins. `test/netbot.js` plays two copies over a
+pretend network: message sizes, fairness at 80 ms each way, that your own flyer never jumps, and drops, hidden
+pages, restarts and a change of host.

@@ -109,6 +109,37 @@ tr.now td.good { color: #1f4a1c; }
   th, td { padding: 3px 2px; }
 }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Playing with friends. The Players line sits at the top centre, over the game. */
+#friends-play { display: block; margin: 10px auto 0; padding: 6px 22px; font-weight: 900; font-size: 18px; }
+#friends-bar { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+#chips { display: contents; list-style: none; }
+.chip { display: flex; align-items: center; gap: 5px; font-size: 14px; padding: 1px 8px; border-width: 2px; }
+.chip.me { background: #ffd35c; }
+.chip .who { font-weight: 900; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mark { font-size: 16px; line-height: 1; -webkit-text-stroke: 1px #2b1710; }
+#friends-note { font-size: 14px; font-weight: 900; padding: 1px 8px; border-width: 2px; }
+#cheer { padding: 2px 14px; font-weight: 900; }
+body.together #restart { display: none; }
+body.together .screen { padding-top: calc(env(safe-area-inset-top) + 50px); }
+/* a phone on its side has no room under the hole's name, so the players have the other side */
+body.side #friends-bar { position: fixed; right: calc(env(safe-area-inset-right) + 6px); top: calc(env(safe-area-inset-top) + 6px); width: 122px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+body.side .chip { font-size: 13px; flex-wrap: wrap; column-gap: 4px; padding: 1px 6px; }
+body.side #friends-note { font-size: 13px; text-align: center; }
+@media (max-width: 1000px) { body.together:not(.side) #hud { top: calc(env(safe-area-inset-top) + 50px); } }
+#friends table { table-layout: auto; }
+#friends th, #friends td { padding: 3px 2px; }
+#friends tbody th { white-space: nowrap; font-weight: 900; }
+#friends td.total { font-weight: 900; font-size: 17px; }
+#friends td.here { background: rgba(255,211,92,.6); }
+#friends-note-card { font-size: 17px; font-weight: 900; }
+#friends-title:focus { outline: none; }
+#friends-bests { list-style: none; font-size: 15px; line-height: 1.5; }
+@media (max-height: 560px) and (orientation: landscape) {
+  #friends th, #friends td { padding: 0 3px; }
+  #friends-bests { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 14px; font-size: 13px; line-height: 1.3; }
+  #friends .row { margin-top: 4px; }
+}
 </style>
 </head>
 <body>
@@ -123,6 +154,11 @@ tr.now td.good { color: #1f4a1c; }
     <button type="button" class="icon" id="score" aria-label="Score card" title="Score card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg></button>
     <button type="button" class="icon" id="mute" aria-label="Sound on. Mute" aria-pressed="false" title="Sound (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9q2.5 3 0 6M18.5 6.5q4.5 5.500 0 11"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>
     <button type="button" class="icon" id="menu" aria-label="Back to the start screen" title="Start screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/></svg></button>
+  </div>
+  <div id="friends-bar" hidden>
+    <ul id="chips" aria-label="Who has how many shots"></ul>
+    <div class="tag" id="friends-note" role="status" hidden></div>
+    <button type="button" id="cheer" hidden>Cheer!</button>
   </div>
 </div>
 
@@ -168,6 +204,7 @@ tr.now td.good { color: #1f4a1c; }
         <li>Fewest shots wins.</li>
       </ul>
       <button type="button" class="big" id="play">Tee off</button>
+      <button type="button" id="friends-play" hidden>Play with friends</button>
       <p id="best"></p>
       <div class="practice"><span>Practise a hole</span><div class="holes" id="title-holes"></div></div>
     </div>
@@ -187,6 +224,24 @@ tr.now td.good { color: #1f4a1c; }
     <div class="row">
       <button type="button" class="big" id="card-next">Next hole</button>
       <button type="button" id="card-menu">Start screen</button>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="friends" role="dialog" aria-modal="true" aria-labelledby="friends-title" hidden>
+  <div class="sheet">
+    <h2 id="friends-title" tabindex="-1"></h2>
+    <p id="friends-note-card"></p>
+    <table>
+      <thead><tr><th scope="col">Hole</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th><th scope="col">8</th><th scope="col">9</th><th scope="col">All</th></tr></thead>
+      <tbody id="friends-rows"></tbody>
+    </table>
+    <ul id="friends-bests"></ul>
+    <div class="row">
+      <button type="button" class="big" id="friends-again">Play again</button>
+      <button type="button" class="big" id="friends-back">Back to the hole</button>
+      <button type="button" id="friends-stay">Stay</button>
+      <button type="button" id="friends-leave">Leave game</button>
     </div>
   </div>
 </div>
@@ -904,6 +959,365 @@ function previewPath(s, angle, length) {
   return pts;
 }
 /*@@CORE-END*/
+
+/*@@TOGETHER-START*/
+/* ===================================================================
+   PLAYING WITH FRIENDS (SPEC.md §8): the shared record, the actions
+   that change it, and one player's own ball. No screen in here, so that
+   tests can run it. Each browser simulates only its own ball and sends
+   where it came to rest; friends' balls are pictures of theirs.
+   =================================================================== */
+const FRIENDS = {
+  most: 4,
+  grace: 75,        // s the others have once the first ball is in
+  longest: 240,     // s a hole lasts whatever happens
+  awayWait: 20,     // s, when only players who are away are left
+  rolling: 12,      // s a ball already rolling is waited for after time is up
+  card: 8,          // s the score card shows before the next hole
+  again: 6          // s before saying again something that hasn't come back
+};
+const SAY = { start: 1, putt: 2, rest: 3, timeup: 4, next: 5, gone: 6, again: 7, cheer: 8 };
+const NOT_DONE = 0, IN = 1, PICKED_UP = 2;
+
+const teeBall = hole => ({ n: 0, strokes: 0, rest: 0, done: NOT_DONE, armed: false, x: Math.round(HOLES[hole].tee[0] * 32), y: Math.round(HOLES[hole].tee[1] * 32) });
+const eachSeat = f => Array.from({ length: FRIENDS.most }, (_, i) => f(i));
+
+function freshGame() {
+  return { seats: 0, round: 1, hole: 0, over: false, gone: eachSeat(() => false), balls: eachSeat(() => teeBall(0)), card: eachSeat(() => HOLES.map(() => 0)) };
+}
+
+/* A card entry is 0 for none, else the shots, with 128 added if the ball went in. */
+const shotsOf = entry => entry & 127;
+const totalOf = (game, seat) => game.card[seat].reduce((a, e) => a + shotsOf(e), 0);
+const seatsIn = game => eachSeat(i => i).filter(i => i < game.seats && !game.gone[i]);
+const allDone = game => game.seats > 0 && seatsIn(game).every(i => game.balls[i].done !== NOT_DONE);
+const winners = game => {
+  const in_ = seatsIn(game);
+  const least = Math.min.apply(null, in_.map(i => totalOf(game, i)));
+  return in_.filter(i => totalOf(game, i) === least);
+};
+
+function packGame(pack, g) {
+  const w = pack.writer().u8(1).u8(g.seats).varint(g.round).u8(g.hole).u8(g.over ? 1 : 0).u8(g.gone.reduce((a, x, i) => a | (x ? 1 << i : 0), 0));
+  g.balls.forEach((b, i) => {
+    w.varint(b.n).u8(b.strokes).u8(b.rest).u8(b.done | (b.armed ? 4 : 0)).u16(b.x).u16(b.y);
+    g.card[i].forEach(e => w.u8(e));
+  });
+  return w.done();
+}
+
+function unpackGame(pack, bytes) {
+  const r = pack.reader(bytes), g = freshGame();
+  if (r.u8() !== 1) throw new RangeError('another version');
+  g.seats = r.u8(); g.round = r.varint(); g.hole = r.u8(); g.over = r.u8() === 1;
+  const gone = r.u8();
+  if (g.seats > FRIENDS.most || g.hole >= HOLES.length) throw new RangeError('no such game');
+  g.gone = eachSeat(i => (gone & (1 << i)) !== 0);
+  g.balls = eachSeat(i => {
+    const b = { n: r.varint(), strokes: r.u8(), rest: r.u8() };
+    const f = r.u8();
+    b.done = f & 3; b.armed = (f & 4) !== 0; b.x = r.u16(); b.y = r.u16();
+    g.card[i] = HOLES.map(() => r.u8());
+    return b;
+  });
+  r.done();
+  return g;
+}
+
+/* One action, the same in every browser. An illegal or repeated one changes nothing and answers null;
+   otherwise what happened, for the screen. Only the record and the bytes decide. */
+function applyAction(pack, g, seat, bytes) {
+  let kind, a = {};
+  try {
+    const r = pack.reader(bytes);
+    kind = r.u8();
+    if (kind === SAY.start) a.seats = r.u8();
+    else if (kind === SAY.gone) a.who = r.u8();
+    else if (kind === SAY.again) a.round = r.varint();
+    else if (kind !== SAY.cheer) {
+      a.round = r.varint(); a.hole = r.u8();
+      if (kind === SAY.putt || kind === SAY.rest) {
+        a.n = r.varint(); a.strokes = r.u8(); a.x = r.u16(); a.y = r.u16();
+        if (kind === SAY.putt) { a.angle = r.u16(); a.power = r.u16(); a.tick = r.varint(); }
+        else a.flags = r.u8();
+      } else if (kind !== SAY.timeup && kind !== SAY.next) return null;
+    }
+    r.done();
+  } catch (e) {
+    return null;
+  }
+
+  if (kind === SAY.start) {
+    if (g.seats || a.seats < 2 || a.seats > FRIENDS.most) return null;
+    g.seats = a.seats;
+    return { t: 'start' };
+  }
+  if (!(seat >= 0 && seat < g.seats)) return null;
+  g.gone[seat] = false; // whoever says something is here
+  if (kind === SAY.cheer) return { t: 'cheer', seat: seat };
+  if (kind === SAY.gone) {
+    if (a.who >= g.seats || a.who === seat || g.gone[a.who]) return null;
+    g.gone[a.who] = true;
+    return { t: 'gone', seat: a.who };
+  }
+  if (kind === SAY.again) {
+    if (!g.over || a.round !== g.round) return null;
+    g.round++; g.hole = 0; g.over = false;
+    g.balls = eachSeat(() => teeBall(0));
+    g.card = eachSeat(() => HOLES.map(() => 0));
+    return { t: 'hole' };
+  }
+  if (g.over || a.round !== g.round || a.hole !== g.hole) return null;
+
+  const h = HOLES[g.hole];
+  if (kind === SAY.timeup) {
+    const late = seatsIn(g).filter(i => g.balls[i].done === NOT_DONE);
+    late.forEach(i => {
+      const b = g.balls[i];
+      b.done = PICKED_UP;
+      g.card[i][g.hole] = Math.min(CONFIG.maxShots, Math.max(b.strokes + 1, h.par + 2));
+    });
+    return late.length ? { t: 'timeup' } : null;
+  }
+  if (kind === SAY.next) {
+    if (!allDone(g)) return null;
+    if (g.hole === HOLES.length - 1) { g.over = true; return { t: 'over' }; }
+    g.hole++;
+    g.balls = eachSeat(() => teeBall(g.hole));
+    return { t: 'hole' };
+  }
+
+  const b = g.balls[seat];
+  if (b.done !== NOT_DONE || a.n <= b.n || a.strokes > CONFIG.maxShots || !inPoly(a.x / 32, a.y / 32, h.outline)) return null;
+  if (kind === SAY.putt) {
+    if (a.strokes <= b.strokes) return null;
+    b.n = a.n; b.strokes = a.strokes; b.x = a.x; b.y = a.y;
+    return { t: 'putt', seat: seat, putt: a };
+  }
+  const holed = (a.flags & 1) !== 0;
+  if (a.strokes < b.strokes || (holed && (a.strokes < 1 || a.x !== Math.round(h.cup[0] * 32) || a.y !== Math.round(h.cup[1] * 32)))) return null;
+  b.n = a.n; b.strokes = a.strokes; b.rest = a.strokes; b.x = a.x; b.y = a.y; b.armed = (a.flags & 2) !== 0;
+  if (holed) {
+    b.done = IN;
+    g.card[seat][g.hole] = a.strokes | 128;
+    return { t: 'in', seat: seat, strokes: a.strokes };
+  }
+  if (a.strokes >= CONFIG.maxShots) {
+    b.done = PICKED_UP;
+    g.card[seat][g.hole] = CONFIG.maxShots;
+    return { t: 'picked', seat: seat };
+  }
+  return { t: 'rest', seat: seat };
+}
+
+/* A ball as the physics wants it, from the record. */
+function ballState(hole, x, y, strokes, tick) {
+  const s = makeState(hole);
+  s.ball.x = x; s.ball.y = y; s.from = [x, y]; s.strokes = strokes; s.tick = tick;
+  return s;
+}
+
+/* The angle and strength that are sent, so that friends' pictures start exactly as ours does. */
+const TURN = 65536;
+const sentAngle = a => Math.round((((a % TAU) + TAU) % TAU) / TAU * TURN) % TURN;
+const gotAngle = q => q / TURN * TAU;
+
+/* One player's part. `shed` is the shared script and `now` gives milliseconds. */
+function createFriends(shed, now) {
+  const pack = shed.pack;
+  let game = freshGame(), room = null;
+  let mine = null, mineKey = '', sent = null, myCount = 0, sentAt = 0, owed = 0, last = null, dirty = false, finished = 0;
+  let replicas = eachSeat(() => null), cheered = -1e9;
+  let clocks = { key: '', at: 0, first: 0, all: 0, away: 0 };
+  const said = {};
+  const F = { events: [], fx: [], players: [], onOver: null };
+
+  const key = () => game.round + ':' + game.hole;
+  const send = w => room.act(w.done());
+  const head = kind => pack.writer().u8(kind);
+  const here = kind => head(kind).varint(game.round).u8(game.hole);
+  /* The host says some things itself, and says them again only after a while. */
+  const saidLately = (what, t) => { if (t - (said[what] || -1e9) < 3000) return true; said[what] = t; return false; };
+
+  F.handlers = {
+    seats: [2, 4],
+    build: 'golf-1',
+    load(bytes) {
+      let g = freshGame();
+      if (bytes) { try { g = unpackGame(pack, bytes); } catch (e) { g = freshGame(); } }
+      game = g;
+      replicas = eachSeat(() => null);
+      F.events.length = 0;
+    },
+    action(seat, bytes) {
+      const ev = applyAction(pack, game, seat, bytes);
+      if (!ev) return;
+      dirty = true;
+      F.events.push(ev);
+      if (ev.t === 'putt' && !(room && seat === room.seat)) {
+        const a = ev.putt;
+        const s = ballState(game.hole, a.x / 32, a.y / 32, a.strokes - 1, a.tick);
+        shoot(s, gotAngle(a.angle), a.power / 65535);
+        replicas[seat] = { key: key(), s: s, strokes: a.strokes, age: 0 };
+      }
+    },
+    snapshot: () => packGame(pack, game),
+    checksum: () => shed.checksum(packGame(pack, game)),
+    players(list) { F.players = list; },
+    over(reason) { room = null; if (F.onOver) F.onOver(reason); }
+  };
+
+  F.attach = r => { room = r; F.players = r.players; last = null; };
+
+  function sendRest(t) {
+    const s = mine;
+    const armed = !!(s.marbles && s.armed >= 0);
+    sent = { strokes: s.strokes, x: s.ball.x, y: s.ball.y, holed: s.holed };
+    sentAt = t;
+    send(here(SAY.rest).varint(++myCount).u8(Math.min(s.strokes, CONFIG.maxShots))
+      .u16(Math.round(s.ball.x * 32)).u16(Math.round(s.ball.y * 32)).u8((s.holed ? 1 : 0) | (armed ? 2 : 0)));
+  }
+
+  /* Our own ball follows the record only when the record knows better: a new hole, or a page opened again. */
+  function sync() {
+    const b = game.balls[room.seat];
+    if (mine && mineKey === key() && b.n <= myCount) return;
+    mineKey = key();
+    mine = makeState(game.hole);
+    if (b.n) {
+      mine = ballState(game.hole, b.x / 32, b.y / 32, b.strokes, 0);
+      mine.holed = b.done === IN;
+      if (b.armed && mine.marbles) { mine.armed = 0; mine.marbles[0].gone = true; }
+    }
+    myCount = b.n;
+    sent = { strokes: mine.strokes, x: mine.ball.x, y: mine.ball.y, holed: mine.holed };
+    owed = 0;
+  }
+
+  /* May we putt now? */
+  F.ready = () => !!(room && mine && mineKey === key() && !game.over && game.balls[room.seat].done === NOT_DONE &&
+    mine.strokes < CONFIG.maxShots && !mine.holed && atRest(mine));
+
+  F.putt = (angle, power) => {
+    if (!F.ready()) return false;
+    const x = Math.round(mine.ball.x * 32), y = Math.round(mine.ball.y * 32);
+    const a = sentAngle(angle), p = Math.round(Math.max(0, Math.min(1, power)) * 65535);
+    const tick = mine.tick;
+    mine.ball.x = x / 32; mine.ball.y = y / 32;
+    shoot(mine, gotAngle(a), p / 65535);
+    sentAt = now();
+    send(here(SAY.putt).varint(++myCount).u8(mine.strokes).u16(x).u16(y).u16(a).u16(p).varint(tick));
+    return true;
+  };
+
+  F.pickedUp = () => !!room && game.balls[room.seat].done === PICKED_UP;
+
+  F.cheer = () => {
+    if (!room || game.balls[room.seat].done === NOT_DONE || now() - cheered < 4000) return false;
+    cheered = now();
+    send(head(SAY.cheer));
+    return true;
+  };
+
+  F.again = () => { if (room && game.over) send(head(SAY.again).varint(game.round)); };
+
+  F.leave = () => { if (room) room.leave(); };
+
+  const away = seat => { const p = F.players.find(x => x.seat === seat); return !p || p.state !== 'here'; };
+
+  function watchClocks(t) {
+    if (clocks.key !== key()) clocks = { key: key(), at: t, first: 0, all: 0, away: 0 };
+    if (!game.seats) return;
+    const waiting = seatsIn(game).filter(i => game.balls[i].done === NOT_DONE);
+    if (!clocks.first && seatsIn(game).some(i => game.balls[i].done === IN)) clocks.first = t;
+    clocks.all = allDone(game) ? clocks.all || t : 0;
+    const onlyAway = waiting.length && waiting.length < seatsIn(game).length && waiting.every(away);
+    clocks.away = onlyAway ? clocks.away || t : 0;
+  }
+
+  /* When the clock takes the balls still out. */
+  function deadline() {
+    let d = clocks.at + FRIENDS.longest * 1000;
+    if (clocks.first) d = Math.min(d, clocks.first + FRIENDS.grace * 1000);
+    if (clocks.away) d = Math.min(d, clocks.away + FRIENDS.awayWait * 1000);
+    return d;
+  }
+
+  function hostDuties(t) {
+    if (!game.seats) { if (!saidLately('start', t)) send(head(SAY.start).u8(room.seats)); return; }
+    F.players.forEach(p => {
+      if (p.state === 'left' && p.seat < game.seats && !game.gone[p.seat] && !saidLately('gone' + p.seat, t)) send(head(SAY.gone).u8(p.seat));
+    });
+    if (game.over) return;
+    if (clocks.all) {
+      if (t - clocks.all >= FRIENDS.card * 1000 && !saidLately('next' + key(), t)) send(here(SAY.next));
+    } else if (t >= deadline()) {
+      const rolling = seatsIn(game).some(i => { const b = game.balls[i]; return b.done === NOT_DONE && b.strokes > b.rest && !away(i); });
+      if ((!rolling || t >= deadline() + FRIENDS.rolling * 1000) && !saidLately('time' + key(), t)) send(here(SAY.timeup));
+    }
+  }
+
+  /* Moves our ball and the pictures of the others on, and says what needs saying. Call it often. */
+  F.update = () => {
+    if (!room) return;
+    const t = now();
+    const dt = last === null ? 0 : Math.min(1.2, Math.max(0, (t - last) / 1000));
+    last = t;
+    watchClocks(t);
+    if (game.seats) sync();
+    if (mine) {
+      owed += dt;
+      while (owed >= CONFIG.dt) { step(mine, F.fx); owed -= CONFIG.dt; }
+      const b = game.balls[room.seat];
+      if (b.done === NOT_DONE && !game.over && atRest(mine)) {
+        const changed = mine.strokes !== sent.strokes || mine.holed !== sent.holed || Math.hypot(mine.ball.x - sent.x, mine.ball.y - sent.y) > 1;
+        // the record is behind: what we said was lost, so say where we are once more
+        const unheard = t - sentAt > FRIENDS.again * 1000 && (b.n < myCount || b.rest < mine.strokes);
+        if (changed || unheard) sendRest(t);
+      }
+    }
+    replicas.forEach((r, i) => {
+      if (!r) return;
+      r.age += dt;
+      if (r.key !== key() || r.age > 14) { replicas[i] = null; return; }
+      for (let n = Math.round(dt / CONFIG.dt); n > 0 && !atRest(r.s); n--) step(r.s, null);
+      if (atRest(r.s) && game.balls[i].rest >= r.strokes) replicas[i] = null;
+    });
+    if (room.isHost) {
+      hostDuties(t);
+      if (dirty) { dirty = false; room.save(); }
+    }
+    if (game.over && finished !== game.round) { finished = game.round; room.finished(); }
+  };
+
+  /* Where to draw a friend's ball, or null if it is in the cup, out of sight or picked up. */
+  F.ballOf = seat => {
+    const b = game.balls[seat], r = replicas[seat];
+    if (r && r.key === key()) {
+      const held = r.s.held && r.s.held.by === 'can';
+      return r.s.holed || held ? null : { x: r.s.ball.x, y: r.s.ball.y, rolling: !atRest(r.s) };
+    }
+    return b.done === NOT_DONE ? { x: b.x / 32, y: b.y / 32, rolling: false } : null;
+  };
+
+  /* Seconds left before the clock takes our ball, or null while there's no hurry. */
+  F.hurry = () => {
+    if (!room || !game.seats || game.over || clocks.all) return null;
+    const left = Math.ceil((deadline() - now()) / 1000);
+    return left <= FRIENDS.grace ? Math.max(0, left) : null;
+  };
+  F.nextIn = () => clocks.all ? Math.max(0, Math.ceil(FRIENDS.card - (now() - clocks.all) / 1000)) : null;
+  F.nameOf = seat => { const p = F.players.find(x => x.seat === seat); return p ? p.nickname : 'Player ' + (seat + 1); };
+
+  Object.defineProperties(F, {
+    game: { get: () => game },
+    room: { get: () => room },
+    seat: { get: () => room ? room.seat : -1 },
+    mine: { get: () => mine && mineKey === key() ? mine : null }
+  });
+  return F;
+}
+/*@@TOGETHER-END*/
 
 /* ===================================================================
    DRAWING: ink outlines, flat colour, one shadow tone. The still parts
@@ -1719,7 +2133,7 @@ function drawScene(s, aim, drag, dt, zoom) {
     const f = Math.min(1, (now - fx.cup) / 0.35);
     const wob = (1 - f) * 7;
     drawBall(g, { x: h.cup[0] + Math.cos(now * 40) * wob, y: h.cup[1] + Math.sin(now * 40) * wob }, 1 - f * 0.34);
-  } else if (holding !== 'can') {
+  } else if (holding !== 'can' && !(friends && friends.pickedUp())) {
     drawBall(g, b, holding === 'rake' ? 1.18 : 1);
   }
   if (potOver) potOver();
@@ -1731,7 +2145,7 @@ function drawScene(s, aim, drag, dt, zoom) {
   if (aim && atRest(s) && !s.holed) flag();
 
   // a ring to find the ball by while it waits
-  if (atRest(s) && !s.holed && !aim) {
+  if (atRest(s) && !s.holed && !aim && !(friends && friends.pickedUp())) {
     const rr = CONFIG.ballR + 12 + Math.sin(now * 4) * 3;
     g.beginPath(); g.arc(b.x, b.y, rr, 0, TAU);
     g.strokeStyle = INK; g.lineWidth = 8; g.stroke(); g.strokeStyle = '#fff0cf'; g.lineWidth = 3.5; g.stroke();
@@ -1886,8 +2300,11 @@ function layout() {
   const l = parseFloat(cs.paddingLeft) || 0, r = parseFloat(cs.paddingRight) || 0;
   const t = parseFloat(cs.paddingTop) || 0, b = parseFloat(cs.paddingBottom) || 0;
   const hud = $('hud').getBoundingClientRect();
+  // with friends, the line of players sits above the course
+  const together = document.body.classList.contains('together');
+  const top = together ? 46 : 2, players = together ? 130 : 0;
   const box = side
-    ? { x: hud.right + 4, y: t + 2, w: w - hud.right - r - 8, h: h - t - b - 4 }
+    ? { x: hud.right + 4, y: t + top, w: w - hud.right - r - 8 - players, h: h - t - b - top - 2 }
     : { x: l + 4, y: hud.bottom + 4, w: w - l - r - 8, h: h - hud.bottom - b - 8 };
   fitView(state.hole, w, h, box);
 }
@@ -1938,7 +2355,7 @@ function startRound() {
 }
 
 function fire(angle, power) {
-  if (mode !== 'play' || state.strokes >= CONFIG.maxShots || !shoot(state, angle, power)) return false;
+  if (mode !== 'play' || state.strokes >= CONFIG.maxShots || !(friends ? friends.putt(angle, power) : shoot(state, angle, power))) return false;
   sfx.putt(power);
   burst(state.ball.x, state.ball.y, '#fff0cf', 6, 220, 4, 0.3);
   updateHud();
@@ -2094,7 +2511,7 @@ function showTitle() {
 }
 
 function restartHole() {
-  if (mode === 'play') startHole(state.hole);
+  if (mode === 'play' && !friends) startHole(state.hole);
 }
 
 function setMuted(m) {
@@ -2140,11 +2557,12 @@ window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key;
   if (key === 'm' || key === 'M') { wakeAudio(); setMuted(!muted); return; }
-  if (mode === 'card' || mode === 'title') {
+  if (mode === 'card' || mode === 'title' || mode === 'friends') {
+    if (key === 'Escape' && mode === 'friends' && !$('friends-back').hidden) closeFriendsCard();
     if (key === 'Escape' && mode === 'card' && cardNext && $('card-next').textContent === 'Back to the hole') cardNext();
     if (key === 'Tab') {
       // keep focus inside the open dialog
-      const items = Array.from($(mode === 'card' ? 'card' : 'title').querySelectorAll('button')).filter(b => b.offsetParent);
+      const items = Array.from($(mode).querySelectorAll('button')).filter(b => b.offsetParent);
       const first = items[0], last = items[items.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
@@ -2178,6 +2596,7 @@ $('card-menu').addEventListener('click', showTitle);
 $('restart').addEventListener('click', () => { restartHole(); });
 $('score').addEventListener('click', () => {
   if (mode !== 'play') return;
+  if (friends) { openFriendsCard(); return; }
   openCard('Score card', HOLES[state.hole].name + ': ' + HOLES[state.hole].idea, state.hole, 'Back to the hole', false);
 });
 $('mute').addEventListener('click', e => {
@@ -2185,7 +2604,7 @@ $('mute').addEventListener('click', e => {
   // after a mouse or finger press, hand the keys back to the course
   if (e.detail) canvas.focus({ preventScroll: true });
 });
-$('menu').addEventListener('click', showTitle);
+$('menu').addEventListener('click', () => { if (friends) openFriendsCard(); else showTitle(); });
 
 let resizeFrame = 0;
 window.addEventListener('resize', () => {
@@ -2202,6 +2621,7 @@ function frame(ms) {
   const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000));
   last = ms;
   if (document.hidden) return;
+  if (friends) { friendsFrame(dt); return; }
   if (mode !== 'card') {
     owed += dt;
     while (owed >= CONFIG.dt) { step(state, events); owed -= CONFIG.dt; }
@@ -2222,6 +2642,350 @@ function frame(ms) {
   const aiming = mode === 'play' && ((drag && !drag.cancel) || showAim);
   drawScene(state, aiming ? aim : null, drag, dt, zoom);
 }
+
+/* ===================================================================
+   PLAYING WITH FRIENDS on screen (SPEC.md §8). Only reached through the
+   button that appears when the site offers it, so from disk none of this runs.
+   =================================================================== */
+const MARKS = [
+  { ch: '●', name: 'circle', colour: '#c8930a' }, { ch: '■', name: 'square', colour: '#2f67ad' },
+  { ch: '▲', name: 'triangle', colour: '#2f7d33' }, { ch: '★', name: 'star', colour: '#b23a6e' }
+];
+let friends = null, opening = false, ticking = 0;
+let friendsHole = '', friendsDrawn = '', friendsBar = '', friendsAsked = false, cardFor = '', allDoneFor = 0;
+const shownBalls = [];
+
+const myRecord = () => friends.game.balls[friends.seat];
+const short = name => name.length > 11 ? name.slice(0, 10) + '…' : name;
+const whose = seat => seat === friends.seat ? 'You' : friends.nameOf(seat);
+
+async function playWithFriends() {
+  if (opening || friends) return;
+  opening = true;
+  const f = createFriends(window.Shed, () => performance.now());
+  f.onOver = leftFriends;
+  let room = null;
+  try { room = await window.Shed.multiplayer.open(f.handlers); } catch (e) { /* the button stays */ }
+  opening = false;
+  if (!room) return;
+  f.attach(room);
+  friends = f;
+  friendsHole = friendsDrawn = friendsBar = cardFor = ''; friendsAsked = false; allDoneFor = 0;
+  practice = false; mode = 'play'; drag = null; showAim = false; doneAt = -1;
+  document.body.classList.add('together');
+  closeDialogs();
+  $('hud').style.visibility = '';
+  $('friends-bar').hidden = false;
+  // a hidden page draws no frames, but the others still need the clocks and our ball
+  ticking = setInterval(() => { if (friends) friends.update(); }, 500);
+  layout();
+  banner('Here we go!', 'Everybody putts at once', 1500);
+  canvas.focus({ preventScroll: true });
+}
+
+function leftFriends() {
+  if (!friends) return;
+  friends = null;
+  clearInterval(ticking);
+  document.body.classList.remove('together');
+  $('friends-bar').hidden = true;
+  $('friends').hidden = true;
+  showTitle();
+}
+
+function newFriendsHole() {
+  const g = friends.game, h = HOLES[g.hole];
+  state = friends.mine;
+  drag = null; showAim = false; flagLift = 0; shownBalls.length = 0;
+  fx.bits.length = 0; fx.potHit = {};
+  fx.yowl = fx.purr = fx.mouse = fx.gulp = fx.pop = fx.tip = fx.cup = -9;
+  aim.power = 0.45;
+  closeFriendsCard();
+  updateHud(); layout(); defaultAim();
+  holeStart = clock;
+  banner('Hole ' + (g.hole + 1) + ': ' + h.name, h.idea, 1150);
+  announce('Hole ' + (g.hole + 1) + ', ' + h.name + ', par ' + h.par + '. ' + h.idea);
+}
+
+function friendsNews() {
+  const list = friends.events.splice(0);
+  list.forEach(e => {
+    const mine = e.seat === friends.seat, par = HOLES[friends.game.hole].par;
+    if (e.t === 'in') {
+      const title = mine ? scoreName(e.strokes, par, true) + '!' : friends.nameOf(e.seat) + ' is in!';
+      const sub = mine ? '' : scoreName(e.strokes, par, true);
+      banner(title, sub, 1100); announce(title + ' ' + sub);
+    } else if (e.t === 'cheer') {
+      banner(mine ? 'You cheer!' : friends.nameOf(e.seat) + ' cheers!', '', 1100); announce(whose(e.seat) + ' cheered.');
+      sfx.board();
+    } else if (e.t === 'timeup') {
+      banner('Time!', 'On to the scores', 1100); announce('Time is up for this hole.');
+    } else if (e.t === 'picked' && mine) {
+      banner('Ten shots is plenty', '', 1100);
+    }
+  });
+}
+
+function friendsFrame(dt) {
+  friends.update();
+  if (!friends) return;
+  const g = friends.game;
+  if (friends.fx.length > 40) friends.fx.splice(0, friends.fx.length - 40);
+  if (friends.mine) {
+    state = friends.mine;
+    const key = g.round + ':' + g.hole;
+    if (key !== friendsHole) { friendsHole = key; newFriendsHole(); }
+  }
+  handleEvents(friends.fx);
+  friendsNews();
+  if (state.strokes !== lastShots) updateHud();
+  if (state.train && clock > chuffAt) { chuffAt = clock + 0.27; sfx.chuff(Math.floor(clock / 0.27) % 4 === 0); }
+
+  const waiting = !friends.mine || myRecord().done !== NOT_DONE;
+  if (waiting) { drag = null; showAim = false; }
+  updateBar();
+
+  // the card opens by itself when a hole or the round is over
+  if (friends.mine && allDone(g)) {
+    const key = friendsHole + (g.over ? ':over' : '');
+    if (cardFor !== key) {
+      // by the real clock: a slow device draws few frames
+      if (!allDoneFor) allDoneFor = performance.now();
+      if (g.over || performance.now() - allDoneFor > 1300) { cardFor = key; openFriendsCard(); }
+    }
+  } else allDoneFor = 0;
+  if (mode === 'friends') drawFriendsCard();
+
+  const age = clock - holeStart;
+  const zoom = !reduced && age < 0.5 ? 0.965 + 0.035 * (1 - Math.pow(1 - age / 0.5, 3)) : 1;
+  const aiming = mode === 'play' && !waiting && ((drag && !drag.cancel) || showAim);
+  drawScene(state, aiming ? aim : null, drag, dt, zoom);
+  drawFriends(ctx, dt);
+}
+
+/* ---------------- the chips under the hole's name ---------------- */
+function updateBar() {
+  const g = friends.game;
+  const chips = [];
+  for (let i = 0; i < g.seats; i++) {
+    const b = g.balls[i];
+    const what = g.gone[i] ? 'left' : b.done === IN ? 'in: ' + shotsOf(g.card[i][g.hole]) : b.done === PICKED_UP ? 'picked up' : b.strokes + (b.strokes === 1 ? ' shot' : ' shots');
+    chips.push([i, i === friends.seat ? 'You' : friends.nameOf(i), what]);
+  }
+  const hurry = friends.hurry(), done = g.seats && myRecord().done !== NOT_DONE;
+  let note = '';
+  if (!g.seats) note = 'Getting ready…';
+  else if (!g.over && !allDone(g)) {
+    if (done) note = hurry === null ? 'Watch your friends' : 'Friends have ' + hurry + ' s';
+    else if (hurry !== null) note = hurry + ' s left';
+  }
+  const cheer = done && !g.over;
+  const sign = JSON.stringify([chips, note, cheer]);
+  if (sign === friendsBar) return;
+  friendsBar = sign;
+  const list = $('chips');
+  list.textContent = '';
+  chips.forEach(c => {
+    const li = document.createElement('li');
+    li.className = 'tag chip' + (c[0] === friends.seat ? ' me' : '');
+    li.appendChild(mark(c[0]));
+    [['who', c[1]], ['what', c[2]]].forEach(p => {
+      const s = document.createElement('span'); s.className = p[0]; s.textContent = p[1]; li.appendChild(s);
+    });
+    list.appendChild(li);
+  });
+  $('friends-note').textContent = note;
+  $('friends-note').hidden = !note;
+  const rows = $('cheer').hidden === cheer;
+  $('cheer').hidden = !cheer;
+  // the course gives up room to the chips, so fit it again when their rows may change
+  if (rows || chips.length) layout();
+}
+
+function mark(seat) {
+  const s = document.createElement('span');
+  s.className = 'mark'; s.textContent = MARKS[seat].ch; s.style.color = MARKS[seat].colour;
+  s.setAttribute('role', 'img'); s.setAttribute('aria-label', MARKS[seat].name);
+  return s;
+}
+
+/* ---------------- the balls ---------------- */
+function shapePath(g, seat, r) {
+  g.beginPath();
+  if (seat === 0) g.arc(0, 0, r * 0.82, 0, TAU);
+  else if (seat === 1) g.rect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
+  else {
+    const n = seat === 2 ? 3 : 10;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + i * TAU / n, k = seat === 3 && i % 2 ? r * 0.45 : r * 1.08;
+      if (i) g.lineTo(Math.cos(a) * k, Math.sin(a) * k); else g.moveTo(Math.cos(a) * k, Math.sin(a) * k);
+    }
+    g.closePath();
+  }
+}
+
+function friendBall(g, b, seat) {
+  const R = CONFIG.ballR * 1.15;
+  disc(g, b.x + view.shx * 0.7, b.y + view.shy * 0.7, R, 'rgba(43,23,16,0.35)');
+  disc(g, b.x, b.y, R, '#fbf8ef', 4.5);
+  upright(g, b.x, b.y, () => {
+    shapePath(g, seat, R * 0.72);
+    g.fillStyle = MARKS[seat].colour; g.fill();
+    g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+  });
+}
+
+function drawFriends(g, dt) {
+  if (!friends.mine || !friends.game.seats) return;
+  const me = friends.seat, balls = [];
+  setWorld(g, 1);
+  for (let i = 0; i < friends.game.seats; i++) {
+    if (i === me || friends.game.gone[i]) continue;
+    const to = friends.ballOf(i);
+    if (!to) { shownBalls[i] = null; continue; }
+    let at = shownBalls[i];
+    // a picture that ended somewhere else slides to the true place
+    if (!at || to.rolling) at = shownBalls[i] = { x: to.x, y: to.y };
+    else { const k = Math.min(1, dt * 8); at.x += (to.x - at.x) * k; at.y += (to.y - at.y) * k; }
+    friendBall(g, at, i);
+    balls.push({ seat: i, at: at });
+  }
+  const s = friends.mine;
+  if (myRecord().done === NOT_DONE && !s.holed && !(s.held && s.held.by === 'can')) {
+    friendBall(g, s.ball, me);
+    balls.unshift({ seat: me, at: s.ball });
+  }
+  nameTags(g, balls);
+}
+
+/* Names in screen pixels, so that they read on any screen, moved apart where balls sit together. */
+function nameTags(g, balls) {
+  const m = view.m, taken = [];
+  g.save();
+  g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  g.font = '900 13px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const tags = balls.map(b => {
+    const x = m[0] * b.at.x + m[2] * b.at.y + m[4], y = m[1] * b.at.x + m[3] * b.at.y + m[5];
+    const mine = b.seat === friends.seat;
+    const text = MARKS[b.seat].ch + ' ' + (mine ? 'You' : short(friends.nameOf(b.seat)));
+    const w = g.measureText(text).width + 14, hgt = 20, gap = CONFIG.ballR * view.k + 8;
+    const spots = [[0, -gap - hgt / 2], [0, gap + hgt / 2], [0, -gap - hgt * 1.6], [0, gap + hgt * 1.6], [w, 0], [-w, 0], [0, -gap - hgt * 2.7], [0, gap + hgt * 2.7]];
+    let box = null;
+    for (const p of spots) {
+      const c = { x: Math.max(2, Math.min(view.w - w - 2, x + p[0] - w / 2)), y: Math.max(2, Math.min(view.h - hgt - 2, y + p[1] - hgt / 2)), w: w, h: hgt };
+      if (!box) box = c;
+      if (!taken.some(t => c.x < t.x + t.w && t.x < c.x + c.w && c.y < t.y + t.h && t.y < c.y + c.h)) { box = c; break; }
+    }
+    taken.push(box);
+    return { seat: b.seat, mine: mine, text: text, box: box, x: x, y: y };
+  });
+  // ours last, on top
+  tags.reverse().forEach(t => {
+    const b = t.box, cy = b.y + b.h / 2;
+    if (Math.abs(cy - t.y) > 34 || Math.abs(b.x + b.w / 2 - t.x) > 20) line(g, [[t.x, t.y], [b.x + b.w / 2, cy]], 'rgba(43,23,16,0.6)', 2);
+    g.beginPath();
+    if (g.roundRect) g.roundRect(b.x, b.y, b.w, b.h, 6); else g.rect(b.x, b.y, b.w, b.h);
+    g.fillStyle = t.mine ? '#ffd35c' : '#fff6de'; g.fill();
+    g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+    g.fillStyle = MARKS[t.seat].colour; g.fillText(t.text.slice(0, 1), b.x + 6, cy + 1);
+    g.fillStyle = INK; g.fillText(t.text.slice(1), b.x + 6 + g.measureText(t.text.slice(0, 1)).width, cy + 1);
+  });
+  g.restore();
+}
+
+/* ---------------- the friends' score card ---------------- */
+function openFriendsCard() {
+  mode = 'friends'; drag = null; friendsAsked = false; friendsDrawn = '';
+  setInert(true);
+  drawFriendsCard();
+  $('friends').hidden = false;
+  $('friends').scrollTop = 0;
+  // between holes there is nothing to press, so the keys don't start on Leave
+  const first = ['friends-again', 'friends-back', 'friends-title'].map($).find(b => !b.hidden);
+  first.focus({ preventScroll: true });
+}
+
+function closeFriendsCard() {
+  if ($('friends').hidden) return;
+  $('friends').hidden = true;
+  setInert(false);
+  mode = 'play';
+  canvas.focus({ preventScroll: true });
+}
+
+/* The hole a player did best, against par, the earliest if several. */
+function bestOf(seat) {
+  let best = -1, by = 99;
+  friends.game.card[seat].forEach((e, i) => {
+    if (!(e & 128)) return;
+    const d = shotsOf(e) === 1 ? -9 : shotsOf(e) - HOLES[i].par;
+    if (d < by) { by = d; best = i; }
+  });
+  return best < 0 ? '' : scoreName(shotsOf(friends.game.card[seat][best]), HOLES[best].par, true).toLowerCase() + ' on ' + HOLES[best].name;
+}
+
+function drawFriendsCard() {
+  const g = friends.game, done = g.seats > 0 && allDone(g);
+  const next = friends.nextIn();
+  let title = 'Score card', note = HOLES[g.hole].name + ': ' + HOLES[g.hole].idea;
+  if (g.over) {
+    const won = winners(g);
+    const names = won.map(whose);
+    title = won.length === 1 ? (won[0] === friends.seat ? 'You win!' : names[0] + ' wins!')
+      : won.length > 2 && won.length === seatsIn(g).length ? 'Everybody shares it!' : names.join(' and ') + ' share it!';
+    note = won.length ? 'Fewest shots: ' + totalOf(g, won[0]) + '.' : '';
+  } else if (done) {
+    title = g.hole === HOLES.length - 1 ? 'Last hole done' : 'Hole ' + (g.hole + 1) + ' done';
+    note = (g.hole === HOLES.length - 1 ? 'The winner in ' : 'Next hole in ') + (next === null ? 0 : next) + '…';
+  }
+  $('friends-title').textContent = title;
+  $('friends-note-card').textContent = note;
+  $('friends-back').hidden = done || g.over;
+  $('friends-again').hidden = !g.over;
+  $('friends-leave').textContent = friendsAsked ? 'Yes, leave the game' : 'Leave game';
+  $('friends-stay').hidden = !friendsAsked;
+  const names = eachSeat(whose).slice(0, g.seats);
+  const sign = JSON.stringify([g.card, g.gone, names, g.hole, g.over]);
+  if (sign === friendsDrawn) return;
+  friendsDrawn = sign;
+  const body = $('friends-rows');
+  body.textContent = '';
+  const bests = $('friends-bests');
+  bests.textContent = '';
+  const won = g.over ? winners(g) : [];
+  names.forEach((name, i) => {
+    const tr = document.createElement('tr');
+    if (won.includes(i)) tr.className = 'now';
+    const th = cell(tr, '', 'th'); th.scope = 'row';
+    th.appendChild(mark(i));
+    th.appendChild(document.createTextNode(' ' + short(name) + (g.gone[i] ? ' (left)' : '')));
+    g.card[i].forEach((e, k) => cell(tr, e ? String(shotsOf(e)) : '–', 'td', (e & 128 && shotsOf(e) <= HOLES[k].par ? 'good' : '') + (k === g.hole && !g.over ? ' here' : '')));
+    cell(tr, String(totalOf(g, i)), 'td', 'total');
+    body.appendChild(tr);
+    const best = g.over && bestOf(i);
+    if (best) {
+      const li = document.createElement('li');
+      li.appendChild(mark(i));
+      li.appendChild(document.createTextNode(' ' + (i === friends.seat ? 'Your' : name + '’s') + ' best: ' + best));
+      bests.appendChild(li);
+    }
+  });
+}
+
+$('friends-play').addEventListener('click', () => { wakeAudio(); playWithFriends(); });
+$('cheer').addEventListener('click', e => { wakeAudio(); friends && friends.cheer(); if (e.detail) canvas.focus({ preventScroll: true }); });
+$('friends-back').addEventListener('click', closeFriendsCard);
+$('friends-again').addEventListener('click', () => { wakeAudio(); friends && friends.again(); });
+$('friends-stay').addEventListener('click', () => { friendsAsked = false; drawFriendsCard(); $('friends-leave').focus(); });
+$('friends-leave').addEventListener('click', () => {
+  if (!friendsAsked) { friendsAsked = true; drawFriendsCard(); $('friends-stay').focus(); return; }
+  if (friends) friends.leave();
+});
+window.addEventListener('load', async () => {
+  if (!await window.Shed?.multiplayer?.available()) return;
+  $('friends-play').hidden = false;
+  if (location.hash.startsWith('#room=')) playWithFriends();
+});
 
 setMuted(muted);
 showTitle();
