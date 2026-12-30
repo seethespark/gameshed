@@ -45,6 +45,7 @@ import (
 	"gameshed/internal/setup"
 	"gameshed/internal/shadowlog"
 	"gameshed/internal/site"
+	"gameshed/internal/tidy"
 )
 
 // builtIn holds every game's page and shelf drawing, so a deployed binary needs
@@ -88,6 +89,7 @@ func main() {
 	if d != nil {
 		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin}
 		o.Gates, o.Viewer = d.gates, d.viewer
+		o.Always = []site.Pages{d.tidy} // whether or not collecting is on
 		if hosted {
 			o.Cache = site.CacheMinute
 		}
@@ -109,6 +111,7 @@ type database struct {
 	viewer  func(*http.Request) (gate.Viewer, error)
 	members *members.Pages
 	admin   *admin.Pages
+	tidy    *tidy.Route
 }
 
 // connect sets up what needs a database, or returns nil without one.
@@ -160,12 +163,16 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 	for _, g := range found {
 		doors.Declared = append(doors.Declared, gate.Declaration{Key: gate.GameKey(g.Folder), Title: g.Title, Open: g.Released})
 	}
+	collecting := collect.NewGate(live, ready)
+	daily := &tidy.Job{Pool: pool, Accounts: people, Tables: migrations.Tables, Collecting: collecting.Allowed,
+		Quiet: &mail.Sender{Settings: live, Development: env.Development()}}
 	var joining *members.Pages
 	looking := admin.New(admin.Pages{
 		Who:      func(r *http.Request) (account.Account, string, bool, error) { return joining.Who(r) },
 		Accounts: people,
 		Roles:    rbac.NewService(admin.Roles(), roles.New(pool)),
-		Passkeys: &passkey.Service{Store: passkeys.New(pool), Address: sender.Address, Now: time.Now},
+		Passkeys: &passkey.Service{Store: passkeys.New(pool), Address: sender.Address, Now: time.Now, Tell: people.Notify},
+		Runs:     tidy.Runs{Pool: pool},
 		Settings: live,
 		Changes:  audit.Log{Pool: pool, Tables: migrations.Tables},
 		Limits:   limits,
@@ -190,7 +197,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		Address:     sender.Address,
 		Settle:      1500 * time.Millisecond,
 	})
-	return &database{collect: collect.NewGate(live, ready), gates: doors,
+	return &database{collect: collecting, gates: doors,
 		viewer: func(r *http.Request) (gate.Viewer, error) {
 			a, _, ok, err := joining.Who(r)
 			if err != nil || !ok {
@@ -198,5 +205,12 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 			}
 			return opens.Viewer(r.Context(), a.ID)
 		},
-		members: joining, admin: looking}, nil
+		members: joining, admin: looking,
+		tidy: &tidy.Route{Job: daily, Secret: func(ctx context.Context) string {
+			s, err := live.Snapshot(ctx)
+			if err != nil {
+				return ""
+			}
+			return s.String(tidy.KeySecret)
+		}}}, nil
 }

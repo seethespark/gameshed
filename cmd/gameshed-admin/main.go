@@ -5,6 +5,7 @@
 //	go run ./cmd/gameshed-admin collect on|off
 //	go run ./cmd/gameshed-admin set postmark_token   # asks for the value
 //	go run ./cmd/gameshed-admin make-admin           # asks for the address they sign in with
+//	go run ./cmd/gameshed-admin tidy                 # delete what has had its time (specs/deletion.md)
 //
 // migrate needs a DATABASE_URL that may create roles and schemas. The site itself runs as
 // gameshed_app, which may not.
@@ -16,11 +17,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/term"
 
 	"gameshed/internal/account"
@@ -29,6 +34,7 @@ import (
 	"gameshed/internal/code"
 	"gameshed/internal/collect"
 	"gameshed/internal/db"
+	"gameshed/internal/mail"
 	"gameshed/internal/messages"
 	"gameshed/internal/migrations"
 	"gameshed/internal/passkey"
@@ -37,6 +43,7 @@ import (
 	roles "gameshed/internal/rbac/pg"
 	"gameshed/internal/settings"
 	"gameshed/internal/setup"
+	"gameshed/internal/tidy"
 )
 
 var (
@@ -45,6 +52,7 @@ var (
 	// goes when GS4 is signed off and GS6 adds the page that says what is collected.
 	errNotReady = code.New("admin.collect_not_ready")
 	errManifest = code.New("admin.manifest")
+	errBusy     = code.New("admin.tidy_busy")
 )
 
 func main() {
@@ -76,6 +84,8 @@ func run(ctx context.Context, env setup.Env, in io.Reader, out io.Writer, args .
 		return migrate(ctx, env, say)
 	case len(args) == 2 && args[0] == "collect":
 		return setCollect(ctx, env, args[1], say)
+	case len(args) == 1 && args[0] == "tidy":
+		return tidyUp(ctx, env, say)
 	case len(args) == 1 && args[0] == "make-admin":
 		return makeAdmin(ctx, env, in, say)
 	case len(args) == 2 && args[0] == "set" && args[1] != collect.Key: // that one has its own checks
@@ -150,11 +160,43 @@ func set(ctx context.Context, env setup.Env, key string, in io.Reader, say func(
 	return nil
 }
 
+// tidyUp deletes what has had its time, as the daily job does.
+func tidyUp(ctx context.Context, env setup.Env, say func(string, ...string)) error {
+	pool, live, err := env.Open(ctx)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	job := &tidy.Job{Pool: pool, Accounts: account.New(accounts.New(pool), sender(env, pool, live)), Tables: migrations.Tables,
+		Collecting: collect.NewGate(live, func(ctx context.Context) error { return env.Ready(ctx, pool) }).Allowed,
+		Quiet:      &mail.Sender{Settings: live, Development: env.Development()}}
+	run, err := job.Run(ctx)
+	if errors.Is(err, tidy.ErrBusy) {
+		return errBusy
+	}
+	for _, name := range slices.Sorted(maps.Keys(run.Counts)) {
+		say("admin.tidied", "what", name, "count", strconv.Itoa(run.Counts[name]))
+	}
+	if err != nil {
+		return err
+	}
+	if run.Finished == nil {
+		say("admin.tidy_more")
+	} else {
+		say("admin.tidy_done")
+	}
+	return nil
+}
+
+func sender(env setup.Env, pool *pgxpool.Pool, live *settings.Live) *mail.Sender {
+	return &mail.Sender{Settings: live, Record: mail.Recorder(pool), Development: env.Development()}
+}
+
 // makeAdmin gives somebody who has joined the administrator's role, and a code for adding their
 // first passkey. It is how the first administrator is made, and the way back in for one who has lost
 // their passkeys and codes.
 func makeAdmin(ctx context.Context, env setup.Env, in io.Reader, say func(string, ...string)) error {
-	pool, _, err := env.Open(ctx)
+	pool, live, err := env.Open(ctx)
 	if err != nil {
 		return err
 	}
@@ -176,7 +218,8 @@ func makeAdmin(ctx context.Context, env setup.Env, in io.Reader, say func(string
 	if err := rbac.NewService(admin.Roles(), roles.New(pool)).Bootstrap(ctx, a.ID, admin.Administrator); err != nil {
 		return err
 	}
-	c, err := (&passkey.Service{Store: passkeys.New(pool), Now: time.Now}).RescueCode(ctx, a.ID)
+	c, err := (&passkey.Service{Store: passkeys.New(pool), Now: time.Now,
+		Tell: account.New(accounts.New(pool), sender(env, pool, live)).Notify}).RescueCode(ctx, a.ID)
 	if err != nil {
 		return err
 	}

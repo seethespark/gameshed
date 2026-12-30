@@ -1,4 +1,12 @@
 {{define "content"}}
+{{- if .Family.Member}}
+<p>{{t "members.family.grown"}} <strong>{{.Family.Member}}</strong></p>
+<details>
+<summary>{{t "members.family.leave"}}</summary>
+<p>{{t "members.family.grown.leave"}}</p>
+<form method="post" action="/family/leave"><button class="grave">{{t "members.family.leave"}}</button></form>
+</details>
+{{- else}}
 {{- if .NoPassword}}
 <p>{{t "members.family.needs_password"}}</p>
 <a class="button" href="/account?add=password">{{t "members.account.password.add"}}</a>
@@ -47,6 +55,28 @@
 </form>
 {{- end}}
 </details>
+<details{{if .Pending}} open{{end}}>
+<summary>{{t "members.family.handover"}}</summary>
+{{- if .Pending}}
+<p>{{t "members.family.handover.waiting"}} <strong>{{.Pending}}</strong></p>
+<form method="post" action="/family/handover/cancel"><input type="hidden" name="child" value="{{.ID}}"><button class="plain">{{t "members.family.handover.cancel"}}</button></form>
+{{- else}}
+<p>{{t "members.family.handover.why"}}</p>
+{{- if $.NoPassword}}
+<p>{{t "members.family.password_first"}}</p>
+{{- else}}
+<form method="post" action="/family/handover">
+<input type="hidden" name="child" value="{{.ID}}">
+<label for="handover-email-{{.ID}}">{{t "members.family.handover.email"}}</label>
+<input id="handover-email-{{.ID}}" name="email" type="email" autocomplete="off" autocapitalize="none" required>
+<label for="handover-{{.ID}}">{{t "members.your_password"}}</label>
+<input id="handover-{{.ID}}" name="password" type="password" autocomplete="current-password" required>
+<label class="tick"><input type="checkbox" name="thirteen" value="yes" required>{{t "members.family.handover.thirteen"}}</label>
+<button class="plain">{{t "members.family.handover.go"}}</button>
+</form>
+{{- end}}
+{{- end}}
+</details>
 <details>
 <summary>{{t "members.family.data"}}</summary>
 <form method="post" action="/family/download"><input type="hidden" name="child" value="{{.ID}}"><button class="plain">{{t "members.download"}}</button></form>
@@ -84,6 +114,26 @@
 </form>
 </section>
 {{- end}}
+{{- if .Family.Grown}}
+<section>
+<h2>{{t "members.family.grown.title"}}</h2>
+<p>{{t "members.family.grown.why"}}</p>
+{{- range .Family.Grown}}
+<p><strong>{{.Nickname}}</strong></p>
+{{- if and $.Family.Owner (not $.NoPassword)}}
+<details>
+<summary>{{t "members.family.grown.remove"}}</summary>
+<form method="post" action="/family/remove-grown">
+<input type="hidden" name="member" value="{{.ID}}">
+<label for="grown-{{.ID}}">{{t "members.your_password"}}</label>
+<input id="grown-{{.ID}}" name="password" type="password" autocomplete="current-password" required>
+<button class="grave">{{t "members.family.grown.remove"}}</button>
+</form>
+</details>
+{{- end}}
+{{- end}}
+</section>
+{{- end}}
 {{- if or .Family.Other (not .NoPassword)}}
 <section>
 <h2>{{t "members.family.other"}}</h2>
@@ -118,5 +168,6 @@
 </details>
 {{- end}}
 </section>
+{{- end}}
 {{- end}}
 {{end}}

@@ -52,6 +52,7 @@ type Member struct {
 	Account
 	Username string // a child's
 	Owner    bool
+	Grown    bool // took their own login over, and looks after nobody
 }
 
 // Family is a parent, perhaps another adult, and the children they look after.
@@ -72,10 +73,12 @@ type Invitation struct {
 
 // Held is what we hold about somebody, for them or their parent to download.
 type Held struct {
-	Nickname string      `json:"nickname"`
-	Email    string      `json:"email,omitempty"`
-	Username string      `json:"username,omitempty"`
-	Google   string      `json:"google_identifier,omitempty"`
+	Nickname string `json:"nickname"`
+	Email    string `json:"email,omitempty"`
+	Username string `json:"username,omitempty"`
+	Google   string `json:"google_identifier,omitempty"`
+	// Handover is the address a child's login is waiting to go to.
+	Handover string      `json:"waiting_to_be_handed_to,omitempty"`
 	JoinedAt time.Time   `json:"joined_at"`
 	LastUsed string      `json:"last_used_on"`
 	Sessions []time.Time `json:"signed_in_browsers_since"`
@@ -88,15 +91,26 @@ type HeldEvent struct {
 	At   time.Time `json:"when"`
 }
 
-// Adults are the members who aren't children.
-func (f Family) Adults() (out []Member) { return f.only(false) }
+// Adults are the members who look after the children: not the children, and not those who grew up
+// here and took their own login over.
+func (f Family) Adults() (out []Member) {
+	return f.only(func(m Member) bool { return !m.Child && !m.Grown })
+}
 
 // Children are the members somebody looks after.
-func (f Family) Children() (out []Member) { return f.only(true) }
+func (f Family) Children() (out []Member) { return f.only(func(m Member) bool { return m.Child }) }
 
-func (f Family) only(child bool) (out []Member) {
+// Grown are those who took their own login over.
+func (f Family) Grown() (out []Member) { return f.only(func(m Member) bool { return m.Grown }) }
+
+// IsGrown reports whether id is one of them.
+func (f Family) IsGrown(id ids.UUID) bool {
+	return slices.ContainsFunc(f.Members, func(m Member) bool { return m.ID == id && m.Grown })
+}
+
+func (f Family) only(want func(Member) bool) (out []Member) {
 	for _, m := range f.Members {
-		if m.Child == child {
+		if want(m) {
 			out = append(out, m)
 		}
 	}
@@ -219,6 +233,9 @@ func (s *Service) newPassphrase() (pass, hash string, err error) {
 // familyFor is a parent's family, begun now if they haven't one.
 func (s *Service) familyFor(ctx context.Context, parent ids.UUID) (Family, error) {
 	f, err := s.Store.FamilyOf(ctx, parent)
+	if err == nil && f.IsGrown(parent) {
+		return Family{}, ErrInFamily // they look after nobody here, and must leave to start their own
+	}
 	if !errors.Is(err, ErrNotFound) {
 		return f, err
 	}
@@ -451,7 +468,7 @@ func (s *Service) Leave(ctx context.Context, id ids.UUID) error {
 	if err != nil {
 		return err
 	}
-	if f.Owns(id) || !slices.ContainsFunc(f.Adults(), func(m Member) bool { return m.ID == id }) {
+	if f.Owns(id) || !f.IsGrown(id) && !slices.ContainsFunc(f.Adults(), func(m Member) bool { return m.ID == id }) {
 		return ErrNotFound
 	}
 	return s.part(ctx, f, id)
@@ -501,5 +518,10 @@ func (s *Service) HeldAboutChild(ctx context.Context, parent, child ids.UUID) (H
 	if _, err := s.childOf(ctx, parent, child); err != nil {
 		return Held{}, err
 	}
-	return s.Store.Held(ctx, child)
+	h, err := s.Store.Held(ctx, child)
+	if err != nil {
+		return h, err
+	}
+	h.Handover, err = s.PendingHandover(ctx, child)
+	return h, err
 }
