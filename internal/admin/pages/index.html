@@ -1,0 +1,7 @@
+{{define "content"}}
+<ul class="menu">
+{{- range .Menu}}
+<li><a href="{{.Path}}">{{.Name}}</a></li>
+{{- end}}
+</ul>
+{{end}}

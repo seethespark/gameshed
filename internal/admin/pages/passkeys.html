@@ -1,0 +1,18 @@
+{{define "content"}}
+<p>{{t "admin.passkeys.why"}}</p>
+{{- range .Data.Keys}}
+<div class="card">
+<h2>{{.Label}}</h2>
+<p>{{t "admin.passkeys.added"}} {{day .CreatedAt}}</p>
+{{- if gt (len $.Data.Keys) 1}}
+<form method="post" action="/admin/passkeys/remove"><input type="hidden" name="passkey" value="{{.ID}}"><button class="grave">{{t "admin.passkeys.remove"}}</button></form>
+{{- end}}
+</div>
+{{- end}}
+<p><a href="/admin/passkey/add">{{t "admin.passkeys.add"}}</a></p>
+<div class="card">
+<h2>{{t "admin.codes.title"}}</h2>
+<p>{{t "admin.codes.left"}} {{.Data.Left}}</p>
+<form method="post" action="/admin/passkeys/codes"><button>{{t "admin.codes.go"}}</button></form>
+</div>
+{{end}}

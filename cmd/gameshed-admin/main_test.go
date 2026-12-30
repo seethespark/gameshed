@@ -8,14 +8,25 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"gameshed/internal/account"
+	accounts "gameshed/internal/account/pg"
+	"gameshed/internal/actor"
+	"gameshed/internal/admin"
+	"gameshed/internal/audit"
 	"gameshed/internal/code"
+	"gameshed/internal/ids"
 	"gameshed/internal/messages"
+	"gameshed/internal/migrations"
 	"gameshed/internal/pgtest"
+	"gameshed/internal/rbac"
+	roles "gameshed/internal/rbac/pg"
 	"gameshed/internal/settings"
 	"gameshed/internal/setup"
 )
@@ -93,6 +104,77 @@ func TestSet(t *testing.T) {
 	}
 	if _, err := do(t, env, "set", "collect_data"); !errors.Is(err, errUsage) {
 		t.Errorf("collect_data went round its own checks: %v", err)
+	}
+}
+
+// The whole way in for the first administrator, short of the browser.
+func TestMakeAdmin(t *testing.T) {
+	env, ctx := newEnv(t), context.Background()
+	do(t, env, "migrate")
+	makeAdmin := func(address string) (string, error) {
+		var out bytes.Buffer
+		err := run(ctx, env, strings.NewReader(address+"\n"), &out, "make-admin")
+		return out.String(), err
+	}
+	if _, err := makeAdmin("sam@example.com"); !errors.Is(err, account.ErrNotFound) {
+		t.Errorf("somebody who hasn't joined = %v", err)
+	}
+	pool, _, err := env.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	people, now := accounts.New(pool), time.Now()
+	sam := account.Account{ID: ids.New(), Nickname: "Sam", Active: true, LastUsedOn: now}
+	m := account.Method{ID: ids.New(), AccountID: sam.ID, Email: "sam@example.com", SecretHash: "hash"}
+	if err := people.Create(ctx, sam, m); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := makeAdmin("sam@example.com"); !errors.Is(err, account.ErrNotFound) {
+		t.Errorf("somebody who hasn't confirmed their address = %v", err)
+	}
+	if err := people.SetVerified(ctx, m.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	out, err := makeAdmin(" Sam@Example.com ")
+	if err != nil || !regexp.MustCompile(`(?m)^    [a-z2-7]{4}(-[a-z2-7]{4}){3}$`).MatchString(out) {
+		t.Errorf("make-admin = %q, %v", out, err)
+	}
+	may, err := rbac.NewService(admin.Roles(), roles.New(pool)).Permissions(ctx, sam.ID)
+	if err != nil || len(may) != len(admin.Roles().Declared()) {
+		t.Errorf("permissions = %v, %v", may, err)
+	}
+	if err := people.SetActive(ctx, sam.ID, false); !errors.Is(err, account.ErrLastAdmin) {
+		t.Errorf("stopping the only administrator = %v", err)
+	}
+	if err := people.Erase(ctx, sam.ID, now); !errors.Is(err, account.ErrLastAdmin) {
+		t.Errorf("deleting the only administrator = %v", err)
+	}
+	changes, err := audit.Log{Pool: pool, Tables: migrations.Tables}.Recent(ctx, false, ids.UUID{}, 10)
+	if err != nil || len(changes) != 10 || changes[0].Table != "account_role" || changes[0].Name != "Sam" || changes[0].By != nil {
+		t.Errorf("the log = %+v, %v", changes, err)
+	}
+	// What an administrator does is there. What a player does to somebody, such as a parent, isn't.
+	moth := account.Account{ID: ids.New(), Nickname: "Moth", Active: true, LastUsedOn: now}
+	if err := people.Create(ctx, moth, account.Method{ID: ids.New(), AccountID: moth.ID, Email: "moth@example.com", SecretHash: "hash"}); err != nil {
+		t.Fatal(err)
+	}
+	for by, want := range map[ids.UUID]bool{sam.ID: true, moth.ID: false} {
+		about := moth.ID
+		if by == moth.ID {
+			about = sam.ID
+		}
+		if err := people.SetNickname(actor.With(ctx, by), about, "Renamed"); err != nil {
+			t.Fatal(err)
+		}
+		last, err := audit.Log{Pool: pool, Tables: migrations.Tables}.Recent(ctx, false, ids.UUID{}, 1)
+		if err != nil || (last[0].By != nil && *last[0].By == by) != want {
+			t.Errorf("a change by an administrator %v: %+v, %v", want, last, err)
+		}
+	}
+	older, err := audit.Log{Pool: pool, Tables: migrations.Tables}.Recent(ctx, true, changes[9].ID, 5)
+	if err != nil || len(older) != 5 || older[0].At.After(changes[9].At) {
+		t.Errorf("older changes = %+v, %v", older, err)
 	}
 }
 

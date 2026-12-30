@@ -26,11 +26,18 @@ import (
 
 	"gameshed/internal/account"
 	accounts "gameshed/internal/account/pg"
+	"gameshed/internal/admin"
+	"gameshed/internal/audit"
 	"gameshed/internal/collect"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/members"
 	"gameshed/internal/messages"
+	"gameshed/internal/migrations"
+	"gameshed/internal/passkey"
+	passkeys "gameshed/internal/passkey/pg"
+	"gameshed/internal/rbac"
+	roles "gameshed/internal/rbac/pg"
 	"gameshed/internal/setup"
 	"gameshed/internal/shadowlog"
 	"gameshed/internal/site"
@@ -74,7 +81,7 @@ func main() {
 		o.Games, o.Cache = builtIn, site.CacheDay
 	}
 	if d != nil {
-		o.Collecting, o.Members = d.gate.Allowed, d.members
+		o.Collecting, o.Members = d.gate.Allowed, []site.Pages{d.members, d.admin}
 		if hosted {
 			o.Cache = site.CacheMinute
 		}
@@ -93,6 +100,7 @@ func main() {
 type database struct {
 	gate    *collect.Gate
 	members *members.Pages
+	admin   *admin.Pages
 }
 
 // connect sets up what needs a database, or returns nil without one.
@@ -129,15 +137,27 @@ func connect(ctx context.Context, hosted bool) (*database, error) {
 		return nil, err // can't happen: Open has just read the same key
 	}
 	sender := &mail.Sender{Settings: live, Record: mail.Recorder(pool), Development: env.Development()}
-	return &database{
-		gate: collect.NewGate(live, ready),
-		members: members.New(members.Pages{
-			Accounts:    account.New(accounts.New(pool), sender),
-			Limits:      &limit.Limiter{Counter: limit.PG{Pool: pool}, Key: limitKey, Now: time.Now},
-			Secure:      hosted,
-			BehindProxy: hosted,
-			Address:     sender.Address,
-			Settle:      1500 * time.Millisecond,
-		}),
-	}, nil
+	people := account.New(accounts.New(pool), sender)
+	limits := &limit.Limiter{Counter: limit.PG{Pool: pool}, Key: limitKey, Now: time.Now}
+	var joining *members.Pages
+	looking := admin.New(admin.Pages{
+		Who:      func(r *http.Request) (account.Account, string, bool, error) { return joining.Who(r) },
+		Accounts: people,
+		Roles:    rbac.NewService(admin.Roles(), roles.New(pool)),
+		Passkeys: &passkey.Service{Store: passkeys.New(pool), Address: sender.Address, Now: time.Now},
+		Settings: live,
+		Changes:  audit.Log{Pool: pool, Tables: migrations.Tables},
+		Limits:   limits,
+		Fixed:    []string{collect.Key},
+	})
+	joining = members.New(members.Pages{
+		Accounts:    people,
+		Limits:      limits,
+		HasAdmin:    looking.HasAny,
+		Secure:      hosted,
+		BehindProxy: hosted,
+		Address:     sender.Address,
+		Settle:      1500 * time.Millisecond,
+	})
+	return &database{gate: collect.NewGate(live, ready), members: joining, admin: looking}, nil
 }

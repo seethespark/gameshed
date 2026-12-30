@@ -1,0 +1,53 @@
+{{define "content"}}
+{{- range .Data.Roles}}
+{{- $role := .}}
+<section class="card">
+<h2>{{.Name}}</h2>
+<ul>
+{{- range .Permissions}}
+<li>{{t (print "permission." .)}}</li>
+{{- end}}
+</ul>
+<h3>{{t "admin.roles.holders"}}</h3>
+{{- range .Holders}}
+<form method="post" action="/admin/roles/take" class="acts">
+<input type="hidden" name="role" value="{{$role.ID}}"><input type="hidden" name="account" value="{{.ID}}">
+<span class="tick">{{.Nickname}}</span><button>{{t "admin.roles.take"}}</button>
+</form>
+{{- else}}
+<p>{{t "admin.roles.nobody"}}</p>
+{{- end}}
+<details>
+<summary>{{t "admin.roles.give"}}</summary>
+<form method="post" action="/admin/roles/give">
+<input type="hidden" name="role" value="{{.ID}}">
+<label for="email-{{.ID}}">{{t "members.email"}}</label>
+<input id="email-{{.ID}}" name="email" type="email" autocomplete="off" required>
+<button class="main">{{t "admin.roles.give.go"}}</button>
+</form>
+</details>
+{{- if and $.Data.MayMake (not .System)}}
+<details>
+<summary>{{t "admin.roles.delete"}}</summary>
+<form method="post" action="/admin/roles/delete"><input type="hidden" name="role" value="{{.ID}}"><button class="grave">{{t "admin.roles.delete"}}</button></form>
+</details>
+{{- end}}
+</section>
+{{- end}}
+{{- if .Data.MayMake}}
+<section class="card">
+<h2>{{t "admin.roles.make"}}</h2>
+<form method="post" action="/admin/roles/make">
+<label for="role-name">{{t "admin.roles.make.name"}}</label>
+<input id="role-name" name="name" maxlength="60" required>
+<fieldset>
+<legend>{{t "admin.roles.make.may"}}</legend>
+{{- range .Data.Permissions}}
+<label class="tick"><input type="checkbox" name="permission" value="{{.}}">{{t (print "permission." .)}}</label>
+{{- end}}
+</fieldset>
+<button class="main">{{t "admin.roles.make.go"}}</button>
+</form>
+</section>
+{{- end}}
+{{end}}

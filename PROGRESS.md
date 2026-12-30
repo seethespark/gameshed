@@ -68,3 +68,7 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS8: four decisions the spec left open. A parent's password is asked for before anything that gives a child more
   freedom. When a second adult joins, friends stop until both agree. Deleting a parent keeps children another adult looks
   after. A family has no name, as we don't need one. Handing over at 13 became GS40.
+- **2026-12-30** GS32 (PR 10) and GS27 (PR 11) built by agents, reviewed and merged by the lead agent.
+- **2026-12-30** GS9: changes made on the account pages now carry who made them into the log. Until then they were recorded
+  with nobody's name, though `specs/families.md` said otherwise.
+- **2026-12-30** Deploying is a pull request from `main` into `vercel`, as the lead agent may not write to branches directly.
