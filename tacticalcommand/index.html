@@ -61,6 +61,7 @@ button.quiet { min-height: 32px; padding: 4px 10px; color: var(--muted); }
 }
 
 /* ---------- Start screen ---------- */
+.start-inner button { scroll-margin-bottom: 100px; }
 .start-inner {
   max-width: 960px;
   margin: 0 auto;
@@ -99,11 +100,14 @@ button.quiet { min-height: 32px; padding: 4px 10px; color: var(--muted); }
 .howto { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
 .howto summary { cursor: pointer; font-weight: 650; }
 .howto ol { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
-.start-action { display: flex; flex-wrap: wrap; gap: 8px; }
-.start-action button { flex: 1 1 260px; max-width: 360px; min-height: 48px; line-height: 1.25; }
-.start-action button small { display: block; font-size: 0.85rem; font-weight: 400; }
-.start-action p { flex-basis: 100%; font-size: 0.85rem; }
+.carry-on button, .start-action button { width: 100%; max-width: 360px; min-height: 48px; line-height: 1.25; }
+.carry-on button small { display: block; font-size: 0.85rem; font-weight: 400; }
+/* Stays in reach however far down the cards go. */
+.start-action { position: sticky; bottom: 0; z-index: 1; display: grid; justify-items: center; gap: 4px;
+  margin: 0 -20px -24px; padding: 10px 20px; background: var(--ground); border-top: 1px solid var(--line); }
+.start-action p { font-size: 0.85rem; text-align: center; }
 button.second { background: var(--panel); border-color: #3b5a65; color: var(--text); font-weight: 650; }
+.theatre-note { margin-top: 8px; }
 .level-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 
 /* ---------- Game screen ---------- */
@@ -214,9 +218,14 @@ dialog ul { padding-left: 20px; }
       <p class="pitch">Pick a nation, read the odds and take every enemy capital.</p>
     </header>
 
+    <div id="carry-on" class="carry-on" hidden>
+      <button type="button" id="carry-on-button" class="primary"></button>
+    </div>
+
     <section aria-labelledby="theatre-heading">
       <h2 id="theatre-heading">Theatre</h2>
       <div id="theatre-list" class="theatre-list"></div>
+      <p id="theatre-note" class="theatre-note" hidden></p>
     </section>
 
     <section aria-labelledby="nation-heading">
@@ -241,7 +250,6 @@ dialog ul { padding-left: 20px; }
     </details>
 
     <div class="start-action">
-      <button type="button" id="carry-on-button" class="primary" hidden></button>
       <button type="button" id="start-button" class="primary"></button>
       <p id="save-note" class="muted" hidden>Your saved game is replaced when you make your first move.</p>
     </div>
@@ -277,6 +285,12 @@ dialog ul { padding-left: 20px; }
           <option value="instant">Instant</option>
         </select>
       </label>
+    </section>
+
+    <section id="theatre-rule" aria-labelledby="theatre-rule-name" hidden>
+      <h3 id="theatre-rule-name"></h3>
+      <p id="theatre-rule-text"></p>
+      <p id="theatre-rule-status" class="muted"></p>
     </section>
 
     <section class="bank" aria-label="Supply">
@@ -358,13 +372,23 @@ const LEVELS = {
 };
 const DEFAULT_LEVEL = "medium";
 
+const SEA_ROUTE = { label: "Sea landing", attack: CONFIG.SEA_ATTACK };
+
 /* Everything that belongs to a theatre lives in its one object here, so a new theatre is a new entry.
    - `nations`, in turn order. `mods` are the numbers behind a nation's strengths, `rules` its unique
      rule, and `ai` the weights that give the computer player its personality.
    - `territories` are the regions. x and y place one on a 1000 × 700 map. `owner: null` is neutral.
-   - `routes` say which are neighbours: [from, to] by land, or [from, to, "sea"].
-   - `backdrop` is the map drawing.
-   - `rule` is the theatre's own rule. All its hooks are optional and must depend only on the state:
+   - `routes` say which are neighbours: [from, to] by land, or [from, to, kind, drawing]. The optional
+     drawing is an SVG path for a route that does not run straight.
+   - `kinds` (optional) says what a kind of route does. `attack` and `label` are a modifier for attacking
+     along it, `cost` is how much of a move one leg uses (1 if not given), and `gate` names a territory
+     that must be held to use it at all. `heading` introduces the list of them in the side panel. Sea
+     routes work the same way in every theatre.
+   - `patience` (optional) is the round after which a Hard rival starts to tire of waiting.
+   - `backdrop` is the map drawing, and `waters` the rivers and canals drawn over it.
+   - `rule` is the theatre's own rule. `name`, `text` and `key` (how to read the map) tell the player about it,
+     `status(state)` says how
+     it stands now, and `gateWorth` is how much the AI values holding a gate. All its hooks are optional and must depend only on the state:
      income(state, nationId, amount) returns the new amount, modifiers(state, from, to, attack,
      defence, add) adds named modifiers, and startTurn(state, events) changes the state as a turn opens. */
 const THEATRES = {
@@ -431,7 +455,7 @@ const THEATRES = {
       berlin:       { name: "Berlin",        x: 765, y: 285, supply: 30, owner: "germany", units: 8, capital: true, fort: 1 },
       rhineland:    { name: "Rhineland",     x: 612, y: 412, supply: 10, owner: "germany", units: 3 },
       bavaria:      { name: "Bavaria",       x: 740, y: 475, supply: 10, owner: "germany", units: 3 },
-      lowcountries: { name: "Low Countries", x: 515, y: 300, supply: 25, owner: null,      units: 8 },
+      lowcountries: { name: "Low Countries", x: 528, y: 300, supply: 25, owner: null,      units: 8 },
       scandinavia:  { name: "Scandinavia",   x: 690, y: 100, supply: 25, owner: null,      units: 8 },
       alps:         { name: "Alps",          x: 620, y: 575, supply: 10, owner: null,      units: 5, fort: 1 }
     },
@@ -453,8 +477,161 @@ const THEATRES = {
       "M560 687Q560 676 567 670L567 670Q574 664 577 675L579 679Q582 690 576 699L576 701Q570 710 565 704L565 704Q560 698 560 687Z"
     ]
   },
-  middleEast:    { name: "Middle East",    locked: true, blurb: "Long distances, few roads and one canal." },
-  centralAfrica: { name: "Central Africa", locked: true, blurb: "Rivers decide everything." },
+  middleEast: {
+    name: "Middle East", locked: false,
+    blurb: "Three old powers, long roads and one very useful canal.",
+    startSupply: 40,
+    rule: {
+      name: "The canal",
+      text: "Only the nation holding Bubastis may sail the canal, from the Nile round to the Gulf.",
+      key: "It is the gold dashed line on the map.",
+      gateWorth: 3,
+      status(state) {
+        const holder = state.territories.bubastis.owner;
+        const nation = THEATRES.middleEast.nations[holder];
+        return nation ? `${nation.name} holds Bubastis, so the canal is theirs alone.`
+          : "Nobody holds Bubastis yet, so the canal is closed.";
+      }
+    },
+    kinds: { canal: { label: "Canal voyage", attack: -0.1, gate: "bubastis", heading: "Holds the canal to" } },
+    nations: {
+      egypt: {
+        name: "Egypt", adjective: "Egyptian", colour: "#3fb59a",
+        motto: "The river provides",
+        strength: "Desert walls: +10% defence. Nile boats carry reinforcements two steps.",
+        catch: "Happier at home: −10% attack, units cost 10% more, 5% less supply and less saved up to start.",
+        mods: { income: 0.95, startSupply: 0.7, unitCost: 1.1, attack: -0.1, defence: 0.1, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 2 },
+        rules: {},
+        ai: { minWinChance: 0.65, aggression: 0.8, chokeValue: 0.95, counterValue: 1, capitalValue: 1.5, spearhead: 0, stackBefore: 3, fortify: 0.3 }
+      },
+      babylon: {
+        name: "Babylon", adjective: "Babylonian", colour: "#b07fe0",
+        motto: "Built to be admired",
+        strength: "15% more supply, +5% attack and +10% defence. Famous walls: forts are 30% stronger and rise one level each turn you hold the ground.",
+        catch: "Good soldiers cost 5% more, and you start with less saved up.",
+        mods: { income: 1.15, startSupply: 0.8, unitCost: 1.05, attack: 0.05, defence: 0.1, flank: 0.1, counterAttack: 0, fortStrength: 1.3, moveRange: 1 },
+        rules: { selfFortify: true },
+        ai: { minWinChance: 0.8, aggression: 2, chokeValue: 1.2, counterValue: 0.8, capitalValue: 1.4, spearhead: 0, stackBefore: 5, fortify: 0.3 }
+      },
+      persia: {
+        name: "Persia", adjective: "Persian", colour: "#e8734a",
+        motto: "Every road leads somewhere useful",
+        strength: "Horsemen: +20% attack, +10% defence, +20% flanking and withdraw after the first round. Units are 15% cheaper and royal roads carry them two steps.",
+        catch: "A long way to govern: 15% less supply.",
+        mods: { income: 0.85, startSupply: 1.1, unitCost: 0.85, attack: 0.2, defence: 0.1, flank: 0.2, counterAttack: 0, fortStrength: 1, moveRange: 2 },
+        rules: { withdraw: true },
+        ai: { minWinChance: 0.45, aggression: 1, chokeValue: 0.95, counterValue: 1, capitalValue: 1.6, spearhead: 0, stackBefore: 1, fortify: 0.2 }
+      }
+    },
+    territories: {
+      sais:       { name: "Sais",       x: 140, y: 205, supply: 10, owner: "egypt",   units: 2 },
+      memphis:    { name: "Memphis",    x: 205, y: 340, supply: 30, owner: "egypt",   units: 8, capital: true, fort: 1 },
+      thebes:     { name: "Thebes",     x: 235, y: 510, supply: 10, owner: "egypt",   units: 2 },
+      assur:      { name: "Assur",      x: 660, y: 200, supply: 10, owner: "babylon", units: 3 },
+      babylon:    { name: "Babylon",    x: 640, y: 345, supply: 30, owner: "babylon", units: 12, capital: true, fort: 1 },
+      uruk:       { name: "Uruk",       x: 685, y: 490, supply: 10, owner: "babylon", units: 4 },
+      ecbatana:   { name: "Ecbatana",   x: 850, y: 245, supply: 10, owner: "persia",  units: 4 },
+      susa:       { name: "Susa",       x: 815, y: 400, supply: 10, owner: "persia",  units: 3 },
+      pasargadae: { name: "Pasargadae", x: 880, y: 540, supply: 30, owner: "persia",  units: 8, capital: true, fort: 1 },
+      bubastis:   { name: "Bubastis",   x: 295, y: 230, supply: 20, owner: null,      units: 9 },
+      tyre:       { name: "Tyre",       x: 420, y: 140, supply: 25, owner: null,      units: 8 },
+      carchemish: { name: "Carchemish", x: 545, y: 90,  supply: 10, owner: null,      units: 5, fort: 1 },
+      tayma:      { name: "Tayma",      x: 435, y: 405, supply: 15, owner: null,      units: 3 },
+      parthia:    { name: "Parthia",    x: 905, y: 110, supply: 20, owner: null,      units: 7 }
+    },
+    routes: [
+      ["sais", "memphis"], ["memphis", "thebes"], ["sais", "bubastis"], ["memphis", "bubastis"],
+      ["bubastis", "tyre"], ["tyre", "carchemish"], ["carchemish", "assur"], ["assur", "babylon"],
+      ["babylon", "uruk"], ["uruk", "susa"], ["assur", "ecbatana"],
+      ["ecbatana", "susa"], ["susa", "pasargadae"], ["ecbatana", "pasargadae"],
+      ["tayma", "bubastis"], ["tayma", "babylon"], ["parthia", "ecbatana"],
+      ["sais", "tyre", "sea"],
+      ["bubastis", "uruk", "canal", "M295 230C330 330 320 420 350 520C380 640 560 660 610 600C640 560 660 520 685 490"],
+      ["bubastis", "pasargadae", "canal", "M295 230C330 330 310 450 345 540C390 690 700 690 880 540"]
+    ],
+    backdrop: [
+      "M-400 -400H1400V40C1100 70 900 20 760 60C660 90 560 40 480 80C420 120 430 200 380 215C320 190 250 170 180 160C100 160 60 120 -400 130Z",
+      "M322 260C350 300 350 380 390 470C420 540 470 600 470 660L430 1100H350C380 800 340 640 300 560C270 480 300 370 300 270Z",
+      "M715 525C740 560 800 580 850 610C900 640 960 630 1400 700V1100H640C640 900 720 800 780 690C760 640 700 600 690 560Z"
+    ],
+    waters: [
+      "M262 650C225 600 245 560 235 510C225 440 205 400 205 340C205 300 170 240 140 170",
+      "M205 340C230 300 265 255 290 180",
+      "M470 30C520 110 500 220 600 290C640 345 640 440 715 530",
+      "M640 30C650 120 690 250 680 330C700 420 690 470 715 530"
+    ]
+  },
+  centralAfrica: {
+    name: "Central Africa", locked: false,
+    blurb: "Three kingdoms, great rivers and no short way round them.",
+    startSupply: 40,
+    patience: 8,
+    rule: {
+      name: "The rivers",
+      text: "Units travel two steps along a river, but an attack across one is 25% weaker.",
+      key: "Blue lines are rivers to travel along. A blue wave marks a road that crosses one."
+    },
+    kinds: {
+      river: { cost: 0.5, heading: "By river to" },
+      crossing: { label: "River crossing", attack: -0.25, heading: "Across a river from" }
+    },
+    nations: {
+      kongo: {
+        name: "Kongo", adjective: "Kongo", colour: "#e4574f",
+        motto: "Everything comes to Mbanza",
+        strength: "15% more supply from tribute and shell money. +15% attack, +20% defence and units 5% cheaper.",
+        catch: "Tribute takes time to arrive: you start with 20% less supply.",
+        mods: { income: 1.15, startSupply: 0.8, unitCost: 0.95, attack: 0.15, defence: 0.2, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        rules: {},
+        ai: { minWinChance: 0.4, aggression: 0.7, chokeValue: 1.05, counterValue: 1, capitalValue: 1.5, spearhead: 0, stackBefore: 6, fortify: 0.3 }
+      },
+      luba: {
+        name: "Luba", adjective: "Luba", colour: "#d9a441",
+        motto: "We remember",
+        strength: "The memory keepers forget nothing: +35% counter-attack, +25% defence, +10% attack, 5% more supply, and you can withdraw after the first round.",
+        catch: "Careful councils: units cost 5% more.",
+        mods: { income: 1.05, startSupply: 1, unitCost: 1.05, attack: 0.1, defence: 0.25, flank: 0.15, counterAttack: 0.35, fortStrength: 1, moveRange: 1 },
+        rules: { withdraw: true },
+        ai: { minWinChance: 0.6, aggression: 1, chokeValue: 1.1, counterValue: 2, capitalValue: 1.5, spearhead: 0, stackBefore: 0, fortify: 0.3 }
+      },
+      lunda: {
+        name: "Lunda", adjective: "Lunda", colour: "#5b8def",
+        motto: "There is always room in the family",
+        strength: "New peoples join readily: units are 15% cheaper. +5% attack and +20% defence. Momentum adds +10% attack a step, up to three.",
+        catch: "15% less supply. Attacking off the line loses all momentum, and rivals can see the spearhead.",
+        mods: { income: 0.85, startSupply: 1, unitCost: 0.85, attack: 0.05, defence: 0.2, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        rules: { momentum: { step: 0.1, max: 3 } },
+        ai: { minWinChance: 0.7, aggression: 1.4, chokeValue: 0.8, counterValue: 0.6, capitalValue: 1.7, spearhead: 2, stackBefore: 0, fortify: 0.1 }
+      }
+    },
+    territories: {
+      soyo:         { name: "Soyo",         x: 110, y: 215, supply: 10, owner: "kongo", units: 2 },
+      mbanzakongo:  { name: "Mbanza Kongo", x: 160, y: 365, supply: 30, owner: "kongo", units: 7, capital: true, fort: 1 },
+      nsundi:       { name: "Nsundi",       x: 265, y: 245, supply: 10, owner: "kongo", units: 2 },
+      musumba:      { name: "Musumba",      x: 575, y: 545, supply: 30, owner: "lunda", units: 10, capital: true, fort: 1 },
+      upperkasai:   { name: "Upper Kasai",  x: 450, y: 610, supply: 10, owner: "lunda", units: 9 },
+      lulua:        { name: "Lulua",        x: 565, y: 395, supply: 10, owner: "lunda", units: 6 },
+      upemba:       { name: "Upemba",       x: 835, y: 430, supply: 30, owner: "luba",  units: 13, capital: true, fort: 1 },
+      kalundwe:     { name: "Kalundwe",     x: 735, y: 300, supply: 10, owner: "luba",  units: 6 },
+      kikondja:     { name: "Kikondja",     x: 850, y: 585, supply: 10, owner: "luba",  units: 2 },
+      teke:         { name: "Teke",         x: 405, y: 120, supply: 20, owner: null,    units: 4 },
+      matamba:      { name: "Matamba",      x: 284, y: 484, supply: 20, owner: null,    units: 6 },
+      kuba:         { name: "Kuba",         x: 505, y: 245, supply: 25, owner: null,    units: 6 },
+      songye:       { name: "Songye",       x: 850, y: 165, supply: 20, owner: null,    units: 8 }
+    },
+    routes: [
+      ["soyo", "mbanzakongo"], ["mbanzakongo", "nsundi"], ["soyo", "nsundi", "river"],
+      ["upperkasai", "musumba"], ["upperkasai", "lulua"], ["musumba", "lulua", "river"],
+      ["kalundwe", "upemba"], ["upemba", "kikondja", "river"], ["kalundwe", "kikondja"],
+      ["nsundi", "teke", "river"], ["teke", "kuba", "river"], ["kuba", "lulua", "river"],
+      ["mbanzakongo", "matamba"], ["nsundi", "kuba", "crossing"], ["matamba", "upperkasai", "crossing"],
+      ["matamba", "nsundi", "crossing"], ["kuba", "kalundwe", "crossing"], ["lulua", "kalundwe", "crossing"],
+      ["kalundwe", "songye"]
+    ],
+    backdrop: [
+      "M-400 -400H90C70 60 40 140 75 230C90 300 60 380 80 450C110 540 60 640 70 1100H-400Z"
+    ]
+  },
   americas:      { name: "Americas",       locked: true, blurb: "Two oceans to watch at once." },
   seAsia:        { name: "SE Asia",        locked: true, blurb: "An island war for five powers." }
 };
@@ -480,19 +657,32 @@ const Rules = (() => {
   const unitCost = (state, id) => Math.round(CONFIG.UNIT_COST * modsOf(state, id).unitCost);
   const owned = (state, id) => Object.keys(state.territories).filter(t => state.territories[t].owner === id);
 
-  function neighbours(state, id) {
+  // Every route out of a territory, whether or not anyone can use it at present.
+  function links(state, id) {
     const theatre = theatreOf(state);
     let map = routeCache.get(theatre);
     if (!map) {
       map = {};
       for (const key of Object.keys(theatre.territories)) map[key] = [];
       for (const [a, b, kind] of theatre.routes) {
-        map[a].push({ id: b, sea: kind === 'sea' });
-        map[b].push({ id: a, sea: kind === 'sea' });
+        const sea = kind === 'sea';
+        const does = sea ? SEA_ROUTE : (theatre.kinds && theatre.kinds[kind]) || {};
+        const link = { sea, kind: kind || 'land', attack: does.attack || 0, label: does.label || '',
+          cost: does.cost || 1, gate: does.gate || null };
+        map[a].push({ id: b, ...link });
+        map[b].push({ id: a, ...link });
       }
       routeCache.set(theatre, map);
     }
     return map[id];
+  }
+
+  // A gated route is open only to whoever holds its gate.
+  const usable = (state, link, nation) => !link.gate || (!!nation && state.territories[link.gate].owner === nation);
+
+  // Where a nation could go from a territory: by default, the nation that holds it.
+  function neighbours(state, id, nation = state.territories[id].owner) {
+    return links(state, id).filter(link => usable(state, link, nation));
   }
 
   function capitals(state) {
@@ -586,19 +776,22 @@ const Rules = (() => {
 
   const available = land => Math.max(0, Math.min(land.ready, land.units - 1));
 
-  // Shortest path through the mover's own land, or null if out of range.
+  // Shortest path through the mover's own land, or null if out of range. A leg costs 1 unless its kind
+  // of route says less.
   function pathTo(state, from, to, range) {
     const owner = state.territories[from].owner;
-    let frontier = [[from]];
-    const seen = new Set([from]);
-    for (let step = 0; step < range; step++) {
+    let frontier = [{ path: [from], cost: 0 }];
+    const cheapest = new Map([[from, 0]]);
+    while (frontier.length) {
       const next = [];
-      for (const path of frontier) {
-        for (const n of neighbours(state, path[path.length - 1])) {
-          if (seen.has(n.id) || state.territories[n.id].owner !== owner) continue;
-          seen.add(n.id);
+      for (const { path, cost } of frontier) {
+        for (const n of neighbours(state, path[path.length - 1], owner)) {
+          const total = cost + n.cost;
+          if (total > range || state.territories[n.id].owner !== owner) continue;
+          if (cheapest.has(n.id) && cheapest.get(n.id) <= total) continue;
+          cheapest.set(n.id, total);
           if (n.id === to) return [...path, n.id];
-          next.push([...path, n.id]);
+          next.push({ path: [...path, n.id], cost: total });
         }
       }
       frontier = next;
@@ -632,7 +825,7 @@ const Rules = (() => {
     const add = (list, label, value) => { if (value) list.push({ label, value }); };
 
     add(attack, `${nationOf(state, id).adjective} attack`, mods.attack);
-    const flankers = neighbours(state, to).filter(n => state.territories[n.id].owner === id).length;
+    const flankers = neighbours(state, to, id).filter(n => state.territories[n.id].owner === id).length;
     if (flankers >= CONFIG.FLANK_MIN) add(attack, 'Flanking', mods.flank);
     if (defender && target.takenBy === defender && target.takenAt > faction.prevTurnAt) {
       add(attack, 'Counter-attack', mods.counterAttack);
@@ -643,7 +836,7 @@ const Rules = (() => {
       add(attack, `Momentum ×${level}`, level * momentum.step);
     }
     const route = neighbours(state, from).find(n => n.id === to);
-    if (route && route.sea) add(attack, 'Sea landing', CONFIG.SEA_ATTACK);
+    if (route) add(attack, route.label, route.attack);
     if (state.round > CONFIG.ESCALATION_FROM) {
       add(attack, 'Escalation', (state.round - CONFIG.ESCALATION_FROM) * CONFIG.ESCALATION_STEP);
     }
@@ -1013,7 +1206,7 @@ const Rules = (() => {
   }
 
   return {
-    create, neighbours, capitals, unitCost, income, check, apply, targets, modifiers,
+    create, links, usable, neighbours, capitals, unitCost, income, check, apply, targets, modifiers,
     forecast, forecastBattle, odds, hits, save, load
   };
 })();
@@ -1028,7 +1221,12 @@ const AI = (() => {
   const landOf = (state, id) => state.territories[id];
   const placeOf = (state, id) => THEATRES[state.theatre].territories[id];
   const ownedBy = (state, f) => Object.keys(state.territories).filter(t => state.territories[t].owner === f);
-  const isBorder = (state, id, me) => Rules.neighbours(state, id).some(n => landOf(state, n.id).owner !== me);
+  // The extra worth of a territory that opens a route.
+  const gateWorth = (state, id) => {
+    const theatre = THEATRES[state.theatre];
+    return Object.values(theatre.kinds || {}).some(k => k.gate === id) ? theatre.rule.gateWorth || 0 : 0;
+  };
+  const isBorder = (state, id, me) => Rules.neighbours(state, id, me).some(n => landOf(state, n.id).owner !== me);
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
   // Varies an opinion about a move, so that games differ. It is drawn from the state rather than
@@ -1068,13 +1266,13 @@ const AI = (() => {
     const forces = [];
     // Only one neighbour can receive a rival's new units, but we cannot know which.
     const raised = {};
-    for (const n of Rules.neighbours(state, id)) {
+    for (const n of Rules.links(state, id)) {
       const owner = landOf(state, n.id).owner;
-      if (!owner || owner === me || n.id === ignore) continue;
+      if (!owner || owner === me || n.id === ignore || !Rules.usable(state, n, owner)) continue;
       const mods = nationOf(state, owner).mods;
       const faction = state.factions[owner];
       const momentum = nationOf(state, owner).rules.momentum;
-      let strength = 1 + mods.attack + (n.sea ? CONFIG.SEA_ATTACK : 0);
+      let strength = 1 + mods.attack + n.attack;
       if (momentum && (faction.spearhead === n.id || faction.spearhead === id)) {
         strength += momentum.step * Math.min(momentum.max, faction.momentum + 1);
       }
@@ -1100,11 +1298,11 @@ const AI = (() => {
   function holdValue(state, id, me) {
     const place = placeOf(state, id);
     const weights = nationOf(state, me).ai;
-    const exposed = Rules.neighbours(state, id).filter(n => landOf(state, n.id).owner !== me).length;
+    const exposed = Rules.links(state, id).filter(n => landOf(state, n.id).owner !== me).length;
     let value = place.supply / 10 + 1 + weights.chokeValue * exposed * 0.35;
     const capital = Rules.capitals(state).find(c => c.id === id);
     if (capital) value += capital.home === me ? 4 + 2 * weights.chokeValue : 4;
-    return value;
+    return value + gateWorth(state, id);
   }
 
   // Would taking this capital end the war?
@@ -1116,7 +1314,7 @@ const AI = (() => {
     const weights = nationOf(state, me).ai;
     const target = landOf(state, to);
     const place = placeOf(state, to);
-    let value = place.supply / 10 + 2;
+    let value = place.supply / 10 + 2 + gateWorth(state, to);
     const capital = Rules.capitals(state).find(c => c.id === to);
     if (capital && capital.home !== me) value += 4 * weights.capitalValue;
     if (capital && capital.home === me) value += 8;
@@ -1211,7 +1409,7 @@ const AI = (() => {
     const weights = nationOf(state, me).ai;
     let best = null;
     for (const from of ownedBy(state, me)) {
-      for (const n of Rules.neighbours(state, from)) {
+      for (const n of Rules.neighbours(state, from, me)) {
         const target = landOf(state, n.id);
         if (target.owner === me) continue;
         const mods = Rules.modifiers(state, from, n.id);
@@ -1284,7 +1482,7 @@ const AI = (() => {
     const dist = new Map(goals.map(g => [g, 0]));
     const queue = [...goals];
     for (let i = 0; i < queue.length; i++) {
-      for (const n of Rules.neighbours(state, queue[i])) {
+      for (const n of Rules.neighbours(state, queue[i], me)) {
         if (dist.has(n.id) || landOf(state, n.id).owner !== me) continue;
         dist.set(n.id, dist.get(queue[i]) + 1);
         queue.push(n.id);
@@ -1346,7 +1544,7 @@ const AI = (() => {
   }
 
   /* ---------- looking ahead ---------- */
-  const PATIENCE = 8; // round after which holding back starts to look worse
+  const PATIENCE = 6; // round after which holding back starts to look worse
 
   // How good a position is for one nation, set against its strongest rival.
   function standing(state, me) {
@@ -1387,7 +1585,7 @@ const AI = (() => {
     for (const action of candidates) {
       // Careful players can wait for ever, so the longer the war, the more an attack is worth for its own sake.
       const commits = action.type === 'attack' || action.choice === 'press';
-      let value = commits ? futures * Math.max(0, state.round - PATIENCE) : 0;
+      let value = commits ? futures * 10 * Math.max(0, state.round - (THEATRES[state.theatre].patience || PATIENCE)) : 0;
       for (let n = 0; n < futures; n++) value += future(state, action, n);
       if (value > bestValue) { best = action; bestValue = value; }
     }
@@ -1421,7 +1619,7 @@ const AI = (() => {
 const WarMap = (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const NEUTRAL = '#8fa0a6';
-  const HIT_RADIUS = 56; // about 44px on a narrow phone without neighbouring targets overlapping
+  const HIT_RADIUS = 57; // about 44px on a narrow phone without neighbouring targets overlapping
 
   const STYLE = `
     .wm-root { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none;
@@ -1471,6 +1669,7 @@ const WarMap = (() => {
   const nationOf = (id) => theatre.nations[id];
   const colourOf = (faction) => (faction && nationOf(faction) ? nationOf(faction).colour : NEUTRAL);
   const point = (id) => theatre.territories[id];
+  const gateOf = (id) => Object.values(theatre.kinds || {}).some((k) => k.gate === id);
   const radiusOf = (id) => (point(id).capital ? 31 : 26) * size.counter;
 
   function starPath(r) {
@@ -1526,14 +1725,33 @@ const WarMap = (() => {
       el('path', { d, fill: '#172b31', stroke: '#3d5a61', 'stroke-width': 1.5 }, svg);
     }
 
+    for (const d of theatre.waters || []) {
+      el('path', { d, fill: 'none', stroke: '#27505f', 'stroke-width': 6, 'stroke-linecap': 'round' }, svg);
+    }
+
     const routeLayer = el('g', { fill: 'none', 'stroke-linecap': 'round' }, svg);
-    for (const [a, b, kind] of theatre.routes) {
-      const d = `M${point(a).x} ${point(a).y}L${point(b).x} ${point(b).y}`;
+    for (const [a, b, kind = 'land', drawing] of theatre.routes) {
+      const d = drawing || `M${point(a).x} ${point(a).y}L${point(b).x} ${point(b).y}`;
       // A casing in the ground colour keeps routes distinct from coastlines.
       el('path', { d, stroke: '#0d1b20', 'stroke-width': kind === 'sea' ? 7 : 10, 'stroke-opacity': 0.8 }, routeLayer);
       const line = el('path', { d }, routeLayer);
-      routes.push({ a, b, sea: kind === 'sea', line });
-      styleRoute(routes[routes.length - 1], null);
+      const route = { a, b, kind, line };
+      routes.push(route);
+      styleRoute(route, null);
+      if (kind === 'crossing') {
+        // A wave across the middle of the road: here it meets a river.
+        const mid = { x: (point(a).x + point(b).x) / 2, y: (point(a).y + point(b).y) / 2 };
+        const wave = el('g', { transform: `translate(${mid.x} ${mid.y})` }, routeLayer);
+        el('circle', { r: 17, fill: '#0d1b20', stroke: '#4fa8e0', 'stroke-width': 2.5 }, wave);
+        el('path', { d: 'M-10 -4q5 -6 10 0t10 0M-10 6q5 -6 10 0t10 0', stroke: '#8fd0f5', 'stroke-width': 3 }, wave);
+      }
+      if (kind === 'canal' && !svg.querySelector('.wm-canal')) {
+        // Named once, on the first stretch.
+        const where = line.getPointAtLength ? line.getPointAtLength(line.getTotalLength() * 0.45) : point(a);
+        const name = text(routeLayer, 'Canal', { class: 'wm-fxtext wm-canal', x: where.x + 34, y: where.y,
+          fill: '#e8c15a', 'font-size': 24 });
+        name.style.strokeWidth = '5px';
+      }
     }
 
     const nodeLayer = el('g', {}, svg);
@@ -1584,11 +1802,20 @@ const WarMap = (() => {
     return changed;
   }
 
+  const ROUTE_STYLES = {
+    land: { colour: '#718a8e', width: 4.5 },
+    sea: { colour: '#5f8794', width: 3.5, dashes: '4 11' },
+    river: { colour: '#4fa8e0', width: 8 },
+    crossing: { colour: '#718a8e', width: 4.5 },
+    canal: { colour: '#e8c15a', width: 4.5, dashes: '14 9' }
+  };
+
   function styleRoute(route, tint) {
-    const { line, sea } = route;
-    line.setAttribute('stroke', tint || (sea ? '#5f8794' : '#718a8e'));
-    line.setAttribute('stroke-width', tint ? 6 : sea ? 3.5 : 4.5);
-    if (sea) line.setAttribute('stroke-dasharray', '4 11');
+    const { line, kind } = route;
+    const style = ROUTE_STYLES[kind] || ROUTE_STYLES.land;
+    line.setAttribute('stroke', tint || style.colour);
+    line.setAttribute('stroke-width', tint ? Math.max(6, style.width) : style.width);
+    if (style.dashes) line.setAttribute('stroke-dasharray', style.dashes);
   }
 
   function render(state, highlights) {
@@ -1664,6 +1891,13 @@ const WarMap = (() => {
       }
     }
 
+    if (gateOf(id)) {
+      const gate = el('g', { transform: `translate(${-r - 4 * k} ${r * 0.45}) scale(${k})` }, body);
+      el('circle', { r: 13, fill: '#0d1b20', stroke: '#e8c15a', 'stroke-width': 2.5 }, gate);
+      el('path', { d: 'M-7 -3q3.5 -4.5 7 0t7 0M-7 5q3.5 -4.5 7 0t7 0', fill: 'none', stroke: '#e8c15a',
+        'stroke-width': 2.5, 'stroke-linecap': 'round' }, gate);
+    }
+
     const spearheads = state ? state.order.filter((f) => state.factions[f].alive && state.factions[f].spearhead === id) : [];
     spearheads.forEach((f, i) => {
       const level = state.factions[f].momentum;
@@ -1690,7 +1924,8 @@ const WarMap = (() => {
     plate.setAttribute('width', width + 10);
     plate.setAttribute('height', fontSize * 1.2);
 
-    group.setAttribute('aria-label', describe(place, land, state, marks, spearheads));
+    group.setAttribute('aria-label', describe(place, land, state, marks, spearheads)
+      + (gateOf(id) ? ', holds the canal' : ''));
     group.setAttribute('aria-pressed', String(marks.selected));
   }
 
@@ -2032,9 +2267,15 @@ const WarMap = (() => {
         theatreId = id;
         if (!data.nations[nationId]) nationId = Object.keys(data.nations)[0];
         renderStart();
+        // The cards were rebuilt, so put the keyboard back where it was.
+        $('theatre-list').querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
       });
       return button;
     }));
+
+    const rule = theatre().rule.text;
+    $('theatre-note').hidden = !rule;
+    $('theatre-note').replaceChildren(...(rule ? [el('span', { className: 'term', textContent: `${theatre().rule.name}: ` }), rule] : []));
 
     $('nation-list').replaceChildren(...Object.keys(theatre().nations).map((id) => {
       const f = nation(id);
@@ -2071,7 +2312,7 @@ const WarMap = (() => {
   function renderStartButtons() {
     const game = savedGame();
     const carryOn = $('carry-on-button');
-    carryOn.hidden = !game;
+    $('carry-on').hidden = !game;
     $('save-note').hidden = !game;
     if (game) {
       const where = THEATRES[game.theatre];
@@ -2370,9 +2611,24 @@ const WarMap = (() => {
       else item.removeAttribute('aria-current');
     }
     $('guidance').textContent = guidance();
+    const rule = theatre().rule;
+    $('theatre-rule').hidden = !rule.text;
+    $('theatre-rule-name').textContent = rule.name || '';
+    $('theatre-rule-text').textContent = rule.text ? `${rule.text} ${rule.key}` : '';
+    $('theatre-rule-status').textContent = rule.status ? rule.status(state) : '';
     const own = state.factions[state.player];
     $('bank').textContent = num(own.supply);
     $('income').textContent = `+${num(Rules.income(state, state.player))}`;
+  }
+
+  // What the theatre's special routes mean for one territory, in words for those who cannot see the map.
+  function routeNotes(id) {
+    return Object.entries(theatre().kinds || {}).map(([kind, does]) => {
+      // A gated route is listed from its gate, open or not.
+      const to = Rules.links(state, id).filter((n) => n.kind === kind && (!does.gate || does.gate === id));
+      if (!to.length) return null;
+      return el('p', { className: 'muted', textContent: `${does.heading}: ${to.map((n) => placeName(n.id)).join(', ')}.` });
+    }).filter(Boolean);
   }
 
   function renderDetails() {
@@ -2388,7 +2644,8 @@ const WarMap = (() => {
       el('p', { className: 'name-line' }, swatch(t.owner), data.name),
       el('p', {}, 'Held by ', who(t.owner), capital ? `. ${nation(capital.home).adjective} capital.` : '.'),
       el('dl', { className: 'facts' }, ...facts.map(([term, value]) =>
-        el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: String(value) })))));
+        el('div', {}, el('dt', { textContent: term }), el('dd', { textContent: String(value) })))),
+      ...routeNotes(selected));
   }
 
   function renderSupplyActions() {
