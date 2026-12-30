@@ -89,9 +89,9 @@ Fixed choices and no typing, telling the administrator and a child's parent. Mus
 Agent drafts the illegal content risk assessment and children's access assessment from Ofcom's own guidance; Nick uses Ofcom's checking tool, reviews and signs. **Blocks multiplayer going live.**
 
 ### GS18 Multiplayer: move and revise the spec
-**Status:** todo · **Size:** S · **Plan:** stage 5 · **For:** agent.claude.opus
+**Status:** built · **Size:** S · **Plan:** stage 5 · **For:** person
 
-`roomservice/` becomes `multiplayer/`. Bring its spec into line with `spec.md` §10: accounts, family rooms and the binary format, byte by byte.
+`multiplayer/SPEC.md`. **To check:** read §3 on who gets in, and §11 on how each game plays.
 
 ### GS19 Multiplayer: rooms, actions and updates
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS18 · **For:** agent.claude.opus
@@ -169,6 +169,6 @@ Four to choose from, each flying differently, none simply better. Proved with th
 Visible gusts and thermals, then storm clouds, kites and planes.
 
 ### GS34 Helium High: the daily run
-**Status:** todo · **Size:** S · **Plan:** stage 6 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** S · **Plan:** stage 6 · **For:** person
 
 One seed a day, the same sky for everyone. No streaks.

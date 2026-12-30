@@ -46,3 +46,6 @@ duckface/training/*.so
 e2e/node_modules/
 e2e/test-results/
 e2e/playwright-report/
+
+# Multiplayer service rooms
+multiplayer/data/
