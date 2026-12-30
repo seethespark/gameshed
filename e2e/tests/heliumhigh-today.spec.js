@@ -68,6 +68,14 @@ test('the whole screen steers, and both buttons fit however the phone is held', 
   await todayButton(page).tap();
   const box = await page.locator('#game').boundingBox();
   expect(box.x).toBeGreaterThan(100);
-  const hit = await page.evaluate(() => document.elementFromPoint(30, 200).id);
-  expect(hit).toBe('stage');
+  // A thumb put down in a bar gets a joystick there, so it steers from there too.
+  const touch = await page.context().newCDPSession(page);
+  const finger = (type, x, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  await finger('touchStart', 60, 300);
+  await finger('touchMove', 90, 280);
+  const ring = page.locator('#stick');
+  await expect(ring).toBeVisible();
+  expect((await ring.boundingBox()).x).toBeLessThan(box.x);
+  await finger('touchEnd');
+  await expect(ring).toBeHidden();
 });

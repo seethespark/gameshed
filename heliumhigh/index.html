@@ -13,6 +13,10 @@
          -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   #stage { position: fixed; inset: 0; display: grid; place-items: center; }
   canvas { display: block; }
+  /* The joystick is part of the page, not the picture, so it shows wherever the thumb is. */
+  #stick, #knob { position: fixed; left: 0; top: 0; border-radius: 50%; pointer-events: none; }
+  #stick { width: 120px; height: 120px; margin: -60px 0 0 -60px; background: rgba(255,248,234,.3); }
+  #knob { width: 48px; height: 48px; margin: -24px 0 0 -24px; background: rgba(255,248,234,.8); }
   .corner { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
   .corner button { width: 44px; height: 44px; padding: 10px; border: 0; border-radius: 50%; background: rgba(255,248,234,.88); color: var(--ink); cursor: pointer; }
   .corner svg { display: block; width: 24px; height: 24px; }
@@ -59,6 +63,7 @@
 </head>
 <body>
 <div id="stage"><canvas id="game" aria-label="Helium High game"></canvas></div>
+<div id="stick" hidden></div><div id="knob" hidden></div>
 
 <div class="corner">
   <button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
@@ -4221,16 +4226,14 @@ const Input = (function () {
     ctx.restore();
   }
 
-  function drawTouchStick() {
+  function showTouchStick() {
     const s = Input.touch;
-    if (!s) return;
-    // Touches are measured on the whole screen; the picture may have bars round it.
-    const at = (x, y) => [(x - canvas.offsetLeft) / view.scale, (y - canvas.offsetTop) / view.scale];
-    const radius = 60 / view.scale;
-    ctx.fillStyle = "rgba(255,248,234,.3)";
-    ctx.beginPath(); ctx.arc(...at(s.originX, s.originY), radius, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "rgba(255,248,234,.8)";
-    ctx.beginPath(); ctx.arc(...at(s.x, s.y), radius * 0.4, 0, Math.PI * 2); ctx.fill();
+    const put = (id, x, y) => {
+      $(id).hidden = !s;
+      if (s) $(id).style.transform = `translate(${x}px, ${y}px)`;
+    };
+    put("stick", s?.originX, s?.originY);
+    put("knob", s?.x, s?.y);
   }
 
   /* ---- Main loop ---- */
@@ -4265,7 +4268,7 @@ const Input = (function () {
 
     if (game.mode === "playing" || game.mode === "dying") drawHud();
     if (game.mode === "start") drawChoices();
-    drawTouchStick();
+    showTouchStick();
   }
 
   let last = performance.now();
