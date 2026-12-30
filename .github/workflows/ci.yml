@@ -116,3 +116,29 @@ jobs:
           npm --prefix e2e ci
           cd e2e && npx playwright install --with-deps chromium
       - run: make test-e2e
+
+  # Helium High's full balance run is too slow for `make test`, which runs it with --quick.
+  # It runs only when that game has changed.
+  balance:
+    name: balance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          fetch-depth: 0 # to see what changed
+          persist-credentials: false
+      - name: Has Helium High changed?
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A base that can't be compared (a first push, say) counts as changed.
+          if git diff --quiet "$BASE" HEAD -- heliumhigh/; then echo "run=no"; else echo "run=yes"; fi >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v5.0.0
+        if: steps.changed.outputs.run == 'yes'
+        with:
+          node-version: 22.22.0
+      - name: Full balance run
+        if: steps.changed.outputs.run == 'yes'
+        run: node heliumhigh/test/flybot.js

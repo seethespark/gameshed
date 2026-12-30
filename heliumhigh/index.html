@@ -38,7 +38,12 @@
   .flyers canvas { width: 100%; max-width: 64px; height: 56px; margin: 0 auto; }
   .traits { margin-top: 8px; font-size: .95rem; }
   .traits span { display: block; }
-  .other { display: block; margin: 8px auto 0; min-height: 44px; padding: 8px 20px; border: 2px solid var(--ink); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 12px; }
+  #startPanel .actions .play { margin-bottom: 0; }
+  #startPanel .actions { flex-direction: column; }
+  #todayBest { font-weight: 600; }
+  .other[hidden] { display: none; }
+  .other { display: block; margin: 8px 0 0; min-height: 44px; padding: 8px 20px; border: 2px solid var(--ink); border-radius: 999px; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
   @media (orientation: portrait) and (max-width: 600px) { .rotate { display: block; } }
   @media (min-height: 461px) { .short { display: none; } }
   @media (orientation: portrait) and (max-height: 700px) { #startPanel .blurb { display: none; } h1 { font-size: 2.2rem; } }
@@ -48,7 +53,8 @@
     #startPanel .blurb, #startPanel dl { display: none; }
     .flyers { margin-top: 8px; } .flyers canvas { height: 46px; }
     .traits { margin-top: 4px; font-size: .9rem; }
-    .stats { margin-top: 6px; } .other { margin-top: 6px; } }
+    .stats { margin-top: 6px; } .other { margin-top: 6px; }
+    #startPanel .actions { flex-direction: row; } #startPanel .actions .other { margin-top: 10px; } }
 </style>
 </head>
 <body>
@@ -71,7 +77,10 @@
     <dt>Pause</dt><dd>P or Esc</dd>
   </dl>
   <p class="rotate">Turn your phone sideways for a bigger view.</p>
-  <button class="play" id="startBtn">Play</button>
+  <div class="actions">
+    <button class="play" id="startBtn">Play</button>
+    <button class="other" id="todayBtn">Today's sky <span id="todayBest"></span></button>
+  </div>
 </div></section>
 
 <section class="panel" id="pausePanel" hidden><div class="card">
@@ -88,7 +97,10 @@
     <div><dt>Best</dt><dd id="overBest"></dd></div>
   </dl>
   <button class="play" id="restartBtn">Restart</button>
-  <button class="other" id="changeBtn">Change flyer</button>
+  <div class="actions">
+    <button class="other" id="changeBtn">Change flyer</button>
+    <button class="other" id="copyBtn" hidden>Copy result</button>
+  </div>
 </div></section>
 
 <script>
@@ -103,7 +115,8 @@ const CONFIG = {
     PX_PER_METRE: 20,          // px/m. Raising: metres (score) accumulate more slowly.
     MIN_WIDTH: 720,            // px. Raising: widens the narrowest supported view.
     MAX_WIDTH: 1700,           // px. Raising: lets wide screens see further ahead.
-    MAX_STEP: 0.05             // s. Raising: tolerates longer frame hitches, at the cost of accuracy.
+    MAX_STEP: 0.05,            // s. Raising: tolerates longer frame hitches, at the cost of accuracy.
+    STEP: 1 / 60               // s. The fixed step the game is played in.
   },
 
   PLAYER: {
@@ -291,6 +304,13 @@ const CONFIG = {
     HIT_SCALE: 0.8             // fraction of radius. Raising: tangles more easily.
   },
 
+  // Today's sky: the same course for everyone, laid out by distance.
+  DAILY: {
+    WIDTH: 720,                // px. Everyone sees the same width. Raising: smaller on phones.
+    SKY_WINDOW: 2500,          // px kept for each gust, cloud or kite before the next gap starts.
+    CLEAR_BEFORE: 1300         // px before a cloud or kite in which no bird sets off, so the sky is clear.
+  },
+
   SCORING: {
     NORMAL: 10,                // points.
     GOLD: 50,                  // points. Raising: more reason to risk the sun.
@@ -338,9 +358,10 @@ const Sim = (() => {
   }
   const emit = (g, type, x, y, extra) => g.events.push(Object.assign({ type, x, y }, extra));
 
-  function create(viewW, rng = Math.random, character = 'puffer') {
-    const width = clamp(viewW, W.MIN_WIDTH, W.MAX_WIDTH);
-    const g = { viewW: width, rng, events: [], characterId: known(character) };
+  // `day` makes it that day's sky: everything random comes from it, and the width is set.
+  function create(viewW, rng = Math.random, character = 'puffer', day = null) {
+    const width = day ? C.DAILY.WIDTH : clamp(viewW, W.MIN_WIDTH, W.MAX_WIDTH);
+    const g = { viewW: width, rng, events: [], characterId: known(character), day, course: null, owed: 0 };
     reset(g);
     g.mode = 'start';
     return g;
@@ -370,6 +391,8 @@ const Sim = (() => {
   function start(g) {
     reset(g);
     g.mode = 'playing';
+    g.course = null;
+    if (g.day) g.rng = stream(g.day, 'opening');
     // A line of easy snacks, so the first lesson is "eating lifts you" rather than "you died".
     let x = g.player.x + B.EASY_FIRST;
     for (let i = 0; i < B.EASY_COUNT; i++, x += B.EASY_GAP) {
@@ -378,6 +401,126 @@ const Sim = (() => {
     g.nextSpawnAt = Math.max(0, x - g.viewW - B.SPAWN_AHEAD);
     g.gullTimer = R.GULL_EVERY.start;
     g.hawkTimer = R.HAWK_EVERY.start / 2;
+    if (g.day) layCourse(g);
+  }
+
+  // How many fixed steps are due after `elapsed` more seconds, whatever the frame rate.
+  function due(g, elapsed) {
+    let steps = 0;
+    for (g.owed += elapsed; g.owed >= W.STEP; g.owed -= W.STEP) steps++;
+    return steps;
+  }
+
+  // ---- Today's sky ----
+
+  // The date in the UK, as YYYY-MM-DD, wherever the device thinks it is.
+  function ukDay(date) {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+    const part = type => parts.find(p => p.type === type).value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  }
+
+  // A seeded stream of numbers for one part of one day's sky (FNV-1a into mulberry32).
+  function stream(day, name) {
+    let a = 2166136261;
+    for (const ch of `${day} ${name}`) a = Math.imul(a ^ ch.charCodeAt(0), 16777619);
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), a | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // What generating needs to know about a place on the course: nothing about the player.
+  const place = (g, at, rng, extra) => Object.assign({
+    rng, viewW: g.viewW, scrollX: at, distance: at / W.PX_PER_METRE,
+    difficulty: clamp(at / W.PX_PER_METRE / D.FULL_AT, 0, 1), heat: 0, events: []
+  }, extra);
+  // The usual scroll speed there. Things that move are moved by distance, at their pace against this.
+  const paceAt = place => ramp(D.SCROLL, place);
+
+  // Ties a thing to the course: from here on, where it is depends only on the distance flown.
+  function pin(thing, at, pace, extra) {
+    Object.assign(thing, { at, pace, x0: thing.x, y0: thing.y, phase0: thing.phase, ratio: 1 + extra / pace });
+  }
+  const along = (g, thing) => thing.x0 - thing.ratio * (g.scrollX - thing.at);
+  const since = (g, thing) => (g.scrollX - thing.at) / thing.pace;
+
+  function layCourse(g) {
+    const c = g.course = {
+      balloons: stream(g.day, 'balloons'), gulls: stream(g.day, 'gulls'), hawks: stream(g.day, 'hawks'), sky: stream(g.day, 'sky'),
+      balloonAt: g.nextSpawnAt, lastAltitude: g.lastAltitude, balloonId: g.nextId,
+      gullAt: R.GULL_FROM * W.PX_PER_METRE, hawkAt: R.HAWK_FROM * W.PX_PER_METRE, birdId: 1000000,
+      skyAt: SKY.FROM.gust * W.PX_PER_METRE, met: {}, weather: [], dangers: []
+    };
+    const opening = place(g, 0, c.balloons);
+    for (const b of g.balloons) pin(b, 0, paceAt(opening), -b.vx);
+    c.lastAltitude = g.player.y;
+  }
+
+  // Weather is planned a little ahead, so that birds can be kept out of its way.
+  function planWeather(g) {
+    const c = g.course;
+    while (c.skyAt <= g.scrollX + C.DAILY.CLEAR_BEFORE) {
+      const at = c.skyAt, here = place(g, at, c.sky, { sky: { now: null, met: c.met } });
+      arrive(here, nextKind(here));
+      const w = here.sky.now;
+      w.at = at;
+      // Its warning lasts a set distance, long enough at the fastest usual speed there.
+      const warn = w.kind === 'gust' ? WIND.WARN : w.kind === 'kite' ? KITE.WARN : 0;
+      w.lead = warn * paceAt(here) * D.JET.right;
+      if (w.kind === 'kite') w.state = 'warn';
+      if (w.kind === 'cloud') w.state = 'drift';
+      if (w.kind !== 'gust') c.dangers.push({ from: at - C.DAILY.CLEAR_BEFORE, to: at + C.DAILY.SKY_WINDOW });
+      c.weather.push(w);
+      c.skyAt = at + C.DAILY.SKY_WINDOW + jitter(here, ramp(SKY.GAP, here), SKY.GAP_JITTER) * W.PX_PER_METRE;
+    }
+  }
+
+  function followCourse(g) {
+    const c = g.course;
+    planWeather(g);
+    if (!g.sky.now && c.weather.length && g.scrollX >= c.weather[0].at) {
+      const w = g.sky.now = c.weather.shift();
+      if (w.kind === 'gust') emit(g, 'windWarn', w.x, w.y, { dir: w.dir });
+      else emit(g, 'hazardWarn', g.viewW - SKY.WARN_INSET, w.y, { kind: w.kind });
+    }
+
+    while (g.scrollX >= c.balloonAt) {
+      const at = c.balloonAt;
+      const here = place(g, at, c.balloons, { lastAltitude: c.lastAltitude, balloons: [], nextId: c.balloonId });
+      spawnPattern(here);
+      for (const b of here.balloons) {
+        pin(b, at, paceAt(here), -b.vx);
+        b.x = along(g, b);
+        g.balloons.push(b);
+      }
+      Object.assign(c, { balloonAt: here.nextSpawnAt, lastAltitude: here.lastAltitude, balloonId: here.nextId });
+    }
+
+    const quiet = at => c.dangers.some(d => at >= d.from && at <= d.to);
+    while (g.scrollX >= c.gullAt) {
+      const at = c.gullAt, here = place(g, at, c.gulls, { birds: [], nextId: c.birdId++ });
+      const y = between(here, HEAT_LINE, GROUND_LINE - B.GROUND_MARGIN / 2), pace = paceAt(here);
+      addBird(here, 'gull', g.viewW + R.SPAWN_AHEAD, y, -(pace + R.GULL_SPEED), 'fly');
+      c.gullAt = at + jitter(here, ramp(R.GULL_EVERY, here), R.INTERVAL_JITTER) * pace;
+      if (quiet(at)) continue;
+      const bird = here.birds[0];
+      pin(bird, at, pace, R.GULL_SPEED);
+      bird.x = along(g, bird);
+      g.birds.push(bird);
+    }
+    while (g.scrollX >= c.hawkAt) {
+      const at = c.hawkAt, here = place(g, at, c.hawks, { birds: [], nextId: c.birdId++ });
+      const x = g.viewW - R.HAWK_WARN_INSET;
+      addBird(here, 'hawk', x, g.player.y, 0, 'warn');
+      c.hawkAt = at + jitter(here, ramp(R.HAWK_EVERY, here), R.INTERVAL_JITTER) * paceAt(here);
+      if (quiet(at)) continue;
+      here.birds[0].setOff = at;
+      g.birds.push(here.birds[0]);
+      emit(g, 'birdWarn', x, g.player.y);
+    }
   }
 
   // ---- Balloons ----
@@ -470,8 +613,13 @@ const Sim = (() => {
 
   function moveBalloons(g, dt, scroll) {
     for (const b of g.balloons) {
-      b.x += (b.vx - scroll) * dt;
-      b.phase += B.BOB_RATE * dt;
+      if (b.at !== undefined && g.mode === 'playing') {
+        b.x = along(g, b);
+        b.phase = b.phase0 + B.BOB_RATE * since(g, b);
+      } else {
+        b.x += (b.vx - scroll) * dt;
+        b.phase += B.BOB_RATE * dt;
+      }
       b.y = b.baseY + Math.sin(b.phase) * B.BOB;
     }
     g.balloons = g.balloons.filter(b => b.x > -b.r * 2);
@@ -546,6 +694,14 @@ const Sim = (() => {
   }
 
   function moveBird(g, b, dt, speedScale) {
+    // A gull on the day's course is where the distance says, until it is blasted.
+    if (b.at !== undefined && b.state === 'fly' && g.mode === 'playing') {
+      b.x = along(g, b);
+      b.phase = b.phase0 + R.GULL_BOB_RATE * since(g, b);
+      b.y = b.y0 + (Math.cos(b.phase0) - Math.cos(b.phase)) * R.GULL_BOB / R.GULL_BOB_RATE;
+      b.vy = Math.sin(b.phase) * R.GULL_BOB;
+      return;
+    }
     b.phase += R.GULL_BOB_RATE * dt;
     if (b.state === 'warn') {
       b.warnTimer -= dt;
@@ -660,15 +816,22 @@ const Sim = (() => {
       part(kite.y + KITE.SAIL, kite.y + KITE.LENGTH, KITE.STRING_HALF_WIDTH)) - p.r * KITE.HIT_SCALE;
   }
 
+  // A warning runs out after some seconds, or on the day's course after some distance.
+  function warned(g, w, dt) {
+    w.timer -= dt;
+    return g.course ? g.scrollX >= w.at + w.lead : w.timer <= 0;
+  }
+  const late = (g, w) => g.course ? g.scrollX - w.at - w.lead : 0;
+
   function updateSky(g, dt) {
     const sky = g.sky, p = g.player, w = sky.now;
     if (!w) {
-      if (g.distance >= sky.due) arrive(g, nextKind(g));
+      if (!g.course && g.distance >= sky.due) arrive(g, nextKind(g));
       return;
     }
     if (w.kind === 'gust') {
       if (w.state === 'warn') {
-        if ((w.timer -= dt) <= 0) { w.state = 'blow'; w.x = g.viewW; }
+        if (warned(g, w, dt)) { w.state = 'blow'; w.x = g.viewW - late(g, w); }
         return;
       }
       w.x -= g.scrollSpeed * dt;
@@ -689,7 +852,7 @@ const Sim = (() => {
     }
     if (w.kind === 'kite') {
       if (w.state === 'warn') {
-        if ((w.timer -= dt) <= 0) { w.state = 'fly'; w.x = g.viewW + KITE.HALF_WIDTH; }
+        if (warned(g, w, dt)) { w.state = 'fly'; w.x = g.viewW + KITE.HALF_WIDTH - late(g, w); }
         return;
       }
       w.x -= g.scrollSpeed * dt;
@@ -699,7 +862,9 @@ const Sim = (() => {
     }
     // The cloud drifts in, holds still while it charges and strikes, then moves on.
     if (w.state === 'drift' || w.state === 'spent') {
-      w.x -= g.scrollSpeed * dt;
+      // On the day's course it drifts in by distance, like everything else there.
+      if (g.course && w.state === 'drift') w.x = g.viewW + STORM.HALF_WIDTH - (g.scrollX - w.at);
+      else w.x -= g.scrollSpeed * dt;
       if (w.state === 'drift' && w.x <= Math.max(STORM.MIN_X, p.x)) {
         w.x = Math.max(STORM.MIN_X, p.x);
         w.state = 'charge';
@@ -815,11 +980,14 @@ const Sim = (() => {
 
     movePlayer(g, input, dt);
     moveBalloons(g, dt, g.scrollSpeed);
-    if (g.scrollX >= g.nextSpawnAt) spawnPattern(g);
-    mercy(g, dt);
+    if (g.course) followCourse(g);
+    else {
+      if (g.scrollX >= g.nextSpawnAt) spawnPattern(g);
+      mercy(g, dt);
+    }
     eatBalloons(g);
     updateSky(g, dt);
-    spawnBirds(g, dt);
+    if (!g.course) spawnBirds(g, dt);
     updateBirds(g, dt);
     updateHeat(g, dt);
     g.score = Math.floor(g.distance) + g.bonus;
@@ -881,7 +1049,7 @@ const Sim = (() => {
     }
   }
 
-  return { create, choose, start, update };
+  return { create, choose, start, update, due, ukDay };
 })();
 
 /*
@@ -3785,12 +3953,13 @@ const Input = (function () {
    ====================================================================== */
 
 (() => {
-  const STEP = 1 / 60;           // fixed simulation step, s
+  const STEP = CONFIG.WORLD.STEP; // fixed simulation step, s
   const MAX_FRAME = 0.1;         // longest frame to simulate, s; stops a stall turning into a jump
   const RESTART_GUARD = 0.35;    // s; ignores inputs still in flight at the moment of death
   const MIN_VIEW_W = 720, MAX_VIEW_W = 1700;
   const BEST_KEY = "heliumhigh.best";        // the puffer's, from before there was a choice
   const FLYER_KEY = "heliumhigh.flyer";
+  const TODAY_KEY = "heliumhigh.today";      // "YYYY-MM-DD score"
   const FLYERS = Object.keys(CONFIG.CHARACTERS);
   const HUD_FONT = 'ui-rounded, "Arial Rounded MT Bold", Nunito, system-ui, sans-serif';
 
@@ -3820,6 +3989,36 @@ const Input = (function () {
   }
   const bestKey = (id) => id === "puffer" ? BEST_KEY : `${BEST_KEY}.${id}`;
   const bestOf = (id) => bests[id] ?? (bests[id] = Number(load(bestKey(id))) || 0);
+
+  /* ---- Today's sky: one best, for today only ---- */
+  let daily = { day: "", score: 0 };
+  function loadDaily() {
+    const [day, score] = (load(TODAY_KEY) || "").split(" ");
+    if (!day) return;
+    if (day === Sim.ukDay(new Date())) daily = { day, score: Number(score) || 0 };
+    else try { localStorage.removeItem(TODAY_KEY); } catch { /* it will be overwritten */ }
+  }
+  const dailyBest = (day) => daily.day === day ? daily.score : 0;
+  function showToday() {
+    const score = dailyBest(Sim.ukDay(new Date()));
+    $("todayBest").textContent = score ? `· best ${score}` : "";
+  }
+
+  function startDaily() {
+    game = Sim.create(view.width, Math.random, flyer, Sim.ukDay(new Date()));
+    resize();
+    startRun();
+  }
+  // Another go at whatever was just played.
+  const again = () => game.day ? startDaily() : startRun();
+
+  function copyResult() {
+    const date = new Date(`${game.day}T12:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+    const line = `Helium High, the sky of ${date}: ${game.score} with ${CONFIG.CHARACTERS[game.player.character].name}`;
+    const say = (words) => { $("copyBtn").textContent = words; };
+    navigator.clipboard.writeText(line).then(() => say("Copied"), () => say("Couldn't copy"));
+    $("copyBtn").blur();
+  }
 
   /* ---- The picker ---- */
   const choices = FLYERS.map((id, i) => {
@@ -3899,7 +4098,10 @@ const Input = (function () {
   function backToStart() {
     Input.reset();
     Effects.reset();
+    game = null;
+    resize();                    // back to the width of this screen
     game = Sim.create(view.width, Math.random, flyer);
+    showToday();
     show("start");
     document.activeElement?.blur();
   }
@@ -3908,7 +4110,7 @@ const Input = (function () {
   function resize() {
     const cssW = window.innerWidth, cssH = window.innerHeight;
     const H = CONFIG.WORLD.HEIGHT;
-    view.width = Math.min(MAX_VIEW_W, Math.max(MIN_VIEW_W, H * cssW / cssH));
+    view.width = game?.day ? CONFIG.DAILY.WIDTH : Math.min(MAX_VIEW_W, Math.max(MIN_VIEW_W, H * cssW / cssH));
     view.scale = Math.min(cssW / view.width, cssH / H);
     view.dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.style.width = `${view.width * view.scale}px`;
@@ -3939,13 +4141,21 @@ const Input = (function () {
     overAt = clock;
     Sound.silence();
     const id = game.player.character;
-    const isBest = game.score > bestOf(id);
-    if (isBest) { bests[id] = game.score; save(bestKey(id), game.score); }
+    const isBest = game.score > (game.day ? dailyBest(game.day) : bestOf(id));
+    if (isBest && !game.day) { bests[id] = game.score; save(bestKey(id), game.score); }
+    // A run that began yesterday never replaces a best already set today.
+    if (isBest && game.day && game.day >= daily.day) {
+      daily = { day: game.day, score: game.score };
+      save(TODAY_KEY, `${daily.day} ${daily.score}`);
+    }
     $("overTitle").textContent = game.deathMessage;
-    $("overNote").textContent = isBest ? "New best score!" : tipFor(game.deathReason);
+    const note = isBest ? "New best score!" : tipFor(game.deathReason);
+    $("overNote").textContent = game.day ? `Today's sky. ${note}` : note;
+    $("copyBtn").hidden = !(game.day && navigator.clipboard?.writeText);
+    $("copyBtn").textContent = "Copy result";
     $("overScore").textContent = game.score;
     $("overDistance").textContent = `${Math.floor(game.distance)} m`;
-    $("overBest").textContent = bestOf(id);
+    $("overBest").textContent = game.day ? dailyBest(game.day) || game.score : bestOf(id);
     show("over");
   }
 
@@ -3968,7 +4178,7 @@ const Input = (function () {
     Sound.unlock();
     if (paused) setPaused(false);
     else if (game.mode === "start") startRun();
-    else if (game.mode === "over" && clock - overAt > RESTART_GUARD) startRun();
+    else if (game.mode === "over" && clock - overAt > RESTART_GUARD) again();
   }
 
   function refreshMute() {
@@ -3995,6 +4205,7 @@ const Input = (function () {
     ctx.textBaseline = "alphabetic";
     text(String(game.score), 24, 52, 40);
     text(`${Math.floor(game.distance)} m`, 24, 82, 22);
+    if (game.day) text("Today's sky", 24, 108, 20);
 
     // The heat bar sits in the middle, near the zone it warns about.
     const w = 260, h = 18, x = (view.width - w) / 2, y = 24;
@@ -4013,7 +4224,8 @@ const Input = (function () {
   function drawTouchStick() {
     const s = Input.touch;
     if (!s) return;
-    const at = (x, y) => [x / view.scale, y / view.scale];
+    // Touches are measured on the whole screen; the picture may have bars round it.
+    const at = (x, y) => [(x - canvas.offsetLeft) / view.scale, (y - canvas.offsetTop) / view.scale];
     const radius = 60 / view.scale;
     ctx.fillStyle = "rgba(255,248,234,.3)";
     ctx.beginPath(); ctx.arc(...at(s.originX, s.originY), radius, 0, Math.PI * 2); ctx.fill();
@@ -4057,14 +4269,12 @@ const Input = (function () {
   }
 
   let last = performance.now();
-  let owed = 0;                  // real time not yet simulated, s
   function frame(now) {
     const elapsed = Math.min(MAX_FRAME, Math.max(0, (now - last) / 1000));
     last = now;
     if (!paused) {
       clock += elapsed;
-      owed += elapsed;
-      while (owed >= STEP) { step(); owed -= STEP; }
+      for (let n = Sim.due(game, elapsed); n > 0; n--) step();
     }
     Sound.setHeat(!paused && game.mode === "playing" ? game.heat / 100 : 0, game.inHeatZone);
     draw();
@@ -4080,9 +4290,13 @@ const Input = (function () {
   window.addEventListener("resize", resize);
   window.addEventListener("blur", () => setPaused(true));
   document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
-  Input.attach(canvas, { onAction, onPause: () => setPaused(!paused), onMute: toggleMute });
+  Input.attach($("stage"), { onAction, onPause: () => setPaused(!paused), onMute: toggleMute });
   $("startBtn").addEventListener("click", startRun);
-  $("restartBtn").addEventListener("click", startRun);
+  $("restartBtn").addEventListener("click", again);
+  $("todayBtn").addEventListener("click", startDaily);
+  $("copyBtn").addEventListener("click", copyResult);
+  loadDaily();
+  showToday();
   $("changeBtn").addEventListener("click", backToStart);
   $("resumeBtn").addEventListener("click", () => setPaused(false));
   $("pause").addEventListener("click", () => setPaused(true));
