@@ -12,7 +12,9 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** see [Set up the live database](#set-up-the-live-database). Say when it is done.
 4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
-5. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
+5. **Deleting old records (GS41):** something must run `gameshed-admin -production tidy` once a day before accounts go live. The simplest is
+   a timer on a server of yours that can reach the database. The other ways are in `backlog.md`.
+6. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
    `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
    scopes. Make a Web application client with the redirect addresses `https://gameshed.fun/google/callback` and
    `http://localhost:8080/google/callback`. Then `go run ./cmd/gameshed-admin set google_client_id`, and the same for
@@ -33,6 +35,7 @@ server's log:
 - **GS6** joining, signing in, a forgotten password and deleting.
 - **GS8** a child's login at `/family`, and what the child sees.
 - **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
+- **GS39, GS40** `go run ./cmd/gameshed-admin tidy`, and handing a child's login over from `/family`.
 - **GS10, GS11** closing a game, locking it to accounts, and a staff group that can still see it.
 
 Playable on the live site now:

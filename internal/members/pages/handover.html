@@ -1,0 +1,11 @@
+{{define "content"}}
+<p>{{.Body}}</p>
+<form method="post" action="/handover">
+<input type="hidden" name="link" value="{{.Link}}">
+<label for="username">{{t "members.handover.username"}}</label>
+<p class="why" id="username-why">{{t "members.handover.username.why"}}</p>
+<input id="username" name="username" value="{{.Username}}" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="username-why">
+{{template "new-password" .}}
+<button>{{t "members.handover.go"}}</button>
+</form>
+{{end}}

@@ -21,9 +21,11 @@ import (
 	"gameshed/internal/google"
 	"gameshed/internal/mail"
 	"gameshed/internal/migrations"
+	"gameshed/internal/rooms"
 	"gameshed/internal/settings"
 	"gameshed/internal/settings/pg"
 	"gameshed/internal/shadowlog"
+	"gameshed/internal/tidy"
 )
 
 // Owner owns the tables; App is the role the server runs as. See docs/data-design.md.
@@ -116,7 +118,7 @@ func local(databaseURL string) bool {
 
 // Registry is every setting Game Shed has.
 func Registry() *settings.Registry {
-	return settings.NewRegistry().Declare(collect.Declaration).Declare(mail.Declarations...).Declare(google.Declarations...)
+	return settings.NewRegistry().Declare(collect.Declaration).Declare(mail.Declarations...).Declare(google.Declarations...).Declare(tidy.Declaration).Declare(rooms.Declarations...)
 }
 
 // Open makes the pool and the settings. It doesn't connect.

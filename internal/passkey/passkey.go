@@ -95,6 +95,20 @@ type Service struct {
 	// Address is the site's own, from the settings. A passkey only answers to the site it was made for.
 	Address func(context.Context) (string, error)
 	Now     func() time.Time
+	// Tell emails the owner that what gets them in has changed. Optional.
+	Tell func(ctx context.Context, account ids.UUID, template string)
+}
+
+// The emails Tell is given.
+const (
+	MailAdded     = "passkey_added"
+	MailCodesMade = "codes_made"
+)
+
+func (s *Service) tell(ctx context.Context, account ids.UUID, template string) {
+	if s.Tell != nil {
+		s.Tell(ctx, account, template)
+	}
 }
 
 type user struct {
@@ -327,6 +341,7 @@ func (s *Service) Add(ctx context.Context, session string, account ids.UUID, lab
 	if err != nil {
 		return nil, err
 	}
+	s.tell(ctx, account, MailAdded)
 	return newCodes, nil
 }
 
@@ -354,6 +369,9 @@ func (s *Service) NewCodes(ctx context.Context, account ids.UUID) ([]string, err
 		}
 		return s.Store.Record(ctx, "recovery_codes_made", account, s.Now())
 	})
+	if err == nil {
+		s.tell(ctx, account, MailCodesMade)
+	}
 	return out, err
 }
 
@@ -373,6 +391,9 @@ func (s *Service) FirstCode(ctx context.Context, account ids.UUID) (string, erro
 		out = one[0]
 		return s.Store.Record(ctx, "recovery_codes_made", account, s.Now())
 	})
+	if err == nil && out != "" {
+		s.tell(ctx, account, MailCodesMade)
+	}
 	return out, err
 }
 
@@ -389,6 +410,7 @@ func (s *Service) RescueCode(ctx context.Context, account ids.UUID) (string, err
 	if err != nil {
 		return "", err
 	}
+	s.tell(ctx, account, MailCodesMade)
 	return out[0], nil
 }
 

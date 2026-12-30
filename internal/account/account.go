@@ -375,6 +375,7 @@ func (s *Service) ResetPassword(ctx context.Context, link, pass string) (session
 	if a, err := s.Store.Account(ctx, m.AccountID); err != nil || !a.Active {
 		return "", errors.Join(ErrLink, err)
 	}
+	lostGoogle := false
 	err = s.Store.InTx(ctx, func(ctx context.Context) error {
 		if err := s.useLink(ctx, l); err != nil {
 			return err
@@ -389,12 +390,16 @@ func (s *Service) ResetPassword(ctx context.Context, link, pass string) (session
 			if err := s.endGoogle(ctx, m.AccountID); err != nil {
 				return err
 			}
+			lostGoogle = true
 		} else if err != nil && !errors.Is(err, ErrNotFound) {
 			return err
 		}
 		session, err = s.newPassword(ctx, m, hash, "password_reset")
 		return err
 	})
+	if err == nil && lostGoogle {
+		s.Notify(ctx, m.AccountID, MailGoogleDisconnected)
+	}
 	return session, err
 }
 

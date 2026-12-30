@@ -178,3 +178,27 @@ func TestMorePasskeys(t *testing.T) {
 	_, err = w.add("away", fresh[0], passkeytest.New(host))
 	w.is("a new code", err, nil)
 }
+
+// The owner hears of a new passkey, and of new codes, but not of a try that failed.
+func TestTheOwnerIsTold(t *testing.T) {
+	w := newWorld(t)
+	var told []string
+	w.Tell = func(_ context.Context, _ ids.UUID, template string) { told = append(told, template) }
+	if _, err := w.add("s", "wrong-code", passkeytest.New("https://gameshed.fun")); err == nil {
+		t.Fatal("a wrong code was taken")
+	}
+	_, _ = w.first()
+	if _, err := w.NewCodes(w.ctx, w.who); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.RescueCode(w.ctx, w.who); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := w.FirstCode(w.ctx, w.who); err != nil || c != "" {
+		t.Fatalf("FirstCode for somebody with a passkey = %q, %v", c, err)
+	}
+	want := []string{passkey.MailCodesMade, passkey.MailAdded, passkey.MailCodesMade, passkey.MailCodesMade}
+	if !slices.Equal(told, want) {
+		t.Errorf("told %v, want %v", told, want)
+	}
+}
