@@ -1169,7 +1169,9 @@ const Sim = (() => {
   // they are already near, and not again for a while.
   function shove(g, from, to) {
     if (!flying(to) || to.shoveShield > 0) return;
-    const dx = to.x - from.x, dy = to.y - from.y;
+    // Over a network a burper may have aimed at where it saw its rival a moment ago.
+    const at = g.seen?.[from.seat] || to;
+    const dx = at.x - from.x, dy = at.y - from.y;
     const d = Math.hypot(dx, dy);
     if (d >= from.r + to.r + from.stats.BLAST_RANGE) return;
     let ux = d ? dx / d : to.seat ? 1 : -1, uy = d ? dy / d : 0;
@@ -1304,7 +1306,625 @@ const Sim = (() => {
     }
   }
 
-  return { create, createDuel, nextRound, match, choose, start, update, due, ukDay };
+  // For a guest in a shared sky: fly your own flyer at once, the same way the host will.
+  function predict(g, p, input, dt) {
+    p.shoveShield = Math.max(0, p.shoveShield - dt);
+    breathe(g, p, input, inGust(g, p) ? g.sky.now.dir : 0, dt);
+    movePlayer(g, p, input, dt);
+  }
+
+  // And move everything that is not a flyer on a step, without deciding anything: no eating, no
+  // knocks, nothing new.
+  function coast(g, dt) {
+    g.time += dt;
+    if (g.mode !== 'playing' && g.mode !== 'won') return;
+    moveWorld(g, dt);
+    moveBalloons(g, dt, g.scrollSpeed);
+    for (const b of g.birds) moveBird(g, b, dt, 1);
+    const w = g.sky.now;
+    if (!w) return;
+    w.timer -= dt;
+    if (w.state === 'blow' || w.state === 'fly' || w.state === 'drift' || w.state === 'spent') w.x -= g.scrollSpeed * dt;
+  }
+
+  return { movePlayer, predict, coast, create, createDuel, nextRound, match, choose, start, update, due, ukDay };
+})();
+
+/* ======================================================================
+   DUET: two browsers in one sky (SPEC.md §11), over Shed.multiplayer.
+   The host runs the sky and casts all of it 20 times a second. The guest casts its
+   controls 30 times a second, flies its own flyer at once and is put right gently.
+   What scrolls is run forward to match the guest's own flyer, and the other flyer is
+   drawn a little behind. No pictures and no page here, so tests can fly it.
+   ====================================================================== */
+
+const Duet = (() => {
+  const STEP = CONFIG.WORLD.STEP;
+  const TAU = Math.PI * 2;
+  const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+  const FLYERS = Object.keys(CONFIG.CHARACTERS);
+  const BALLOONS = ['normal', 'gold', 'ice', 'lead'];
+  const BIRDS = ['gull', 'hawk'];
+  const BIRD_STATES = ['warn', 'fly', 'blasted'];
+  const SKIES = [null, 'gust', 'cloud', 'kite'];
+  const SKY_STATES = ['warn', 'blow', 'wait', 'drift', 'charge', 'strike', 'spent', 'fly'];
+  const MODES = ['playing', 'won', 'over'];
+  const PHASES = ['wait', 'play', 'between', 'done'];
+  const DEATHS = [null, 'ground', 'sun'];
+  const EVENTS = ['eat', 'burp', 'burpFail', 'shoved', 'birdWarn', 'birdBlasted', 'birdHit', 'shrug', 'windWarn',
+    'hazardWarn', 'hazardHit', 'charge', 'strike', 'heatEnter', 'pop', 'grounded', 'roundOver'];
+  const HAZARDS = ['cloud', 'kite'];
+
+  const WORLD_CAST = 1, CONTROLS = 2;
+  const PICK = 1, ROUND = 2, RESULT = 3, AGAIN = 4;
+
+  const CAST_EVERY = 3, CONTROL_EVERY = 2; // steps: 20 and 30 a second
+  const COUNTDOWN = 180;                   // steps before a round starts or carries on
+  const BETWEEN = 150;                     // steps the result shows before the next round
+  const SILENCE = 36;                      // steps without a word before the sky waits
+  const BEHIND = 6;                        // steps the other flyer is drawn behind
+  const MOST_LEAD = 24;                    // steps the guest will run ahead
+  const MOST_BALLOONS = 34, MOST_BIRDS = 8, MOST_EVENTS = 8, EVENT_LIFE = 30, KEPT = 90;
+
+  // ---- Numbers small ----
+
+  const put = (w, v, scale, bits, low = 0) => w.bits(clamp(Math.round(((v || 0) - low) * scale), 0, 2 ** bits - 1), bits);
+  const get = (r, scale, bits, low = 0) => r.bits(bits) / scale + low;
+  const angle = a => ((a % TAU) + TAU) % TAU;
+  const oneOf = (list, i) => { if (i >= list.length) throw new RangeError('no such thing'); return list[i]; };
+
+  function putFlyer(w, p) {
+    put(w, p.x, 8, 14, -200); put(w, p.y, 8, 14, -200);
+    put(w, p.vx, 4, 14, -2000); put(w, p.vy, 4, 14, -2000);
+    put(w, p.buoyancy, 4095, 12); put(w, p.r, 4, 9); put(w, p.heat, 10, 10);
+    put(w, p.iceTimer, 30, 7); put(w, p.invuln, 60, 7); put(w, p.burpCooldown, 60, 6);
+    put(w, p.burpTimer, 60, 5); put(w, p.eatTimer, 30, 6); put(w, p.shoveShield, 30, 7);
+    put(w, p.mercyTimer, 15, 6, -0.2); put(w, p.knocks, 1, 2); put(w, p.popped ? 1 : 0, 1, 1); put(w, p.out ? 1 : 0, 1, 1);
+    put(w, angle(p.angle), 10, 6); put(w, p.dyingTimer, 20, 7); put(w, DEATHS.indexOf(p.deathReason), 1, 2);
+    put(w, p.lostAt === null ? 0 : p.lostAt * 20 + 1, 1, 13);
+  }
+  function getFlyer(r) {
+    const p = {};
+    p.x = get(r, 8, 14, -200); p.y = get(r, 8, 14, -200);
+    p.vx = get(r, 4, 14, -2000); p.vy = get(r, 4, 14, -2000);
+    p.buoyancy = get(r, 4095, 12); p.r = get(r, 4, 9); p.heat = get(r, 10, 10);
+    p.iceTimer = get(r, 30, 7); p.invuln = get(r, 60, 7); p.burpCooldown = get(r, 60, 6);
+    p.burpTimer = get(r, 60, 5); p.eatTimer = get(r, 30, 6); p.shoveShield = get(r, 30, 7);
+    p.mercyTimer = get(r, 15, 6, -0.2); p.knocks = r.bits(2); p.popped = !!r.bits(1); p.out = !!r.bits(1);
+    p.angle = get(r, 10, 6); p.dyingTimer = get(r, 20, 7); p.deathReason = oneOf(DEATHS, r.bits(2));
+    const lost = r.bits(13);
+    p.lostAt = lost ? (lost - 1) / 20 : null;
+    return p;
+  }
+
+  // The whole sky: a new host must be able to carry on from it.
+  function encodeWorld(pack, g, head, events) {
+    const w = pack.writer();
+    w.u8(WORLD_CAST).u8(head.round).u16(head.tick & 0xffff).u16(head.ack & 0xffff);
+    w.bits(Math.min(63, head.age), 6).bits(head.paused ? 1 : 0, 1).bits(MODES.indexOf(g.mode), 2);
+    w.bits(g.winner === null ? 0 : g.winner + 2, 2).bits(Math.min(255, head.count), 8);
+    put(w, g.time, 60, 15); put(w, g.scrollX, 8, 22); put(w, g.nextSpawnAt - g.scrollX, 1, 12, -100);
+    put(w, g.gullTimer, 20, 8, -1); put(w, g.hawkTimer, 20, 9, -1);
+    put(w, g.wonAt === null ? 0 : g.wonAt * 20 + 1, 1, 13);
+    put(w, g.sky.due, 1, 14);
+    for (const k of ['gust', 'cloud', 'kite']) w.bits(g.sky.met[k] ? 1 : 0, 1);
+    const s = g.sky.now;
+    w.bits(s ? SKIES.indexOf(s.kind) : 0, 2);
+    if (s) {
+      w.bits(SKY_STATES.indexOf(s.state), 3);
+      put(w, s.timer, 50, 8); put(w, s.x, 4, 14, -1000); put(w, s.y, 1, 10);
+      w.bits(s.dir > 0 ? 1 : 0, 1).bits(s.aim ? 1 : 0, 1);
+    }
+    for (const p of g.players) putFlyer(w, p);
+    const balloons = g.balloons.slice(0, MOST_BALLOONS);
+    w.bits(balloons.length, 6);
+    for (const b of balloons) {
+      w.bits(b.id % 4096, 12).bits(BALLOONS.indexOf(b.type), 2);
+      put(w, b.x, 2, 13, -200); put(w, b.baseY, 1, 10); put(w, -b.vx, 1, 6);
+      put(w, angle(b.phase), 10, 6); put(w, b.hue, 0.175, 6);
+    }
+    // If there is ever no room, birds already blasted out of the way are the ones to miss.
+    const birds = [...g.birds].sort((a, b) => (a.state === 'blasted') - (b.state === 'blasted')).slice(0, MOST_BIRDS);
+    w.bits(birds.length, 4);
+    for (const b of birds) {
+      w.bits(b.id % 4096, 12).bits(BIRDS.indexOf(b.type), 1).bits(BIRD_STATES.indexOf(b.state), 2);
+      put(w, b.x, 4, 14, -500); put(w, b.y, 2, 12, -400); put(w, b.vx, 2, 12, -1024); put(w, b.vy, 2, 12, -1024);
+      put(w, angle(b.phase), 10, 6); put(w, b.warnTimer, 40, 6); put(w, angle(b.angle), 10, 6); w.bits(b.aim ? 1 : 0, 1);
+    }
+    const sent = events.slice(-MOST_EVENTS);
+    w.bits(sent.length, 4);
+    for (const e of sent) {
+      w.bits(e.n % 256, 8).bits(EVENTS.indexOf(e.type), 5).bits(e.seat === undefined ? 2 : e.seat, 2);
+      put(w, e.x, 1, 11, -200); put(w, e.y, 1, 10, -100);
+      // What the pictures need: a balloon's kind and colour, or which danger.
+      w.bits(e.type === 'eat' ? BALLOONS.indexOf(e.kind) : e.type === 'hazardHit' || e.type === 'hazardWarn' ? HAZARDS.indexOf(e.kind) : 0, 2);
+      put(w, e.type === 'eat' ? e.hue : 0, 0.175, 6);
+      w.bits(e.type === 'roundOver' ? e.winner + 1 : e.type === 'windWarn' ? (e.dir > 0 ? 1 : 0) : 0, 2);
+    }
+    return w.done();
+  }
+
+  function decodeWorld(pack, bytes) {
+    const r = pack.reader(bytes);
+    if (r.u8() !== WORLD_CAST) throw new RangeError('not a sky');
+    const out = { round: r.u8(), tick: r.u16(), ack: r.u16(), age: r.bits(6), paused: !!r.bits(1), mode: oneOf(MODES, r.bits(2)) };
+    const winner = r.bits(2);
+    out.winner = winner ? winner - 2 : null;
+    out.count = r.bits(8);
+    out.time = get(r, 60, 15); out.scrollX = get(r, 8, 22); out.nextSpawn = get(r, 1, 12, -100);
+    out.gullTimer = get(r, 20, 8, -1); out.hawkTimer = get(r, 20, 9, -1);
+    const won = r.bits(13);
+    out.wonAt = won ? (won - 1) / 20 : null;
+    out.sky = { due: get(r, 1, 14), met: {}, now: null };
+    for (const k of ['gust', 'cloud', 'kite']) if (r.bits(1)) out.sky.met[k] = true;
+    const kind = SKIES[r.bits(2)];
+    if (kind) {
+      const s = out.sky.now = { kind, state: oneOf(SKY_STATES, r.bits(3)) };
+      s.timer = get(r, 50, 8); s.x = get(r, 4, 14, -1000); s.y = get(r, 1, 10);
+      s.dir = r.bits(1) ? 1 : -1;
+      s.aim = r.bits(1);
+    }
+    out.players = [getFlyer(r), getFlyer(r)];
+    out.balloons = [];
+    for (let n = r.bits(6); n > 0; n--) {
+      const b = { id: r.bits(12), type: BALLOONS[r.bits(2)], r: CONFIG.BALLOONS.RADIUS };
+      b.x = get(r, 2, 13, -200); b.baseY = get(r, 1, 10); b.vx = -get(r, 1, 6);
+      b.phase = get(r, 10, 6); b.hue = Math.round(get(r, 0.175, 6));
+      b.y = b.baseY + Math.sin(b.phase) * CONFIG.BALLOONS.BOB;
+      out.balloons.push(b);
+    }
+    out.birds = [];
+    for (let n = r.bits(4); n > 0; n--) {
+      const b = { id: r.bits(12), type: BIRDS[r.bits(1)], state: oneOf(BIRD_STATES, r.bits(2)), scored: false, gap: Infinity };
+      b.r = b.type === 'hawk' ? CONFIG.BIRDS.RADIUS_HAWK : CONFIG.BIRDS.RADIUS_GULL;
+      b.x = get(r, 4, 14, -500); b.y = get(r, 2, 12, -400); b.vx = get(r, 2, 12, -1024); b.vy = get(r, 2, 12, -1024);
+      b.phase = get(r, 10, 6); b.warnTimer = get(r, 40, 6); b.angle = get(r, 10, 6); b.aim = r.bits(1);
+      b.targetY = b.y;
+      out.birds.push(b);
+    }
+    out.events = [];
+    for (let n = r.bits(4); n > 0; n--) {
+      const e = { n: r.bits(8), type: oneOf(EVENTS, r.bits(5)) };
+      const seat = r.bits(2);
+      if (seat < 2) e.seat = seat;
+      e.x = get(r, 1, 11, -200); e.y = get(r, 1, 10, -100);
+      const what = r.bits(2), hue = Math.round(get(r, 0.175, 6)), more = r.bits(2);
+      if (e.type === 'eat') Object.assign(e, { kind: BALLOONS[what], hue, points: 0, chain: 1 });
+      if (e.type === 'hazardHit' || e.type === 'hazardWarn') e.kind = HAZARDS[what];
+      if (e.type === 'windWarn') e.dir = more ? 1 : -1;
+      if (e.type === 'roundOver') e.winner = more - 1;
+      out.events.push(e);
+    }
+    r.done();
+    return out;
+  }
+
+  function encodeControls(pack, c) {
+    return pack.writer().u8(CONTROLS).u8(c.round).u16(c.step & 0xffff)
+      .fixed(c.x, 127, 1).fixed(c.y, 127, 1).u8(c.burps & 255).u8(c.lead).u8(c.hidden ? 1 : 0).done();
+  }
+  function decodeControls(pack, bytes) {
+    const r = pack.reader(bytes);
+    if (r.u8() !== CONTROLS) throw new RangeError('not controls');
+    const c = { round: r.u8(), step: r.u16(), x: clamp(r.fixed(127, 1), -1, 1), y: clamp(r.fixed(127, 1), -1, 1), burps: r.u8(), lead: Math.min(MOST_LEAD, r.u8()), hidden: !!r.u8() };
+    r.done();
+    return c;
+  }
+
+  // The difference between two 16-bit counts, either way round.
+  const since = (a, b) => ((a - b + 0x18000) & 0xffff) - 0x8000;
+
+  // ---- One browser's end of the game ----
+
+  function create({ shed, flyer = 'puffer', rng = Math.random, onEvent = () => {} }) {
+    const pack = shed.pack;
+    let room = null, seat = 0;
+    let chosen = FLYERS.includes(flyer) ? flyer : 'puffer';
+    let match = fresh();
+    let players = [], connected = true, hosting = false, over = null, hidden = false;
+    let g = null, gRound = -1;
+    let steps = 0;
+    // The host's.
+    let tick = 0, count = 0, waited = false, friend = null, friendAt = -1e9, burps = null, trail = [], ring = [], seq = 0;
+    let between = 0, asked = -1e9;
+    // The guest's.
+    let last = null, lastAt = -1e9, offset = null, lead = 6, sentBurps = 0, pendingBurp = false;
+    let history = [], fix = { x: 0, y: 0 }, others = [], seen = new Set(), eaten = new Map();
+
+    function fresh() { return { flyers: [null, null], round: 0, results: [], phase: 'wait', again: [false, false] }; }
+
+    function matchBytes() {
+      const w = pack.writer().u8(match.round).u8(PHASES.indexOf(match.phase));
+      for (const f of match.flyers) w.u8(f === null ? 255 : FLYERS.indexOf(f));
+      w.u8((match.again[0] ? 1 : 0) + (match.again[1] ? 2 : 0)).u8(match.results.length);
+      for (const winner of match.results) w.u8(winner + 1);
+      return w.done();
+    }
+
+    function load(bytes) {
+      if (!bytes) { match = fresh(); g = null; gRound = -1; return; }
+      const r = pack.reader(bytes);
+      const next = { round: r.u8(), phase: oneOf(PHASES, r.u8()) };
+      next.flyers = [r.u8(), r.u8()].map(i => i === 255 ? null : oneOf(FLYERS, i));
+      const again = r.u8();
+      next.again = [!!(again & 1), !!(again & 2)];
+      next.results = [];
+      for (let n = r.u8(); n > 0; n--) next.results.push(r.u8() - 1);
+      const world = r.u8() ? r.rest() : null;
+      match = next;
+      // A sky already running here is newer than a saved one.
+      if (match.phase !== 'wait' && gRound !== match.round) {
+        newSky();
+        if (world && world.length) {
+          const w = decodeWorld(pack, world);
+          if (w.round === match.round) { adopt(w, 0); count = COUNTDOWN; }
+        }
+      }
+    }
+
+    function snapshot() {
+      const head = matchBytes();
+      const world = g && gRound === match.round ? encodeWorld(pack, g, header(), []) : null;
+      const w = pack.writer();
+      for (const b of head) w.u8(b);
+      w.u8(world ? 1 : 0);
+      if (world) for (const b of world) w.u8(b);
+      return w.done();
+    }
+
+    function action(from, bytes) {
+      const r = pack.reader(bytes);
+      const what = r.u8();
+      if (from > 1) return;
+      if (what === PICK) {
+        const id = oneOf(FLYERS, r.u8());
+        if (match.phase === 'wait' || match.phase === 'done') match.flyers[from] = id;
+      } else if (what === ROUND) {
+        const n = r.u8();
+        const ready = match.flyers.every(f => f !== null) && (match.phase === 'wait' || match.phase === 'between');
+        if (!ready || n !== (match.round + 1) % 256) return;
+        match.round = n;
+        match.phase = 'play';
+        newSky();
+      } else if (what === RESULT) {
+        const n = r.u8(), winner = r.u8() - 1;
+        if (match.phase !== 'play' || n !== match.round || winner > 1) return;
+        match.results.push(winner);
+        match.phase = Sim.match(match.results).over ? 'done' : 'between';
+        match.again = [false, false];
+        between = 0;
+        if (match.phase === 'done' && room) room.finished();
+      } else if (what === AGAIN) {
+        if (match.phase !== 'done') return;
+        match.again[from] = true;
+        if (match.again.every(Boolean)) {
+          match.results = [];
+          match.phase = 'between';
+          between = BETWEEN;
+        }
+      }
+    }
+
+    const act = (...bytes) => room.act(Uint8Array.from(bytes));
+
+    // A new round's sky, the same start in both browsers. The host's is the real one.
+    function newSky() {
+      g = Sim.createDuel(match.flyers, rng);
+      g.duel.round = match.round;
+      Sim.start(g);
+      gRound = match.round;
+      count = COUNTDOWN;
+      waited = false;
+      ring = [];
+      trail = [];
+      burps = null;
+      friend = null;
+      resetGuest();
+    }
+
+    function resetGuest() {
+      last = null; offset = null; history = []; fix = { x: 0, y: 0 }; others = []; eaten = new Map();
+    }
+
+    const present = () => connected && players.length > 1 && players.every(p => p.state === 'here');
+    const header = () => ({ round: match.round, tick, ack: friend ? friend.step : 0, age: friend ? steps - friendAt : 63, paused: waited, count });
+
+    // ---- The host ----
+
+    function send() {
+      room.cast(encodeWorld(pack, g, header(), ring.filter(e => steps - e.at <= EVENT_LIFE)));
+    }
+
+    function hostStep(input) {
+      tick++;
+      if (match.phase === 'wait') {
+        if (match.flyers.every(f => f !== null) && steps - asked > 60) { asked = steps; act(ROUND, (match.round + 1) % 256); }
+      } else if (match.phase === 'between') {
+        if (++between >= BETWEEN && present() && steps - asked > 60) { asked = steps; act(ROUND, (match.round + 1) % 256); }
+      }
+      if (!g || gRound !== match.round) return;
+
+      const quiet = hidden || !present() || !friend || friend.hidden || steps - friendAt > SILENCE;
+      if (match.phase === 'play' && quiet && g.mode !== 'over') {
+        waited = true;
+      } else if (waited) {
+        waited = false;
+        count = COUNTDOWN;
+      }
+
+      if (!waited && match.phase === 'play') {
+        if (count > 0) count--;
+        else if (g.mode !== 'over') {
+          const theirs = { x: friend.x, y: friend.y, burp: false };
+          if (burps !== null && friend.burps !== burps) theirs.burp = true;
+          burps = friend.burps;
+          const inputs = seat === 0 ? [input, theirs] : [theirs, input];
+          // The guest aims a shove at where it sees the host's flyer, which is a little in the past.
+          const then = trail[Math.max(0, trail.length - 1 - friend.lead - BEHIND)];
+          g.seen = [];
+          g.seen[1 - seat] = then;
+          Sim.update(g, inputs, STEP);
+          trail.push({ x: g.players[seat].x, y: g.players[seat].y });
+          if (trail.length > KEPT) trail.shift();
+          for (const e of g.events) {
+            ring.push({ ...e, n: seq++, at: steps });
+            onEvent(e, g);
+          }
+          g.events.length = 0;
+          while (ring.length > MOST_EVENTS) ring.shift();
+        }
+        if (g.mode === 'over' && steps - asked > 60) {
+          asked = steps;
+          act(RESULT, match.round, g.winner + 1);
+        }
+      }
+      if (tick % CAST_EVERY === 0) send();
+      if (steps % 300 === 0) room.save();
+    }
+
+    // ---- The guest ----
+
+    // Takes a cast as the sky, all but the two flyers.
+    function takeWorld(w) {
+      Object.assign(g, {
+        mode: w.mode, winner: w.winner, wonAt: w.wonAt, time: w.time, scrollX: w.scrollX, distance: w.scrollX / CONFIG.WORLD.PX_PER_METRE,
+        nextSpawnAt: w.scrollX + w.nextSpawn, gullTimer: w.gullTimer, hawkTimer: w.hawkTimer,
+        balloons: w.balloons, birds: w.birds, sky: w.sky
+      });
+      g.nextId = 1 + Math.max(0, ...w.balloons.map(b => b.id), ...w.birds.map(b => b.id));
+      count = w.count;
+      waited = w.paused;
+    }
+
+    // Takes all of a cast, flyers too, run on by `ahead` steps: for a new host, or a page come back.
+    function adopt(w, ahead) {
+      takeWorld(w);
+      g.players.forEach((p, i) => Object.assign(p, w.players[i]));
+      for (let i = 0; i < ahead; i++) Sim.coast(g, STEP);
+      tick = w.tick + ahead;
+    }
+
+    function cast(from, bytes) {
+      if (from > 1 || from === seat) return;
+      if (bytes[0] === CONTROLS) {
+        if (!hosting) return;
+        const c = decodeControls(pack, bytes);
+        if (c.round !== match.round || (friend && since(c.step, friend.step) <= 0)) return;
+        if (!friend) burps = c.burps;
+        friend = c;
+        friendAt = steps;
+        return;
+      }
+      if (hosting) return;
+      const w = decodeWorld(pack, bytes);
+      if (w.round !== match.round || !g || gRound !== w.round) return;
+      if (last && since(w.tick, last.tick) <= 0) return;
+      const first = !last;
+      last = w;
+      lastAt = steps;
+      // How far the host's count is from ours, smoothed, so that uneven arrivals don't show.
+      const sample = since(w.tick, steps & 0xffff);
+      if (offset === null || Math.abs(since(sample & 0xffff, Math.round(offset) & 0xffff)) > 30) offset = sample;
+      else offset += since(sample & 0xffff, Math.round(offset) & 0xffff) * 0.05;
+      // The round trip: what we sent, less how long the host has had it.
+      const trip = since(steps & 0xffff, w.ack) - w.age;
+      if (w.age < 60 && trip >= 0 && trip < 90) lead += (Math.min(MOST_LEAD, trip) - lead) * 0.1;
+
+      takeWorld(w);
+      const behind = since(Math.round(steps + offset + lead) & 0xffff, w.tick);
+      const running = !w.paused && w.count === 0;
+      for (let i = 0; running && i < clamp(behind, 0, MOST_LEAD * 2); i++) Sim.coast(g, STEP);
+      others.push({ tick: w.tick, ...w.players[1 - seat] });
+      if (others.length > 20) others.shift();
+      reconcile(w, first, running);
+
+      for (const e of w.events) {
+        const key = `${w.round}:${e.n}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (seen.size > 64) seen.delete(seen.values().next().value);
+        // Our own burps were shown when we made them.
+        if (!(e.seat === seat && (e.type === 'burp' || e.type === 'burpFail'))) onEvent(e, g);
+      }
+    }
+
+    // Puts our own flyer right: what the host had, against what we had at the same moment.
+    function reconcile(w, first, running) {
+      const theirs = w.players[seat], mine = g.players[seat];
+      for (const key of ['knocks', 'popped', 'out', 'lostAt', 'deathReason', 'heat', 'iceTimer', 'invuln', 'shoveShield', 'mercyTimer']) mine[key] = theirs[key];
+      if (first) { Object.assign(mine, theirs); return; }
+      const at = (w.ack + w.age) & 0xffff;
+      const then = running && w.age < 60 && !theirs.popped && !theirs.out && history.find(h => h.step === at);
+      if (!then) {
+        // Nothing to compare with: waiting, falling or counting down. Head for the host's.
+        fix = { x: theirs.x - mine.x, y: theirs.y - mine.y };
+        for (const key of ['vx', 'vy', 'buoyancy', 'angle', 'dyingTimer']) mine[key] = theirs[key];
+        history = [];
+        return;
+      }
+      fix = { x: theirs.x - then.x, y: theirs.y - then.y };
+      const off = { vx: theirs.vx - then.vx, vy: theirs.vy - then.vy, buoyancy: theirs.buoyancy - then.buoyancy };
+      for (const key in off) {
+        mine[key] += off[key];
+        for (const h of history) h[key] += off[key];
+      }
+    }
+
+    function guestStep(input) {
+      const inPlay = g && gRound === match.round && match.phase === 'play';
+      if (input.burp) sentBurps++;
+      if (room && steps % CONTROL_EVERY === 0) {
+        room.cast(encodeControls(pack, { round: match.round, step: steps, x: input.x || 0, y: input.y || 0, burps: sentBurps, lead: Math.round(lead), hidden }));
+      }
+      if (!g || !last) return;
+      if (!inPlay) return;
+      const silent = steps - lastAt > SILENCE || !present();
+      const running = !silent && !waited && count === 0;
+      const mine = g.players[seat];
+      if (running) Sim.coast(g, STEP);
+      if (running && g.mode !== 'over' && !mine.popped && !mine.out) {
+        Sim.predict(g, mine, input, STEP);
+        for (const e of g.events) onEvent(e, g);
+        g.events.length = 0;
+      }
+      // Ease out whatever is wrong, never more than a few pixels at once.
+      if (!silent) {
+        const dx = clamp(fix.x * 0.12, -5, 5), dy = clamp(fix.y * 0.12, -5, 5);
+        mine.x += dx; mine.y += dy;
+        fix.x -= dx; fix.y -= dy;
+        for (const h of history) { h.x += dx; h.y += dy; }
+      }
+      history.push({ step: steps & 0xffff, x: mine.x, y: mine.y, vx: mine.vx, vy: mine.vy, buoyancy: mine.buoyancy });
+      if (history.length > KEPT) history.shift();
+      drawOther(running);
+      hideEaten();
+    }
+
+    // The other flyer, between the two casts either side of a moment just past.
+    function drawOther(running) {
+      if (!others.length) return;
+      const p = g.players[1 - seat];
+      const newest = others[others.length - 1];
+      let want = running ? Math.round(steps + offset) - BEHIND : newest.tick;
+      let a = others[0], b = newest;
+      for (let i = others.length - 1; i >= 0; i--) {
+        if (since(want & 0xffff, others[i].tick) >= 0) { a = others[i]; b = others[i + 1] || others[i]; break; }
+      }
+      const span = since(b.tick, a.tick), k = span > 0 ? clamp(since(want & 0xffff, a.tick) / span, 0, 1) : 0;
+      const { tick: ignored, ...state } = b;
+      Object.assign(p, state);
+      for (const key of ['x', 'y', 'r', 'vx', 'vy', 'buoyancy']) p[key] = a[key] + (b[key] - a[key]) * k;
+    }
+
+    // A balloon we are plainly on goes at once; if the host says otherwise it comes back.
+    function hideEaten() {
+      const mine = g.players[seat], other = g.players[1 - seat];
+      if (mine.popped || mine.out) return;
+      for (const b of g.balloons) {
+        const reach = mine.r + b.r * (b.type === 'lead' ? CONFIG.BALLOONS.LEAD_SCALE : CONFIG.BALLOONS.EAT_SCALE);
+        if (Math.hypot(b.x - mine.x, b.y - mine.y) < reach - 6 && Math.hypot(b.x - other.x, b.y - other.y) > other.r + b.r * 2) {
+          if (!eaten.has(b.id)) { eaten.set(b.id, steps); mine.eatTimer = 0; }
+        }
+      }
+    }
+
+    // ---- Both ----
+
+    function setHost(isHost) {
+      if (isHost === hosting) return;
+      hosting = isHost;
+      if (hosting && g && gRound === match.round && last) {
+        // Carry on from the last cast. Our own flyer is where we have it; the other where the host had it.
+        g.players[1 - seat] = Object.assign(g.players[1 - seat], last.players[1 - seat]);
+        g.players[1 - seat].seat = 1 - seat;
+        tick = last.tick + since(steps & 0xffff, lastAt & 0xffff) + 1;
+        if (g.mode === 'playing') count = COUNTDOWN;
+        seq = last.events.reduce((n, e) => Math.max(n, e.n + 1), 0);
+      }
+      friend = null; friendAt = -1e9; burps = null; ring = []; trail = []; asked = -1e9; waited = false;
+      resetGuest();
+    }
+
+    async function open() {
+      const got = await shed.multiplayer.open({
+        seats: [2, 2], build: 'helium-1',
+        load, action, cast, snapshot,
+        checksum: () => shed.checksum(matchBytes()),
+        players(list) { players = list; },
+        host: setHost,
+        connected(yes) { connected = yes; },
+        over(reason) { over = reason; }
+      });
+      if (!got) return false;
+      room = got;
+      seat = room.seat;
+      players = room.players;
+      hosting = room.isHost;
+      act(PICK, FLYERS.indexOf(chosen));
+      return true;
+    }
+
+    // One step of 1/60 s, with this player's controls.
+    function step(input) {
+      if (!room || over) return;
+      steps++;
+      if (hosting) hostStep(input);
+      else guestStep(input);
+    }
+
+    function setHidden(value) {
+      hidden = value;
+      if (!room || over) return;
+      // Say so at once: a hidden page gets no more steps.
+      if (hosting && g && match.phase === 'play' && g.mode !== 'over') {
+        if (value) { waited = true; tick++; send(); }
+      } else if (!hosting && value) {
+        room.cast(encodeControls(pack, { round: match.round, step: steps + 1, x: 0, y: 0, burps: sentBurps, lead: Math.round(lead), hidden: true }));
+      }
+    }
+
+    function choose(id) {
+      if (!FLYERS.includes(id)) return;
+      chosen = id;
+      if (room && (match.phase === 'done' || match.phase === 'wait')) act(PICK, FLYERS.indexOf(id));
+    }
+
+    function again() {
+      if (room && match.phase === 'done' && !match.again[seat]) act(AGAIN);
+    }
+
+    function status() {
+      const other = players.find(p => p.seat !== seat);
+      const { wins, winner } = Sim.match(match.results);
+      const silent = !hosting && match.phase === 'play' && g && g.mode !== 'over' && (steps - lastAt > SILENCE);
+      return {
+        seat, hosting, phase: match.phase, count, over,
+        waiting: !connected ? 'you' : !present() || (match.phase === 'play' && (waited || silent)) ? 'friend' : null,
+        left: other?.state === 'left',
+        friend: other?.nickname || 'your friend',
+        flyers: match.flyers, wins, matchWinner: winner,
+        round: match.results.length + (match.phase === 'play' ? 1 : 0),
+        lastWinner: match.results.length ? match.results[match.results.length - 1] : null,
+        readyAgain: match.again
+      };
+    }
+
+    // What to draw.
+    function view() {
+      if (!g || gRound !== match.round) return null;
+      if (hosting || !eaten.size) return g;
+      for (const [id, at] of eaten) if (steps - at > lead + 20) eaten.delete(id);
+      return Object.assign(Object.create(g), { balloons: g.balloons.filter(b => !eaten.has(b.id)), player: g.players[0] });
+    }
+
+    function leave() {
+      if (room && !over) room.leave();
+    }
+
+    return { open, step, setHidden, choose, again, status, view, leave };
+  }
+
+  return { create, encodeWorld, decodeWorld, encodeControls, decodeControls, MOST_BALLOONS, MOST_BIRDS, MOST_EVENTS };
 })();
 
 /*
