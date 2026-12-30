@@ -129,3 +129,10 @@ don't open to the public until GS4 is accepted.**
   Results can't be trusted from an edited page, and nothing is kept or ranked, so that is accepted.
 - **2026-12-30** GS24 (PR 42) built by an agent, reviewed and merged. Everybody putts at once, where `spec.md` §10 had said turns: nobody waits. Balls pass
   through each other. Each browser works out only its own ball and sends where it stopped, as browsers' arithmetic can differ in the last digit.
+  the server tells a stranger nothing. Reconnections that succeed aren't counted anywhere yet, so half its success signal waits for GS17.
+- **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
+  Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
+- **2026-12-30** GS45: the preview has its own database roles (`gameshed_app_preview`), because PostgreSQL's roles belong to the whole server.
+  With shared ones, a preview could have read live records, and resetting its password would have locked the live site out. `make migrate`
+  refuses a database set up for another environment.
+- **2026-12-30** GS45: the multiplayer server asks GitHub for changes instead of being told, so it holds no secret and GitHub has no way in.
