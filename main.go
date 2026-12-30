@@ -29,6 +29,7 @@ import (
 	"gameshed/internal/admin"
 	"gameshed/internal/audit"
 	"gameshed/internal/collect"
+	"gameshed/internal/google"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/members"
@@ -136,6 +137,10 @@ func connect(ctx context.Context, hosted bool) (*database, error) {
 	if err != nil {
 		return nil, err // can't happen: Open has just read the same key
 	}
+	flowKey, err := env.FlowKey()
+	if err != nil {
+		return nil, err
+	}
 	sender := &mail.Sender{Settings: live, Record: mail.Recorder(pool), Development: env.Development()}
 	people := account.New(accounts.New(pool), sender)
 	limits := &limit.Limiter{Counter: limit.PG{Pool: pool}, Key: limitKey, Now: time.Now}
@@ -151,6 +156,15 @@ func connect(ctx context.Context, hosted bool) (*database, error) {
 		Fixed:    []string{collect.Key},
 	})
 	joining = members.New(members.Pages{
+		Google: &google.Provider{},
+		GoogleConfig: func(ctx context.Context) (google.Config, bool) {
+			s, err := live.Snapshot(ctx)
+			if err != nil {
+				return google.Config{}, false
+			}
+			return google.FromSettings(s)
+		},
+		Key:         flowKey,
 		Accounts:    people,
 		Limits:      limits,
 		HasAdmin:    looking.HasAny,

@@ -18,6 +18,8 @@ import (
 
 	"gameshed/internal/account"
 	"gameshed/internal/account/mem"
+	"gameshed/internal/google"
+	"gameshed/internal/google/googletest"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
@@ -54,11 +56,17 @@ type visitor struct {
 	cookies map[string]string
 	ip      string
 	origin  string // Sec-Fetch-Site
+
+	accounts   *account.Service
+	store      *mem.Store
+	google     *googletest.Fake
+	configured *bool // whether the Google settings are set
 }
 
 func open(t *testing.T) *visitor {
 	p, allowed := &post{}, true
-	svc := account.New(mem.New(), p)
+	store, fake, configured := mem.New(), googletest.New(t), true
+	svc := account.New(store, p)
 	svc.Hash = password.HashForTests
 	svc.Check = func(_ context.Context, pass string, _ ...string) error {
 		if len(pass) < password.MinLength {
@@ -67,10 +75,15 @@ func open(t *testing.T) *visitor {
 		return nil
 	}
 	m := members.New(members.Pages{Accounts: svc, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: time.Now}, Secure: true, BehindProxy: true,
-		Address: func(context.Context) (string, error) { return "https://gameshed.fun", nil }})
+		Address: func(context.Context) (string, error) { return "https://gameshed.fun", nil },
+		Google:  fake.Provider(), Key: []byte("a key of exactly thirty-two byte"),
+		GoogleConfig: func(context.Context) (google.Config, bool) {
+			return google.Config{ClientID: googletest.ClientID, ClientSecret: googletest.ClientSecret}, configured
+		}})
 	h := site.New(site.Options{Games: fstest.MapFS{}, Home: "{{if .Members}}members{{end}}", Privacy: []byte("nothing"), Members: []site.Pages{m},
 		Collecting: func(context.Context) bool { return allowed }})
-	return &visitor{t: t, h: h, post: p, allowed: &allowed, cookies: map[string]string{}, ip: "192.0.2.1", origin: "same-origin"}
+	return &visitor{t: t, h: h, post: p, allowed: &allowed, cookies: map[string]string{}, ip: "192.0.2.1", origin: "same-origin",
+		accounts: svc, store: store, google: fake, configured: &configured}
 }
 
 // other is somebody else on the same site.
@@ -153,7 +166,8 @@ func (v *visitor) joined() {
 var routes = []string{"/join", "/confirm", "/sign-in", "/forgot", "/reset", "/sign-out", "/account", "/account/download", "/family", "/family/add",
 	"/family/nickname", "/family/passphrase", "/family/sign-out", "/family/friends", "/family/delete", "/family/download", "/family/invite",
 	"/family/remove", "/family/leave", "/family/join",
-	"/account/nickname", "/account/password", "/account/sign-out-everywhere", "/account/delete"}
+	"/account/nickname", "/account/password", "/account/sign-out-everywhere", "/account/delete",
+	"/google", "/google/callback", "/google/finish", "/google/link", "/google/join", "/account/google/disconnect", "/account/password/add"}
 
 // The most important test here: with collecting off there is nowhere to type anything.
 func TestNoneOfItExistsWhenCollectingIsOff(t *testing.T) {
@@ -409,7 +423,7 @@ func TestPagesHaveAllTheirWords(t *testing.T) {
 		t.Errorf("only found %d messages", n)
 	}
 	for _, note := range []string{"elsewhere", "under", "check_email", "dead_link", "unconfirmed", "deleted", "ask_parent", "no_child", "dead_invitation",
-		"invitation_signed_out", "passphrase", "invited"} {
+		"invitation_signed_out", "passphrase", "invited", "google_failed", "google_cancelled", "not_here"} {
 		if !messages.Has("members."+note+".title") || !messages.Has("members."+note+".body") {
 			t.Errorf("no words for %s", note)
 		}
