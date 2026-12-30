@@ -65,7 +65,7 @@ You win by holding every enemy capital at once. Losing your own capital costs yo
 
 ## 6. The AI
 
-One AI plays every nation, steered by weights in `FACTIONS`. It scores each legal action and takes the best one until nothing is worth doing. Its opinions vary a little from turn to turn, so no two games open the same way.
+One AI plays every nation, steered by each nation's `ai` weights. It scores each legal action and takes the best one until nothing is worth doing. Its opinions vary a little from turn to turn, so no two games open the same way.
 
 - **Britain** holds choke points, waits, and counter-attacks anyone who overextends.
 - **Germany** pushes along its spearhead whenever the odds are tolerable, and rarely looks sideways.
@@ -79,16 +79,66 @@ A dark operations-room map: deep blue-green ground, faint coastlines, routes as 
 
 ## 8. Code
 
-One `<script>` in sections: data, rules, AI, map and interface. All balance numbers, maps and nations sit in the data section at the top. The rules know nothing about the screen, so they can be tested without a browser, and the player and AI act through the same functions. The number of nations is read from the theatre, never assumed to be three.
+One `<script>` in sections: data, rules, AI, map and interface. All balance numbers, theatres, maps and nations sit in the data section at the top. The rules know nothing about the screen, so they can be tested without a browser, and the player and AI act through the same functions. The number of nations is read from the theatre, never assumed to be three.
 
 ### Adding a theatre
 
-Fill in a `THEATRES` entry with territories, routes and starting forces, add its nations to `FACTIONS`, and set `locked: false`.
+Everything that belongs to a theatre is in its one `THEATRES` entry:
+
+- `territories` (the regions, with starting forces) and `routes` (which are neighbours);
+- `nations`, in turn order, each with its numbers, its unique rule and its `ai` personality;
+- `backdrop`, the map drawing;
+- `rule`, the theatre's own rule. Three optional hooks: `income`, `modifiers` and `startTurn`. They depend only on the state. Europe has none.
+
+Set `locked: false`. A rule that changes which routes are open will need a new hook, and the AI will need telling about any rule it should plan around.
 
 ## 9. Later iterations
 
 1. **The other four theatres**, each with a rule of its own (canals, jungle supply, long coastlines).
 2. **Diplomacy:** short truces, with a price for breaking them.
 3. **Event cards:** one surprise a round.
-4. **Difficulty levels** and a saved game.
-5. **Generals:** a named commander who can lead one stack.
+4. **Generals:** a named commander who can lead one stack.
+
+## 10. Saved games and difficulty
+
+### Saved games
+
+- The whole game is one plain object, the state: the board, the nations, any battle half fought, the dice seed and the difficulty. There is nothing else, so a loaded game plays on exactly as if it had never stopped.
+- `Rules.save(state)` gives JSON text with a version number. `Rules.load(text)` gives the state back, or nothing if the text is damaged or from another version. Neither touches the browser. Multiplayer will send the same text ([roomservice](../roomservice/SPEC.md) §11).
+- The game is saved in the browser (`localStorage`) after every action, before it is animated. Nothing is sent anywhere. Without storage the game plays as before and forgets.
+- The start screen then offers **Carry on**, naming the nation, theatre, round and level, beside a new game. A new game replaces the save at its first action. A finished game clears it. The battle log is not kept.
+- Change the shape of the state and you must raise the version number.
+
+### Difficulty
+
+Chosen on the set-up screen and remembered. A level changes how well the AI plays, never its rules, dice or supply.
+
+| Level | What the AI does |
+|---|---|
+| **Easy** | Often misses a good attack and hardly watches for yours. |
+| **Medium** | Takes the best move it can see and guards against threats. This is the AI of §6. |
+| **Hard** | Plays out the round ahead before it attacks, several times over, and picks what turns out best. |
+
+Hard never sees the real dice: it imagines others. It decides only from the state, so every browser and every reload gets the same moves.
+
+### Measured (`node tacticalcommand/test/run.js`)
+
+Win rate of a fixed, simple player (`test/bot.js`) against two AI rivals:
+
+| Nation | Easy | Medium | Hard |
+|---|---|---|---|
+| Britain | 51% | 39% | 16% |
+| Germany | 60% | 34% | 21% |
+| France | 67% | 39% | 23% |
+
+A game not finished after 60 rounds is not a win. That happens to this player as Britain at medium in 85 games of 600.
+
+Wins when the AI plays all three sides:
+
+| Level | Britain | Germany | France | Unfinished at round 60 | Average rounds |
+|---|---|---|---|---|---|
+| Easy | 35% | 49% | 16% | 0% | 10 |
+| Medium | 44% | 27% | 26% | 4% | 13 |
+| Hard | 15% | 35% | 34% | 16% | 25 |
+
+Europe's balance depends on how well it is played: Britain gains most from careful opponents at medium, and least at hard. Three careful AIs also wait each other out more often.

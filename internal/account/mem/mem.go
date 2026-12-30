@@ -2,8 +2,11 @@
 package mem
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -130,9 +133,29 @@ func (s *Store) SetUsed(_ context.Context, id ids.UUID, day time.Time) error {
 	return change(s, s.accounts, id, func(a *account.Account) { a.LastUsedOn = day })
 }
 
-// SetActive is for tests: the page that does this arrives with the admin area.
-func (s *Store) SetActive(id ids.UUID, active bool) {
-	_ = change(s, s.accounts, id, func(a *account.Account) { a.Active = active })
+// SetActive doesn't know about roles, so it never refuses.
+func (s *Store) SetActive(_ context.Context, id ids.UUID, active bool) error {
+	return change(s, s.accounts, id, func(a *account.Account) { a.Active = active })
+}
+
+func (s *Store) People(_ context.Context, name string, limit int) (out []account.Person, _ error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, a := range s.accounts {
+		a.Child = s.isChild(id)
+		p, signsIn := account.Person{Account: a, JoinedAt: id.Time()}, false
+		for _, m := range s.methods {
+			if m.AccountID == id {
+				p.Username = m.Username
+				signsIn = signsIn || name != "" && (strings.EqualFold(m.Email, name) || strings.EqualFold(m.Username, name))
+			}
+		}
+		if signsIn || strings.Contains(strings.ToLower(a.Nickname), strings.ToLower(name)) {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b account.Person) int { return bytes.Compare(b.ID[:], a.ID[:]) })
+	return out[:min(limit, len(out))], nil
 }
 
 func (s *Store) Erase(ctx context.Context, id ids.UUID, _ time.Time) error {

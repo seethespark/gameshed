@@ -1,0 +1,23 @@
+{{define "content"}}
+<p>{{if .Data.All}}{{t "admin.audit.all"}} <a href="/admin/audit">{{t "admin.audit.fewer"}}</a>{{else}}{{t "admin.audit.some"}} <a href="/admin/audit?all=yes">{{t "admin.audit.more"}}</a>{{end}}</p>
+{{- if .Data.Changes}}
+<table>
+<thead><tr><th>{{t "admin.audit.when"}}</th><th>{{t "admin.audit.who"}}</th><th>{{t "admin.audit.what"}}</th><th>{{t "admin.audit.whose"}}</th></tr></thead>
+<tbody>
+{{- range .Data.Changes}}
+<tr>
+<td>{{at .At}}</td>
+<td data-is="{{t "admin.audit.who"}}">{{if .By}}{{.ByName}}{{else}}{{t "admin.audit.system"}}{{end}}</td>
+<td data-is="{{t "admin.audit.what"}}">{{.What}}: {{.Did}}</td>
+<td{{if .Subject}} data-is="{{t "admin.audit.whose"}}"{{end}}>{{.Name}}</td>
+</tr>
+{{- end}}
+</tbody>
+</table>
+{{- else}}
+<p>{{t "admin.audit.none"}}</p>
+{{- end}}
+{{- if .Data.Next}}
+<p><br><a href="/admin/audit?before={{.Data.Next}}{{if .Data.All}}&amp;all=yes{{end}}">{{t "admin.audit.older"}}</a></p>
+{{- end}}
+{{end}}

@@ -26,6 +26,12 @@ server's log:
 
 - **GS6** joining, signing in, a forgotten password and deleting.
 - **GS8** a child's login at `/family`, and what the child sees.
+- **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
+
+Playable on the live site now:
+
+- **GS27** Tactical Command: carrying on a saved game, and the three levels.
+- **GS32** Helium High: four flyers. Does one feel stronger than the others?
 
 **Small things:** delete the branch `spike/gs3-throwaway`; decide on GSB1 in `bugs.md`.
 
