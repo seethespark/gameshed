@@ -61,10 +61,15 @@ test('every illegal or repeated action changes nothing', () => {
   assert.equal(say(0, putt()).t, 'putt');
   refused(0, putt(), 'the same putt twice');
   refused(0, putt({ n: 2 }), 'the same stroke twice');
-  assert.equal(say(0, holed(0)).t, 'in');
-  refused(0, holed(0), 'the same result twice');
-  refused(0, holed(0, { n: 3, strokes: 2 }), 'a ball already in');
-  refused(0, putt({ n: 4, strokes: 3 }), 'putting a ball that is in');
+  const short = rest({ n: 2 }), moved = rest({ n: 3, xy: xy(0, 'cup') }); // the train carried it on
+  assert.equal(say(0, short).t, 'rest');
+  refused(0, short, 'the same resting place twice');
+  assert.equal(say(0, moved).t, 'rest');
+  refused(0, short, 'an old resting place, after a newer one');
+  assert.equal(say(0, holed(0, { n: 4 })).t, 'in');
+  refused(0, holed(0, { n: 4 }), 'the same result twice');
+  refused(0, holed(0, { n: 5, strokes: 2 }), 'a ball already in');
+  refused(0, putt({ n: 6, strokes: 3 }), 'putting a ball that is in');
   assert.equal(g.card[0][0], 129);
 });
 

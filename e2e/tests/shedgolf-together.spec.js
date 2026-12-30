@@ -186,7 +186,7 @@ test.describe('Shed Golf with friends', () => {
     await sam.getByRole('button', { name: 'Cheer!' }).click();
     await expect(bo.locator('#live')).toContainText('Otter cheered.');
     await tapIn(bo);
-    for (const page of [sam, bo]) await expect(page.getByRole('heading', { name: 'Hole 1 done' })).toBeVisible();
+    for (const page of [sam, bo]) await expect(page.getByRole('heading', { name: 'Hole 1 done' })).toBeVisible({ timeout: 20_000 });
     await agree([sam, bo], g => g.hole === 1 && g.card[0][0] > 128 && g.card[1][0] > 128);
     await expect(sam.locator('#hole-name')).toHaveText('2. Pot Luck');
 
@@ -204,7 +204,7 @@ test.describe('Shed Golf with friends', () => {
     await expect(bo.getByRole('button', { name: 'Tee off' })).toBeVisible();
     await expect(sam.locator('#chips')).toContainText('left');
     await tapIn(sam);
-    await expect(sam.getByRole('heading', { name: 'Hole 2 done' })).toBeVisible();
+    await expect(sam.getByRole('heading', { name: 'Hole 2 done' })).toBeVisible({ timeout: 20_000 });
     await agree([sam], g => g.hole === 2);
 
     expect(problems).toEqual([]);
@@ -240,7 +240,7 @@ test.describe('Shed Golf with friends', () => {
     await shoot('3-in');
     await tapIn(pages[2]);
     await tapIn(pages[3]);
-    await expect(me.getByRole('heading', { name: 'Hole 1 done' })).toBeVisible();
+    await expect(me.getByRole('heading', { name: 'Hole 1 done' })).toBeVisible({ timeout: 20_000 });
     await shoot('4-card');
     for (let hole = 1; hole < 9; hole++) {
       await agree(pages, g => g.hole === hole);

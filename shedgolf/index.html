@@ -122,7 +122,8 @@ tr.now td.good { color: #1f4a1c; }
 #cheer { padding: 2px 14px; font-weight: 900; }
 body.together #restart { display: none; }
 body.together .screen { padding-top: calc(env(safe-area-inset-top) + 50px); }
-body.side #friends-bar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+/* a phone on its side has no room under the hole's name, so the players have the other side */
+body.side #friends-bar { position: fixed; right: calc(env(safe-area-inset-right) + 6px); top: calc(env(safe-area-inset-top) + 6px); width: 122px; flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
 body.side .chip { font-size: 13px; flex-wrap: wrap; column-gap: 4px; padding: 1px 6px; }
 body.side #friends-note { font-size: 13px; text-align: center; }
 @media (max-width: 1000px) { body.together:not(.side) #hud { top: calc(env(safe-area-inset-top) + 50px); } }
@@ -132,7 +133,13 @@ body.side #friends-note { font-size: 13px; text-align: center; }
 #friends td.total { font-weight: 900; font-size: 17px; }
 #friends td.here { background: rgba(255,211,92,.6); }
 #friends-note-card { font-size: 17px; font-weight: 900; }
+#friends-title:focus { outline: none; }
 #friends-bests { list-style: none; font-size: 15px; line-height: 1.5; }
+@media (max-height: 560px) and (orientation: landscape) {
+  #friends th, #friends td { padding: 0 3px; }
+  #friends-bests { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 14px; font-size: 13px; line-height: 1.3; }
+  #friends .row { margin-top: 4px; }
+}
 </style>
 </head>
 <body>
@@ -223,7 +230,7 @@ body.side #friends-note { font-size: 13px; text-align: center; }
 
 <div class="screen" id="friends" role="dialog" aria-modal="true" aria-labelledby="friends-title" hidden>
   <div class="sheet">
-    <h2 id="friends-title"></h2>
+    <h2 id="friends-title" tabindex="-1"></h2>
     <p id="friends-note-card"></p>
     <table>
       <thead><tr><th scope="col">Hole</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th><th scope="col">8</th><th scope="col">9</th><th scope="col">All</th></tr></thead>
@@ -1203,6 +1210,8 @@ function createFriends(shed, now) {
     return true;
   };
 
+  F.pickedUp = () => !!room && game.balls[room.seat].done === PICKED_UP;
+
   F.cheer = () => {
     if (!room || game.balls[room.seat].done === NOT_DONE || now() - cheered < 4000) return false;
     cheered = now();
@@ -2124,7 +2133,7 @@ function drawScene(s, aim, drag, dt, zoom) {
     const f = Math.min(1, (now - fx.cup) / 0.35);
     const wob = (1 - f) * 7;
     drawBall(g, { x: h.cup[0] + Math.cos(now * 40) * wob, y: h.cup[1] + Math.sin(now * 40) * wob }, 1 - f * 0.34);
-  } else if (holding !== 'can') {
+  } else if (holding !== 'can' && !(friends && friends.pickedUp())) {
     drawBall(g, b, holding === 'rake' ? 1.18 : 1);
   }
   if (potOver) potOver();
@@ -2136,7 +2145,7 @@ function drawScene(s, aim, drag, dt, zoom) {
   if (aim && atRest(s) && !s.holed) flag();
 
   // a ring to find the ball by while it waits
-  if (atRest(s) && !s.holed && !aim) {
+  if (atRest(s) && !s.holed && !aim && !(friends && friends.pickedUp())) {
     const rr = CONFIG.ballR + 12 + Math.sin(now * 4) * 3;
     g.beginPath(); g.arc(b.x, b.y, rr, 0, TAU);
     g.strokeStyle = INK; g.lineWidth = 8; g.stroke(); g.strokeStyle = '#fff0cf'; g.lineWidth = 3.5; g.stroke();
@@ -2292,9 +2301,10 @@ function layout() {
   const t = parseFloat(cs.paddingTop) || 0, b = parseFloat(cs.paddingBottom) || 0;
   const hud = $('hud').getBoundingClientRect();
   // with friends, the line of players sits above the course
-  const top = document.body.classList.contains('together') ? 46 : 2;
+  const together = document.body.classList.contains('together');
+  const top = together ? 46 : 2, players = together ? 130 : 0;
   const box = side
-    ? { x: hud.right + 4, y: t + top, w: w - hud.right - r - 8, h: h - t - b - top - 2 }
+    ? { x: hud.right + 4, y: t + top, w: w - hud.right - r - 8 - players, h: h - t - b - top - 2 }
     : { x: l + 4, y: hud.bottom + 4, w: w - l - r - 8, h: h - hud.bottom - b - 8 };
   fitView(state.hole, w, h, box);
 }
@@ -2739,8 +2749,9 @@ function friendsFrame(dt) {
   if (friends.mine && allDone(g)) {
     const key = friendsHole + (g.over ? ':over' : '');
     if (cardFor !== key) {
-      if (!allDoneFor) allDoneFor = clock;
-      if (g.over || clock - allDoneFor > 1.3) { cardFor = key; openFriendsCard(); }
+      // by the real clock: a slow device draws few frames
+      if (!allDoneFor) allDoneFor = performance.now();
+      if (g.over || performance.now() - allDoneFor > 1300) { cardFor = key; openFriendsCard(); }
     }
   } else allDoneFor = 0;
   if (mode === 'friends') drawFriendsCard();
@@ -2889,7 +2900,8 @@ function openFriendsCard() {
   drawFriendsCard();
   $('friends').hidden = false;
   $('friends').scrollTop = 0;
-  const first = ['friends-again', 'friends-back', 'friends-leave'].map($).find(b => !b.hidden);
+  // between holes there is nothing to press, so the keys don't start on Leave
+  const first = ['friends-again', 'friends-back', 'friends-title'].map($).find(b => !b.hidden);
   first.focus({ preventScroll: true });
 }
 
@@ -2919,7 +2931,8 @@ function drawFriendsCard() {
   if (g.over) {
     const won = winners(g);
     const names = won.map(whose);
-    title = won.length === 1 ? (won[0] === friends.seat ? 'You win!' : names[0] + ' wins!') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' share it!';
+    title = won.length === 1 ? (won[0] === friends.seat ? 'You win!' : names[0] + ' wins!')
+      : won.length > 2 && won.length === seatsIn(g).length ? 'Everybody shares it!' : names.join(' and ') + ' share it!';
     note = won.length ? 'Fewest shots: ' + totalOf(g, won[0]) + '.' : '';
   } else if (done) {
     title = g.hole === HOLES.length - 1 ? 'Last hole done' : 'Hole ' + (g.hole + 1) + ' done';
