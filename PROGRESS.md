@@ -79,3 +79,12 @@ don't open to the public until GS4 is accepted.**
   more freedom, or deletes one, needs a typed password, never only a Google sign-in, as a child may be at a parent's computer.
 - **2026-12-30** GS38: Nick provided the production database. Its variables live in `.env.production`, apart from `.env`, and development
   refuses a database on another machine: in development collecting can be turned on, so pointing it at live data would get round GS4.
+- **2026-12-30** GS34 (PR 21) built by an agent, reviewed and merged.
+- **2026-12-30** GS18: tickets now carry the seat and nickname, and coming back after a break takes a fresh ticket. That replaced
+  reconnect tokens. A connection must renew its ticket every 15 minutes, so stopping an account or a parent's change of mind reaches a
+  game in progress.
+- **2026-12-30** GS39 and GS40 (PR 24) built by an agent, reviewed and merged. Migration 0007 was written before its data design was
+  approved; the lead agent approved both together (D27). Nothing runs the deleting daily yet (GS41).
+- **2026-12-30** GS20: rooms and seats aren't in the shadow log, against the standard that every entity table has one. They change every
+  few minutes in play and go after 30 days, like sessions. Migration 0009 comes before 0008, which GS12 holds. A seat is never reused,
+  because the service would take the newcomer for whoever left. An export of somebody's data doesn't list their rooms yet: added to GS4.

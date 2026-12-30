@@ -99,7 +99,7 @@ binary knows it.
 By UK day, week (from Monday) and month, for each game, for each audience and for all. `usage.Service.Tidy` works them out
 from the visits, keeps them, then deletes visits more than 90 days old and errors not seen for 90 days. It can be run any
 number of times. It runs when an administrator opens a usage or errors page, on the first new visit each day that a server
-sees, and should be called by the daily job (GS39).
+sees, and as a step of the daily deleting job (`specs/deletion.md`), whether or not collecting is on.
 
 A period is only worked out again while every visit in it is held. Once some of the period before has gone, its total
 stands unless it is behind (there are visits it hasn't counted). So old totals are never shrunk. If nothing at all ran

@@ -33,6 +33,7 @@ import (
 	"gameshed/internal/gate"
 	gates "gameshed/internal/gate/pg"
 	"gameshed/internal/google"
+	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/members"
@@ -42,9 +43,12 @@ import (
 	passkeys "gameshed/internal/passkey/pg"
 	"gameshed/internal/rbac"
 	roles "gameshed/internal/rbac/pg"
+	"gameshed/internal/rooms"
+	roomstore "gameshed/internal/rooms/pg"
 	"gameshed/internal/setup"
 	"gameshed/internal/shadowlog"
 	"gameshed/internal/site"
+	"gameshed/internal/tidy"
 	"gameshed/internal/usage"
 	played "gameshed/internal/usage/pg"
 )
@@ -88,9 +92,10 @@ func main() {
 		log.Fatal(messages.ForError(err))
 	}
 	if d != nil {
-		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.usage}
+		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage}
 		o.Script = usage.Script
 		o.Gates, o.Viewer = d.gates, d.viewer
+		o.Always = []site.Pages{d.tidy} // whether or not collecting is on
 		if hosted {
 			o.Cache = site.CacheMinute
 		}
@@ -124,6 +129,8 @@ type database struct {
 	members *members.Pages
 	admin   *admin.Pages
 	usage   *usage.Pages
+	rooms   *rooms.Web
+	tidy    *tidy.Route
 }
 
 // connect sets up what needs a database, or returns nil without one.
@@ -176,12 +183,17 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 	for _, g := range found {
 		doors.Declared = append(doors.Declared, gate.Declaration{Key: gate.GameKey(g.Folder), Title: g.Title, Open: g.Released})
 	}
+	doors.Declared = append(doors.Declared, gate.Declaration{Key: rooms.Gate})
+	collecting := collect.NewGate(live, ready)
+	daily := &tidy.Job{Pool: pool, Accounts: people, Tables: migrations.Tables, Collecting: collecting.Allowed, Usage: counted.Tidy,
+		Quiet: &mail.Sender{Settings: live, Development: env.Development()}}
 	var joining *members.Pages
 	looking := admin.New(admin.Pages{
 		Who:      func(r *http.Request) (account.Account, string, bool, error) { return joining.Who(r) },
 		Accounts: people,
 		Roles:    rbac.NewService(admin.Roles(), roles.New(pool)),
-		Passkeys: &passkey.Service{Store: passkeys.New(pool), Address: sender.Address, Now: time.Now},
+		Passkeys: &passkey.Service{Store: passkeys.New(pool), Address: sender.Address, Now: time.Now, Tell: people.Notify},
+		Runs:     tidy.Runs{Pool: pool},
 		Settings: live,
 		Changes:  audit.Log{Pool: pool, Tables: migrations.Tables},
 		Limits:   limits,
@@ -215,7 +227,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		}
 		return opens.Viewer(r.Context(), a.ID)
 	}
-	playing := &usage.Pages{Service: counted, Limits: limits, Who: joining.Seen, From: joining.From, Build: usage.Builds(games),
+	measured := &usage.Pages{Service: counted, Limits: limits, Who: joining.Seen, From: joining.From, Build: usage.Builds(games),
 		Features: func(r *http.Request) []string {
 			v, err := viewer(r)
 			if err != nil {
@@ -223,6 +235,41 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 			}
 			return doors.Features(r.Context(), v)
 		}}
-	return &database{collect: collect.NewGate(live, ready), gates: doors, viewer: viewer,
-		members: joining, admin: looking, usage: playing}, nil
+	playing := rooms.NewWeb(rooms.Web{
+		Rooms: &rooms.Rooms{Store: roomstore.New(pool), People: people, Limits: limits, Now: time.Now,
+			Service: func(ctx context.Context) (rooms.Service, bool) {
+				s, err := live.Snapshot(ctx)
+				if err != nil {
+					return rooms.Service{}, false
+				}
+				return rooms.FromSettings(s)
+			}},
+		Who: joining.Who,
+		Open: func(ctx context.Context, who ids.UUID) (func(string) bool, error) {
+			v, err := opens.Viewer(ctx, who)
+			if err != nil {
+				return nil, err
+			}
+			answer := doors.For(ctx, v)
+			return func(key string) bool { return answer(key, false).Answer == gate.Open }, nil
+		},
+		Game: func(folder string) (rooms.Game, bool) {
+			for _, g := range found {
+				if g.Folder == folder && g.Players.Max > 1 {
+					return rooms.Game{Folder: folder, Most: g.Players.Max, Keep: time.Duration(max(g.Players.KeepHours, 1)) * time.Hour}, true
+				}
+			}
+			return rooms.Game{}, false
+		},
+	})
+	return &database{collect: collecting, gates: doors,
+		viewer:  viewer,
+		members: joining, admin: looking, rooms: playing, usage: measured,
+		tidy: &tidy.Route{Job: daily, Secret: func(ctx context.Context) string {
+			s, err := live.Snapshot(ctx)
+			if err != nil {
+				return ""
+			}
+			return s.String(tidy.KeySecret)
+		}}}, nil
 }

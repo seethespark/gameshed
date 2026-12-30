@@ -78,7 +78,7 @@ type Pages struct {
 func New(p Pages) *Pages {
 	p.layout = map[string]*template.Template{}
 	funcs := template.FuncMap{"t": func(id string) string { return messages.Text(id, nil) }}
-	for _, name := range []string{"join", "note", "confirm", "sign-in", "forgot", "reset", "account", "child", "family", "once", "family-join", "google-link", "google-join"} {
+	for _, name := range []string{"join", "note", "confirm", "sign-in", "forgot", "reset", "account", "child", "family", "once", "family-join", "handover", "google-link", "google-join"} {
 		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
 	}
 	p.mux, p.paths = http.NewServeMux(), map[string]bool{}
@@ -106,6 +106,11 @@ func New(p Pages) *Pages {
 		"POST /family/invite":               p.adult(p.invite),
 		"POST /family/remove":               p.adult(p.removeAdult),
 		"POST /family/leave":                p.adult(p.leave),
+		"POST /family/handover":             p.adult(p.handOver),
+		"POST /family/handover/cancel":      p.child("handover_cancelled", p.cancelHandover),
+		"POST /family/remove-grown":         p.adult(p.removeGrown),
+		"GET /handover":                     p.openHandover,
+		"POST /handover":                    p.takeOver,
 		"GET /family/join":                  p.openInvitation,
 		"POST /family/join":                 p.adult(p.acceptInvitation),
 		"GET /google":                       p.withGoogle(p.startGoogle),
@@ -206,6 +211,7 @@ func init() {
 	for _, e := range []*code.Error{account.ErrWrong, account.ErrUnconfirmed, account.ErrLink, account.ErrEmail,
 		password.ErrTooShort, password.ErrKnown, nickname.ErrShape, nickname.ErrBlocked,
 		account.ErrUsername, account.ErrUsernameTaken, account.ErrDeclare, account.ErrFull, account.ErrTwoAdults, account.ErrInFamily, account.ErrOwnLink,
+		account.ErrThirteen, account.ErrHandoverUsername, account.ErrHandoverTaken,
 		account.ErrLastAdmin, account.ErrCheckGoogle, account.ErrNeedsPassword, account.ErrOtherGoogle, account.ErrGoogleTaken, account.ErrHasGoogle, account.ErrHasPassword, account.ErrOnlyWayIn, account.ErrTaken, google.ErrFailed} {
 		expected[e.Code] = true
 	}
@@ -488,7 +494,7 @@ func (p *Pages) account(w http.ResponseWriter, r *http.Request, a account.Accoun
 		return
 	}
 	switch d := r.URL.Query().Get("done"); d {
-	case "confirm", "reset", "nickname", "password", "google", "joined", "checked", "disconnected", "password_added":
+	case "confirm", "reset", "nickname", "password", "google", "joined", "checked", "disconnected", "password_added", "handed":
 		v.Done = messages.Text("members.done."+d, nil)
 	}
 	v.AddOpen = r.URL.Query().Get("add") == "password"

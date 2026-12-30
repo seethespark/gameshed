@@ -6,7 +6,7 @@ L a week or more of agent and review time.
 ### GS4 Privacy: impact assessment and privacy pages
 **Status:** in progress · **Size:** M · **Plan:** stage 1 · **For:** person · **Branch:** `docs/gs4-privacy`
 
-Agent drafts the assessment against the Children's code, a child's privacy page and an adult's one. Nick reviews, decides on the ICO fee, and signs off. **Blocks any public account.**
+Agent drafts the assessment against the Children's code, a child's privacy page and an adult's one. Nick reviews, decides on the ICO fee, and signs off. **Blocks any public account.** Also to add: rooms (30 days) to the page and to a person's downloaded copy.
 
 ### GS38 The production database
 **Status:** in progress · **Size:** S · **Plan:** stage 1 · **For:** person
@@ -14,9 +14,14 @@ Agent drafts the assessment against the Children's code, a child's privacy page 
 Nick has one, on his own server. The agent's workspace can't reach it, so `make production` runs on bear (README). Then: backups, encrypted and kept 30 days at most; how long a first request takes from Vercel; and who runs `make production` after a deployment that brings a migration.
 
 ### GS39 Delete what has had its time
-**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** S · **Plan:** stage 2 · **For:** person
 
-A daily job for the limits in `docs/data-design.md` that signing in doesn't already see to: sign-in events and email records at 90 days, accounts never confirmed at 7 days, and accounts unused for a year, after a warning by email. Proved with a clock that can be moved. Must run before accounts go live.
+Built to `specs/deletion.md`. Nothing runs it daily until GS41. **To check:** run `gameshed-admin tidy` on your own machine, and look at `/admin/audit`.
+
+### GS41 Run the deleting every day
+**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** person
+
+Nick chooses. **Recommended:** a daily timer on one of his own servers, running `gameshed-admin -production tidy`: no web address and no secret to share. Or Vercel's cron, which can only send a secret held in an environment variable; or another scheduler that calls `/cron/tidy` with the `tidy_secret` setting. Must be in place before accounts go live. Then raise an alarm if no run has finished for two days.
 
 ### GS7 Google sign-in
 **Status:** built · **Size:** S · **Plan:** stage 2 · **Waiting:** a Google OAuth client · **For:** person
@@ -29,9 +34,9 @@ Built to `specs/google-sign-in.md`; never yet run against the real Google. **To 
 Built to `specs/families.md`. **To check:** on your own machine with collecting on, make a login for a child, sign in with it on another device, and read the words on every page as a parent and as a nine-year-old.
 
 ### GS40 Handing a login over at 13
-**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** S · **Plan:** stage 2 · **For:** person
 
-A parent gives the young person's email; they open a link and choose a password, and the login becomes their own (`spec.md` §3). Needs its own short-lived record of the pending address, never an unconfirmed sign-in method, or anyone joining with that address could take the login over.
+Built to `specs/families.md`. **To check:** hand a child's login to another address of yours, take it over, and look at the family page as each of them.
 
 ### GS9 Roles, passkeys and the admin area
 **Status:** built · **Size:** L · **Plan:** stage 2 · **For:** person
@@ -89,9 +94,9 @@ Fixed choices and no typing, telling the administrator and a child's parent. Mus
 Agent drafts the illegal content risk assessment and children's access assessment from Ofcom's own guidance; Nick uses Ofcom's checking tool, reviews and signs. **Blocks multiplayer going live.**
 
 ### GS18 Multiplayer: move and revise the spec
-**Status:** todo · **Size:** S · **Plan:** stage 5 · **For:** agent.claude.opus
+**Status:** built · **Size:** S · **Plan:** stage 5 · **For:** person
 
-`roomservice/` becomes `multiplayer/`. Bring its spec into line with `spec.md` §10: accounts, family rooms and the binary format, byte by byte.
+`multiplayer/SPEC.md`. **To check:** read §3 on who gets in, and §11 on how each game plays.
 
 ### GS19 Multiplayer: rooms, actions and updates
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS18 · **For:** agent.claude.opus
@@ -99,9 +104,9 @@ Agent drafts the illegal content risk assessment and children's access assessmen
 The service in memory, tested with the race detector.
 
 ### GS20 Multiplayer: tickets and room records
-**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS19, GS8 · **For:** agent.claude.opus
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Both servers, sharing test vectors. The room's maker lets each friend in, and the rules for under-13s are enforced here.
+Built to `multiplayer/SPEC.md` §3, in `internal/rooms`. Nothing uses it until GS22, and `feature.multiplayer` starts closed. **To check:** with GS23, make a game as a child whose parent hasn't agreed, and ask to join as somebody outside the family.
 
 ### GS21 Multiplayer: saving, restarts and limits
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS19 · **For:** agent.claude.opus
@@ -169,6 +174,6 @@ Four to choose from, each flying differently, none simply better. Proved with th
 Visible gusts and thermals, then storm clouds, kites and planes.
 
 ### GS34 Helium High: the daily run
-**Status:** todo · **Size:** S · **Plan:** stage 6 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** S · **Plan:** stage 6 · **For:** person
 
 One seed a day, the same sky for everyone. No streaks.

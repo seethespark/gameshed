@@ -50,8 +50,17 @@ func TestNothingPersonalIsLeft(t *testing.T) {
 	if _, err := pool.Exec(ctx, `SELECT scrub_account_log($1)`, a.ID); db.SQLState(err) != "55000" {
 		t.Errorf("scrubbing the log of a live account = %v, want a refusal", err)
 	}
+	// Named at a gate, as an administrator may name anybody.
+	if _, err := d.Pool.Exec(ctx, `WITH g AS (INSERT INTO gate (gate_id, gate_key, is_open) VALUES ($2, 'game.test', false) RETURNING gate_id)
+		INSERT INTO gate_account_exception (gate_id, account_id, is_allowed) SELECT gate_id, $1, true FROM g`, a.ID, ids.New()); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.Erase(ctx, a.ID, time.Now()); err != nil {
 		t.Fatal(err)
+	}
+	var named int
+	if err := d.Pool.QueryRow(ctx, `SELECT count(*) FROM gate_account_exception WHERE account_id = $1`, a.ID).Scan(&named); err != nil || named != 0 {
+		t.Errorf("still named at %d gates (%v)", named, err)
 	}
 	rows, err := d.Pool.Query(ctx, `SELECT schemaname, relname FROM pg_stat_user_tables WHERE schemaname IN ($1, $2)`, d.Schema, d.Schema+"_log")
 	if err != nil {

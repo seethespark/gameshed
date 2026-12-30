@@ -73,6 +73,8 @@ A folder with `index.html`, and optionally `shed.svg` and `game.json`:
 { "description": "Eat balloons, stay up.", "released": true, "players": { "min": 1, "max": 2 } }
 ```
 
+`keep_hours` in `players` is how long a game with friends waits for somebody to come back: 1 unless it says otherwise, and at most 168.
+
 With no `game.json`, a game is single-player and **not released**: only groups given access can see it (§6).
 
 ### The shared script
@@ -121,8 +123,12 @@ A parent is any adult with a verified email who says they are 18 or over and hol
 - **The parent can** rename, reset the passphrase, sign the child out everywhere, allow or stop playing with friends
   outside the family, download what we hold, and delete the account.
 - **The child is told** what their parent can see and do.
-- **At 13** nothing changes by itself. The parent can hand the account over by adding the young person's email.
+- **At 13** nothing changes by itself. The parent can hand the account over by giving the young person's email. They choose a password,
+  stay in the family with no powers over anybody, and nobody looks after them any more.
 - **Deleting the parent's account** deletes their children's accounts too, after saying so.
+
+**Everything held is deleted on time** (`specs/deletion.md`), whether or not collecting is on. **Owners are emailed** when a way of
+signing in to their account is added or removed.
 
 A child's account has no email address anywhere, not even a made-up one. The details are in `specs/families.md`.
 
@@ -253,8 +259,7 @@ The shelf must therefore work for any number of games, in any order, with the sl
 
 ## 10. Playing together
 
-The room service in `roomservice/SPEC.md` is renamed the **multiplayer service** and moves to `multiplayer/`. Its design
-stands, with these changes:
+The **multiplayer service** has its own spec, `multiplayer/SPEC.md`, with the messages byte by byte. These rules shape it:
 
 - **Signed-in players only.** The web server records each room, so it knows who made it before issuing a ticket.
 - **The Online Safety Act probably applies** once this opens. Its risk assessments are done first (GS36).

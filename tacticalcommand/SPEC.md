@@ -104,7 +104,7 @@ Set `locked: false`. A rule that changes which routes are open will need a new h
 ### Saved games
 
 - The whole game is one plain object, the state: the board, the nations, any battle half fought, the dice seed and the difficulty. There is nothing else, so a loaded game plays on exactly as if it had never stopped.
-- `Rules.save(state)` gives JSON text with a version number. `Rules.load(text)` gives the state back, or nothing if the text is damaged or from another version. Neither touches the browser. Multiplayer will send the same text ([roomservice](../roomservice/SPEC.md) §11).
+- `Rules.save(state)` gives JSON text with a version number. `Rules.load(text)` gives the state back, or nothing if the text is damaged or from another version. Neither touches the browser. Multiplayer will send the same text ([multiplayer](../multiplayer/SPEC.md) §11).
 - The game is saved in the browser (`localStorage`) after every action, before it is animated. Nothing is sent anywhere. Without storage the game plays as before and forgets.
 - The start screen then offers **Carry on**, naming the nation, theatre, round and level, beside a new game. A new game replaces the save at its first action. A finished game clears it. The battle log is not kept.
 - Change the shape of the state and you must raise the version number.

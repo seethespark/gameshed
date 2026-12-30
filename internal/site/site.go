@@ -50,6 +50,8 @@ type Options struct {
 	// Script is added to each game's page while collecting is allowed: the shared script
 	// (specs/usage.md). The game's file is never changed.
 	Script string
+	// Always are served whether or not collecting is on: what must go on happening when it stops.
+	Always []Pages
 	// Gates decide who may open each game. Nil opens every game to everybody, for a developer's
 	// machine with no database.
 	Gates *gate.Live
@@ -94,6 +96,8 @@ type About struct {
 	Players     struct {
 		Min int `json:"min"`
 		Max int `json:"max"`
+		// KeepHours is how long a game played with friends waits for somebody to come back.
+		KeepHours int `json:"keep_hours"`
 	} `json:"players"`
 }
 
@@ -214,6 +218,12 @@ func New(o Options) http.Handler {
 
 	nothing := collectNothing(pages)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, a := range o.Always {
+			if a.Has(r) {
+				a.ServeHTTP(w, r)
+				return
+			}
+		}
 		if o.Collecting != nil && o.Collecting(r.Context()) {
 			for _, m := range o.Members {
 				if m.Has(r) {

@@ -136,6 +136,33 @@ type Store interface {
 
 	Held(ctx context.Context, id ids.UUID) (Held, error)
 
+	// Deleting on time (specs/deletion.md). Unconfirmed finds password accounts made before a
+	// time whose address nobody has confirmed.
+	Unconfirmed(ctx context.Context, before time.Time, limit int) ([]ids.UUID, error)
+	// Household is the accounts kept or deleted with this one, locked if inside InTx.
+	Household(ctx context.Context, id ids.UUID) (Household, error)
+	// UnusedUnwarned and UnusedDue give one account of each household that nobody has used since
+	// lastUsed and that nobody in holds a role. Unwarned are those with somebody still to tell, and
+	// an address to tell; due are those where everybody was told by warnedBy.
+	UnusedUnwarned(ctx context.Context, lastUsed time.Time, limit int) ([]ids.UUID, error)
+	UnusedDue(ctx context.Context, lastUsed, warnedBy time.Time, limit int) ([]ids.UUID, error)
+	// Warn notes that somebody was told. The first time stands.
+	Warn(ctx context.Context, id ids.UUID, at time.Time) error
+	// ForgetWarnings drops those sent before somebody in the household last came: they are stale.
+	ForgetWarnings(ctx context.Context) error
+
+	// AddHandover replaces any other for that child.
+	AddHandover(ctx context.Context, h Handover) error
+	// Handover and HandoverOf find one that is live at the given time.
+	Handover(ctx context.Context, hash [32]byte, now time.Time) (Handover, error)
+	HandoverOf(ctx context.Context, child ids.UUID, now time.Time) (Handover, error)
+	// EndHandover really deletes it, and is ErrNotFound if there wasn't one.
+	EndHandover(ctx context.Context, child ids.UUID) error
+	// EndChild removes a child's username and words, and everything personal about them.
+	EndChild(ctx context.Context, account ids.UUID) error
+	// SetGrown marks a member as somebody who grew up here and now has their own login.
+	SetGrown(ctx context.Context, family, account ids.UUID) error
+
 	// Record notes what happened, and to whom if anyone.
 	Record(ctx context.Context, kind string, account *ids.UUID, at time.Time) error
 	// Tidy really deletes what has expired.

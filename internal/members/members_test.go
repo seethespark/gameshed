@@ -165,7 +165,7 @@ func (v *visitor) joined() {
 
 var routes = []string{"/join", "/confirm", "/sign-in", "/forgot", "/reset", "/sign-out", "/account", "/account/download", "/family", "/family/add",
 	"/family/nickname", "/family/passphrase", "/family/sign-out", "/family/friends", "/family/delete", "/family/download", "/family/invite",
-	"/family/remove", "/family/leave", "/family/join",
+	"/family/remove", "/family/leave", "/family/join", "/family/handover", "/family/handover/cancel", "/family/remove-grown", "/handover",
 	"/account/nickname", "/account/password", "/account/sign-out-everywhere", "/account/delete",
 	"/google", "/google/callback", "/google/finish", "/google/link", "/google/join", "/account/google/disconnect", "/account/password/add"}
 
