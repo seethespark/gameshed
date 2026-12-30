@@ -388,16 +388,29 @@
       if (saveWanted || held - savedSeq >= 128 || unsaved >= 16 * 1024) doSave();
     }
 
+    // This game's checksum now, kept by the number of the last action in it.
+    function sum() {
+      const got = handlers.checksum ? tell('checksum') : undefined;
+      if (got === undefined) return undefined;
+      sums.set(held, got >>> 0);
+      sums.delete(held - 64);
+      return got >>> 0;
+    }
+
+    // The host says what its game comes to, for the others to compare theirs.
+    function vouch() {
+      if (over || !welcomed || !isHost() || !held) return;
+      const got = sum();
+      if (got !== undefined) send(encode.check(held, got));
+    }
+
     function apply(from, data, live) {
       held++;
       unsaved += data.length;
       tell('action', from, data);
-      if (over || !handlers.checksum) return;
-      const sum = tell('checksum');
-      if (sum === undefined) return;
-      sums.set(held, sum >>> 0);
-      sums.delete(held - 64);
-      if (live && isHost()) send(encode.check(held, sum >>> 0));
+      if (over) return;
+      if (live) vouch();
+      if (!live || !isHost()) sum();
     }
 
     function resend() {
@@ -408,6 +421,12 @@
     function pause(ms) {
       paused = true;
       clock.after('resume', ms, () => { paused = false; resend(); });
+    }
+
+    // Asks for the game afresh, and again if nothing comes: the service drops one asked too soon.
+    function resync() {
+      send(encode.resync());
+      clock.after('resync', 7000, resync);
     }
 
     function welcome(m) {
@@ -430,6 +449,7 @@
       unsaved = 0;
       sums.clear();
       tell('load', m.snapshot.length ? m.snapshot : null);
+      if (!over) sum();
       for (const a of m.actions) {
         if (over) return;
         apply(a.from, a.data, false);
@@ -437,6 +457,7 @@
       if (over) return;
       // A new game's host saves at once, so that whoever comes next starts from the same one.
       if (isHost() && !m.seq && !m.actions.length && !m.snapshot.length) saveWanted = true;
+      vouch(); // whoever was away while we were has something to compare with
       resend();
       settle();
       tellPlayers();
@@ -477,21 +498,27 @@
           settle();
           break;
         case 'check':
-          if (!resyncing && m.from === host && m.from !== seat && sums.has(m.seq) && sums.get(m.seq) !== m.sum) {
-            resyncing = true;
-            send(encode.resync());
-            clock.after('resync', 7000, () => { resyncing = false; }); // dropped: the next check asks again
+          if (!resyncing && m.from === host && m.from !== seat) {
+            const mine = m.seq === held ? sum() : sums.get(m.seq);
+            if (mine !== undefined && mine !== m.sum) {
+              resyncing = true;
+              resync();
+            }
           }
           break;
-        case 'players':
+        case 'players': {
+          const back = m.players.some(p => p.state === 'here' && !players.some(q => q.seat === p.seat && q.state === 'here'));
           players = m.players;
           tellPlayers();
           update();
+          if (back) vouch();
           break;
+        }
         case 'host':
           host = m.host;
           epoch = m.epoch;
           update();
+          vouch();
           settle();
           break;
       }
