@@ -19,8 +19,8 @@ collecting is off. **Gap** means needed, with no backlog item yet.
 | ICU C2 | Take illegal content down swiftly | Partly done (GS9, GS10) | Reset a nickname, stop an account, close multiplayer. A game in progress catches up within 15 minutes (planned, GS22). A reset name can be changed straight back, so stop the account too |
 | PCU C1, C2 | Review and act on content harmful to children | As above | Same process. Record any case where action was not technically possible [O12] |
 | ICU D1, PCU D1 | Let people complain, including non-users and parents | **Gap** | The button (GS37) is for signed-in players only. Publish an email address. `[TO DECIDE]` |
-| ICU D2, PCU D2 | Easy to find and use, reporting next to the content, suits the youngest user and screen readers | **Planned (GS37)**, partly | Put it wherever a nickname shows: lobby, room and family pages. GS37 covers the shed and rooms only |
-| ICU D7, PCU D7 | Review what is reported, promptly | **Gap** | Process below. GS37 must tell Nick by some means: email is used only for accounts today (`spec.md` §3) |
+| ICU D2, PCU D2 | Easy to find and use, reporting next to the content, suits the youngest user and screen readers | **Done for signed-in players** (GS37) | On the shed, the family and account pages, and each room once GS22 is in. Without an account: GS43 |
+| ICU D7, PCU D7 | Review what is reported, promptly | Partly done (GS37) | Administrators are emailed and see `/admin/concerns`. The process below still needs a person |
 | ICU D9, PCU D9 | Decide appeals promptly | **Gap** | By email. Somebody stopped or renamed can ask |
 | ICU D10, PCU D10 | Undo a wrong decision, and learn from it | **Gap** | Allow the account again; restore the name; adjust the word list |
 | ICU D11 | Complaints about automated blocking | **Gap** | The word list is probably "proactive technology" [L20]. Take complaints by email and say what we may do, including that a user can claim for breach of contract |
@@ -103,13 +103,13 @@ sooner** (rooms after 30 days; accounts on request), so a way to hold it is need
 
 1. **A way to report without signing in:** an email address, on the terms page and beside every nickname list. Parents and
    other affected people must be able to report [L10, L11].
-2. **Make a report usable (GS37):** store the room, the names as they were then, who was there and when; email Nick; keep
+2. *(Done.)* **Make a report usable (GS37):** store the room, the names as they were then, who was there and when; email Nick; keep
    it past the 30-day room deletion, privately.
 3. **Treat these papers, the terms and reporting as needed before accounts open,** not only before multiplayer (GS35,
    GS36). Family pages already show nicknames between accounts.
-4. **Stop nicknames being a message channel** (the illegal content assessment's low rating for grooming depends on it): freeze the name for the life of a room, limit changes (say 3 a day), refuse
+4. *(Done, GS42.)* **Stop nicknames being a message channel** (the illegal content assessment's low rating for grooming depends on it): freeze the name for the life of a room, limit changes (say 3 a day), refuse
    long runs of digits, and lock a name after an administrator resets it.
-5. **Let the maker remove somebody already in** the room, and not let them back.
+5. *(Done, GS42.)* **Let the maker remove somebody already in** the room, and not let them back.
 6. **Duck Face together (GS26):** never show another player's table or picture; show only the judge's verdict. If pictures
    are wanted, reassess first.
 7. **Widen the word list:** self-harm phrases, swear words joined to other words, common terms in other languages.

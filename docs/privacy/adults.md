@@ -20,7 +20,7 @@ address about anything here.
 |---|---|---|
 | Visitors | Visit statistics not linked to you. Your IP address, as needed to send pages and stop abuse | To run and improve the site |
 | Players 13 and over | Nickname, email address, a scrambled (hashed) password or Google identifier, stars, feedback, visit records, rooms, sign-in records | To run your account and games with friends |
-| Under-13s | Nickname, username, a hashed passphrase, stars, face ratings, rooms, sign-in records, and who their parent is. Visit statistics not linked to them | To run the account under a parent's control |
+| Under-13s | Nickname, username, a hashed passphrase, stars, face ratings, rooms, anything they say is wrong (their parent sees it too), sign-in records, and who their parent is. Visit statistics not linked to them | To run the account under a parent's control |
 | Parents | What any player has, plus when you confirmed you are responsible for the child | To give you control |
 
 We also keep error reports, and a history of changes to records. We never ask for a birthday. If you use Google, we

@@ -3,9 +3,6 @@
 **Status:** approved by Nick, 29 December 2026. Later changes need a person's approval before their migration (`standards.md` §3).
 The changes of migration 0007 (GS39, GS40), marked below, have not had it yet.
 
-**Awaiting Nick's review:** migration 0011 (GS15, GS37): `game_feedback` under *Games*, and `concern` and
-`concern_player` under *Something's wrong*.
-
 PostgreSQL 18. Conventions are the standard's: UUIDv7 keys named after their table, `created_at` and `deleted_at` on every
 table, `updated_at` set by trigger, a shadow log unless marked exempt, a comment on every column, and logical deletes that
 scrub personal data.
@@ -141,7 +138,6 @@ One pure function resolves a gate, in the order in `spec.md` §6.
 
 **`game_vote`**: `game_vote_id`, `game_id`, `account_id`. One live row per account and game.
 
-**`game_feedback`** (*awaiting review*): what somebody signed in thought. *Exempt from the log*: a log would keep
 comments after they were due to go.
 
 | Column | Type | Notes |
@@ -188,7 +184,6 @@ time, visits with errors, rooms started and finished. Figures for fewer than 5 a
 
 ### Something's wrong
 
-*Awaiting review.* Both tables are *exempt from the log*, and are really deleted two years after the concern is resolved.
 They keep names after an account is deleted, until then: they are the record of what happened.
 
 **`concern`**
