@@ -464,6 +464,11 @@ func (s *Service) People(ctx context.Context, name string, limit int) ([]Person,
 	return s.Store.People(ctx, strings.TrimSpace(name), limit)
 }
 
+// Person is one account as an administrator sees it.
+func (s *Service) Person(ctx context.Context, id ids.UUID) (Person, error) {
+	return s.Store.Person(ctx, id)
+}
+
 // Named finds the account that signs in with an address, for administrators.
 func (s *Service) Named(ctx context.Context, email string) (Account, error) {
 	email, err := CleanEmail(email)

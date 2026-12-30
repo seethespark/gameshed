@@ -474,7 +474,7 @@ svg { display: block; overflow: visible; }
   </div>
 </main>
 
-<p class="corner">{{if .Members}}<a href="/account">Your account</a> {{end}}<a href="/privacy">Privacy</a></p>
+<p class="corner">{{if .SignedIn}}<a href="/concern">Something's wrong</a> {{end}}{{if .Feedback}}<a href="/feedback">Feedback</a> {{end}}{{if .Members}}<a href="/account">Your account</a> {{end}}<a href="/privacy">Privacy</a></p>
 
 <div class="fliers" id="fliers" aria-hidden="true"></div>
 

@@ -69,9 +69,9 @@ Browser and server errors, grouped by fingerprint, with no personal data. **To c
 Everything in `spec.md` §7, on one page per game and one overview. **To check:** The figures and chart read well on a phone.
 
 ### GS15 Feedback
-**Status:** todo · **Size:** S · **Plan:** stage 4 · **Waiting:** GS9 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** S · **Plan:** stage 4 · **For:** person
 
-Five faces and a comment; faces only for children; the admin page.
+Built to `specs/feedback.md`. **To check:** open `feature.feedback` at `/admin/gates`, send a face in a game and on the shed, and read it at `/admin/feedback`.
 
 ### GS16 Votes, and a shelf for any number of games
 **Status:** todo · **Size:** M · **Plan:** stage 4 · **For:** agent.claude.sonnet
@@ -84,9 +84,9 @@ Stars and ordering, and the shed's inside redrawn so that 1 to 30 games fit in a
 `standards.md` §6. Groups under five are suppressed and every call is audited.
 
 ### GS37 The "Something's wrong" button
-**Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS8, GS9 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 
-Fixed choices and no typing, telling the administrator and a child's parent. It keeps the room, who was there, their names at the time and when, past the room's own deletion, and emails the administrator. On the shed, the family page and every room. Must be in place before GS23.
+Built to `specs/feedback.md`. **To check:** as a child, say something is wrong; look at the parent's email and family page; then deal with it at `/admin/concerns`.
 
 ### GS36 Online Safety Act assessments
 **Status:** in review · **Size:** M · **Plan:** stage 5 · **For:** person
@@ -104,7 +104,7 @@ From GS36, built to `spec.md` §3. **To check:** as an administrator, reset a ni
 Nick chooses the address and who covers when he is away. Then the agent puts the terms on the site from `docs/online-safety/terms-draft.md`, linked from the shed, joining and every room. **Blocks accounts.**
 
 ### GS44 Keeping what a serious report needs
-**Status:** todo · **Size:** S · **Plan:** stage 5 · **Waiting:** GS37 · **For:** agent.claude.opus
+**Status:** todo · **Size:** S · **Plan:** stage 5 · **For:** agent.claude.opus
 
 A hold that stops deletion where a report must be kept by law, and a keyed hash of a banned person's address so they can't join again.
 
@@ -144,9 +144,9 @@ Two or three players; the AI takes the rest. **Success:** a game survives the se
 Two to four, taking turns.
 
 ### GS25 Helium High together
-**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.opus
+**Status:** in progress · **Size:** L · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet · **Branch:** `feat/gs25-helium-play`
 
-First make the simulation handle several players, with no change to the solo game. Then the shared sky.
+The simulation now holds two flyers in one sky, with shoves, rounds and matches (`heliumhigh/SPEC.md` §11), and the solo game is unchanged to the last bit. Next: playing it for real, over the library.
 
 ### GS26 Duck Face and Moth to a Flame together
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet
@@ -159,14 +159,14 @@ Racing to a duck; sharing the lights. Moth needs levels designed for two.
 Carry on where you left off, and three levels that change how well the AI plays, not its rules.
 
 ### GS28 Tactical Command: Middle East
-**Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS27 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 6 · **For:** person
 
-Its own spec first. One new rule, balanced by simulation as Europe was.
+Its own spec first. One new rule, balanced by simulation as Europe was. **To check:** play a war in the Middle East. Is holding Bubastis worth the trouble?
 
 ### GS29 Tactical Command: Central Africa
-**Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS28 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 6 · **For:** person
 
-As GS28.
+As GS28. **To check:** play a war in Central Africa. Do the rivers change what you do?
 
 ### GS30 Tactical Command: Americas
 **Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS28 · **For:** agent.claude.opus

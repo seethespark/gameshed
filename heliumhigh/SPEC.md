@@ -178,3 +178,47 @@ missed day matter. Children play here.
 frame rates, and everything that appears must match.
 
 A new version of the game may change the day's sky, so two friends should both have reloaded the page.
+
+## 11. Two in one sky
+
+Two friends, one sky, the same balloons. **The last one up wins the round. The first to two rounds wins the match.**
+The ordinary game, today's sky and every flyer on its own play exactly as before.
+
+**What it should feel like.** A scramble. You both see the same balloon and only one of you can have it. Being further
+right gets you there first, but gives less warning of birds. A burp at the right moment bumps your friend off
+their line. It should be noisy and funny, never nasty: nobody is hurt, nobody is jeered at, and a round is short
+enough that losing one hardly matters.
+
+**The sky**
+- 720 wide for both, as in today's sky. The scroll speed belongs to the sky: nobody's steering or wind changes it.
+- More balloons than when flying alone, but not twice as many. There is never quite enough for two.
+- After a while balloons get rarer, and at last stop, so that a round ends.
+- A rescue balloon still comes for whoever is running low, until balloons start to get rarer.
+- Helium leaks a little more slowly, and burps are cheaper. A hawk or a storm cloud picks one of the two. Everybody can be hit by everything.
+- A gust pushes, and saves or wastes helium, only for whoever is in it.
+- Each flyer has their own helium, heat and knocks. The two pass through each other.
+- The cow and the hedgehog are tuned a little differently here, so that neither wins too often.
+
+**A shove.** A burp does all it does alone, and also pushes a rival who is close (within the burper's blast
+range) away from the burper. A burp costs less here than alone, and a shove takes no helium from
+the one shoved.
+- After a shove you cannot be shoved again for a few seconds, so nobody can be juggled.
+- A shove never pushes into a wall, the ground or the heat at the top, if you are already near it. So nobody can
+  be held against an edge.
+
+**Out.** You are out when you touch the ground or pop in the sun. The other has won that round: there is nothing
+more to play, so nobody sits and watches for long. For three seconds the winner flies on, safe from everything,
+while yours floats down under a little parachute. Your screen says who stayed up and that the next round is coming.
+It never says "you lost".
+
+**Both at once.** If the second is out within half a second of the first, the round is a draw and is played again.
+A match has at most five rounds. If nobody has two by then, whoever has more wins, or it is a draw.
+
+**Rematch.** The end screen says who won and has one button, **Play again**, which both must press. Either may
+change flyer first. Nothing is kept but the flyers chosen: no table of wins, which would follow a child about.
+
+**Which is which.** Each seat has a colour and a shape, so colour is never the only sign: one wears a round
+badge, the other a diamond. Yours also says **You** and has a ring round it.
+
+**Proved by** `test/duelbot.js`, with bots: rounds last one to three minutes between equals, neither seat and no
+flyer has much of an edge, and a much better player nearly always wins.

@@ -83,6 +83,8 @@ type Store interface {
 	// People finds up to limit accounts, newest first: by email address or username if name is
 	// exactly that, or by nickname if it holds name. An empty name finds everyone.
 	People(ctx context.Context, name string, limit int) ([]Person, error)
+	// Person finds one account, as People would.
+	Person(ctx context.Context, id ids.UUID) (Person, error)
 	SetUsed(ctx context.Context, id ids.UUID, day time.Time) error
 	// Erase deletes a player and everything personal about them, in the log too. It ends their part
 	// in any family, and is refused if that would leave a child with nobody. It is ErrLastAdmin if

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}} · Game Shed</title>
+<style>
+  *, ::before, ::after { box-sizing: border-box; }
+  body { margin: 0; color: #2b1710; background: #f7ecd6; font: 1.0625rem/1.5 "Trebuchet MS", Verdana, sans-serif; }
+  main { max-width: 27rem; margin: 0 auto; padding: 1rem 1.25rem 1.5rem; }
+  h1 { margin: 0 0 .75rem; font-size: 1.5rem; line-height: 1.2; }
+  p { margin: 0 0 1rem; }
+  a { color: #7a2e12; }
+  .back { display: inline-block; padding: .5rem 0; }
+  fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
+  legend, label.over { display: block; padding: 0; margin: 0 0 .25rem; font-weight: bold; }
+  .why { margin: 0 0 .375rem; font-size: .9375rem; color: #5b4636; }
+  .faces { display: flex; justify-content: space-between; gap: .25rem; }
+  .faces label { position: relative; flex: 1; max-width: 4rem; cursor: pointer; }
+  .faces input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .faces svg { display: block; width: 100%; height: auto; padding: .25rem; border: 3px solid transparent; border-radius: 50%; }
+  .faces input:checked + svg { border-color: #2b1710; background: #f0b13c; }
+  .faces input:focus-visible + svg { outline: 3px solid #1f5fa8; outline-offset: 1px; }
+  .faces span, .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .choice { display: flex; gap: .625rem; align-items: center; min-height: 2.75rem; }
+  .choice input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #7a2e12; }
+  textarea { width: 100%; margin: 0 0 1rem; padding: .625rem .75rem; font: inherit; color: inherit; background: #fffaf0; border: 2px solid #2b1710; border-radius: .25rem; resize: vertical; }
+  button { width: 100%; min-height: 3rem; padding: .625rem 1rem; font: inherit; font-weight: bold; color: #2b1710; background: #f0b13c; border: 3px solid #2b1710; border-radius: .375rem; cursor: pointer; }
+  button:hover { background: #f8c560; }
+  :focus-visible { outline: 3px solid #1f5fa8; outline-offset: 2px; }
+  .problem { padding: .75rem; background: #f6cdbf; border: 2px solid #2b1710; border-radius: .25rem; }
+</style>
+</head>
+<body>
+<main>
+{{- if not .Framed}}
+<a class="back" href="/">{{t "members.back"}}</a>
+{{- end}}
+<h1>{{.Title}}</h1>
+{{- with .Problem}}
+<p class="problem" role="alert">{{.}}</p>
+{{- end}}
+{{template "content" .}}
+</main>
+</body>
+</html>

@@ -113,6 +113,9 @@ type Store interface {
 	Add(ctx context.Context, r Room) error
 	// Room finds one. In a transaction it is also locked, so two decisions can't cross.
 	Room(ctx context.Context, code string, now time.Time) (Room, error)
+	// Past is the newest room with a code that somebody has been in, or asked to join, whether or
+	// not it has ended. It is for saying that something was wrong in it.
+	Past(ctx context.Context, code string, who ids.UUID) (Room, error)
 	// Rooms are those somebody has a seat in, newest first.
 	Rooms(ctx context.Context, who ids.UUID, now time.Time) ([]Room, error)
 	// Made counts the rooms somebody made that are still going.

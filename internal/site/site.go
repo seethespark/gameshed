@@ -71,6 +71,9 @@ type Pages interface {
 type shed struct {
 	Games   []shelved
 	Members bool
+	// SignedIn shows the way to say that something is wrong, and Feedback the way to say what you
+	// think (specs/feedback.md).
+	SignedIn, Feedback bool
 }
 
 // shelved is a game as one visitor sees it on the shelf.
@@ -93,6 +96,7 @@ type Game struct {
 type About struct {
 	Description string `json:"description"`
 	Released    bool   `json:"released"` // whether its gate starts open
+	Button      string `json:"button"`   // the corner the feedback button should try first
 	Players     struct {
 		Min int `json:"min"`
 		Max int `json:"max"`
@@ -155,8 +159,12 @@ func New(o Options) http.Handler {
 		}
 		signedInPossible := r.Context().Value(membersOpen{}) != nil
 		decide := func(Game) gate.Decision { return gate.Decision{Answer: gate.Open} }
+		var viewer gate.Viewer
+		var feedbackOpen bool
 		if o.Gates != nil {
-			answer := o.Gates.For(r.Context(), o.viewer(r, signedInPossible))
+			viewer = o.viewer(r, signedInPossible)
+			answer := o.Gates.For(r.Context(), viewer)
+			feedbackOpen = !viewer.Account.IsZero() && answer("feature.feedback", false).Answer == gate.Open
 			decide = func(g Game) gate.Decision { return answer(gate.GameKey(g.Folder), g.Released) }
 		}
 		switch {
@@ -166,7 +174,7 @@ func New(o Options) http.Handler {
 			if signedInPossible {
 				w.Header().Set("Cache-Control", cacheNobody) // what is on the shelf depends on who is looking
 			}
-			view := shed{Members: signedInPossible}
+			view := shed{Members: signedInPossible, SignedIn: !viewer.Account.IsZero(), Feedback: feedbackOpen}
 			for _, g := range games {
 				switch d := decide(g); d.Answer {
 				case gate.Open:

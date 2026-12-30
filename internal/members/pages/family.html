@@ -1,4 +1,5 @@
 {{define "content"}}
+<p><a href="/concern">{{t "members.concern.link"}}</a></p>
 {{- if .Family.Member}}
 <p>{{t "members.family.grown"}} <strong>{{.Family.Member}}</strong></p>
 <details>
@@ -19,6 +20,17 @@
 <dt>{{t "members.family.used"}}</dt><dd>{{.LastUsed}}</dd>
 <dt>{{t "members.family.friends"}}</dt><dd>{{.Friends}}</dd>
 </dl>
+{{- if .Concerns}}
+<div class="problem">
+<h3>{{t "members.concerns.title"}}</h3>
+<ul>
+{{- range .Concerns}}
+<li>{{.On}}: {{.What}}. {{.Stands}}.</li>
+{{- end}}
+</ul>
+<p>{{t "members.concerns.why"}}</p>
+</div>
+{{- end}}
 <details>
 <summary>{{t "members.family.rename"}}</summary>
 <form method="post" action="/family/nickname">

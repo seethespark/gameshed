@@ -10,9 +10,9 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 
 1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
-3. **Database (GS38):** set up and connected on 30 December. Three things left:
-   - In Vercel, set `APP_ENV`, `DATABASE_URL` and `ENCRYPTION_KEY` to **Production only**. They also apply to Preview now, so every
-     pull request's copy of the site can reach the live database. Marking the last two **Sensitive** stops them being read back.
+3. **Database (GS38):** set up and connected on 30 December. Left to do:
+   - In Vercel, mark `DATABASE_URL` and `ENCRYPTION_KEY` **Sensitive**, which stops them being read back.
+   - Run `make production` after each new migration. Three are waiting: 0008, 0010 and 0011.
    - In Vercel's domains, make `gameshed.fun` the main address and `www` redirect to it. It is the other way round now, and passkeys
      and the multiplayer service expect `gameshed.fun`.
    - Back it up: encrypted, and kept 30 days at most.
@@ -45,12 +45,14 @@ server's log:
 - **GS8** a child's login at `/family`, and what the child sees.
 - **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
 - **GS39, GS40** `go run ./cmd/gameshed-admin tidy`, and handing a child's login over from `/family`.
+- **GS15, GS37** feedback, and "Something's wrong" as a child and as their parent. `backlog.md` says how.
 - **GS12 to GS14** play a game, then look at `/admin/usage` and `/admin/errors`. The off switch is at `/privacy`.
 - **GS10, GS11** closing a game, locking it to accounts, and a staff group that can still see it.
 
 Playable on the live site now:
 
 - **GS27** Tactical Command: carrying on a saved game, and the three levels.
+- **GS28, GS29** Tactical Command: the Middle East and its canal, and Central Africa and its rivers.
 - **GS34** Helium High: today's sky, the same for everyone. Compare with a friend.
 - **GS33** Helium High: wind, storm clouds and kites from 600 m. Is it still fair for a nine-year-old?
 - **GS32** Helium High: four flyers. Does one feel stronger than the others?

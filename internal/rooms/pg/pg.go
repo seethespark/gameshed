@@ -60,8 +60,9 @@ func (s *Store) Add(ctx context.Context, r rooms.Room) error {
 
 const (
 	live   = ` r.ended_at IS NULL AND r.expires_at > $2 `
-	fields = `SELECT r.multiplayer_room_id, r.room_code, g.folder, coalesce(r.created_by_account_id, '00000000-0000-0000-0000-000000000000'), r.seats, r.created_at, r.expires_at, r.finished_at
-		FROM multiplayer_room AS r JOIN game AS g USING (game_id) WHERE ` + live
+	fields = past + `WHERE ` + live
+	past   = `SELECT r.multiplayer_room_id, r.room_code, g.folder, coalesce(r.created_by_account_id, '00000000-0000-0000-0000-000000000000'), r.seats, r.created_at, r.expires_at, r.finished_at
+		FROM multiplayer_room AS r JOIN game AS g USING (game_id) `
 )
 
 func scan(x pgx.CollectableRow) (r rooms.Room, err error) {
@@ -74,6 +75,21 @@ func (s *Store) Room(ctx context.Context, code string, now time.Time) (rooms.Roo
 		lock = ` FOR UPDATE OF r`
 	}
 	rows, _ := q.Query(ctx, fields+`AND r.room_code = $1`+lock, code, now)
+	r, err := pgx.CollectExactlyOneRow(rows, scan)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, rooms.ErrNotFound
+	} else if err != nil {
+		return r, err
+	}
+	all := []rooms.Room{r}
+	err = players(ctx, q, all)
+	return all[0], err
+}
+
+func (s *Store) Past(ctx context.Context, code string, who ids.UUID) (rooms.Room, error) {
+	q := db.Q(ctx, s.pool)
+	rows, _ := q.Query(ctx, past+`WHERE r.room_code = $1 AND EXISTS (SELECT 1 FROM multiplayer_room_seat AS p
+		WHERE p.multiplayer_room_id = r.multiplayer_room_id AND p.account_id = $2) ORDER BY r.multiplayer_room_id DESC LIMIT 1`, code, who)
 	r, err := pgx.CollectExactlyOneRow(rows, scan)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, rooms.ErrNotFound
