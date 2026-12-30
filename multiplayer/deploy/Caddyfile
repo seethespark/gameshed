@@ -1,0 +1,15 @@
+# Caddy gets and renews the certificate, and passes two paths on to the service. Everything else,
+# /stats included, is not found.
+play.gameshed.fun {
+	@service path /v1 /healthz
+	handle @service {
+		reverse_proxy localhost:8090 {
+			# The service limits by address. Only what Caddy itself saw is passed on, so a
+			# client can't name its own.
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+	handle {
+		respond 404
+	}
+}

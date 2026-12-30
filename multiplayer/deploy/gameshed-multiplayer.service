@@ -1,0 +1,66 @@
+# The Game Shed multiplayer service. Steps are in README.md beside this file.
+[Unit]
+Description=Game Shed multiplayer service
+Wants=network-online.target
+After=network-online.target
+# Don't give up after a burst of failures: keep trying, a few seconds apart.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=gameshed-multiplayer
+Group=gameshed-multiplayer
+ExecStart=/usr/local/bin/gameshed-multiplayer
+EnvironmentFile=/etc/gameshed-multiplayer.env
+Environment=MULTIPLAYER_ADDR=localhost:8090
+Environment=MULTIPLAYER_DATA=/var/lib/gameshed-multiplayer
+
+# The data folder: made for it, private, and the only place it can write.
+StateDirectory=gameshed-multiplayer
+StateDirectoryMode=0700
+UMask=0077
+
+Restart=on-failure
+RestartSec=2
+# It has 10 seconds to say goodbye and write its rooms.
+KillSignal=SIGTERM
+TimeoutStopSec=10
+
+MemoryMax=512M
+# The Go runtime tidies harder as it nears this, before the hard limit above.
+Environment=GOMEMLIMIT=400MiB
+LimitNOFILE=16384
+TasksMax=256
+
+# It talks only to Caddy, on this machine.
+IPAddressAllow=localhost
+IPAddressDeny=any
+RestrictAddressFamilies=AF_INET AF_INET6
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+RemoveIPC=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

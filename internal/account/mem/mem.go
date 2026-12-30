@@ -191,6 +191,14 @@ func (s *Store) Account(_ context.Context, id ids.UUID) (account.Account, error)
 func (s *Store) SetNickname(_ context.Context, id ids.UUID, n string) error {
 	return change(s, s.accounts, id, func(a *account.Account) { a.Nickname = n })
 }
+
+// LockNickname doesn't know about rooms.
+func (s *Store) LockNickname(_ context.Context, id ids.UUID, n string) error {
+	return change(s, s.accounts, id, func(a *account.Account) { a.Nickname, a.NicknameLocked = n, true })
+}
+func (s *Store) UnlockNickname(_ context.Context, id ids.UUID) error {
+	return change(s, s.accounts, id, func(a *account.Account) { a.NicknameLocked = false })
+}
 func (s *Store) SetUsed(_ context.Context, id ids.UUID, day time.Time) error {
 	return change(s, s.accounts, id, func(a *account.Account) { a.LastUsedOn = day })
 }

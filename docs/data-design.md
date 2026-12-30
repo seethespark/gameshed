@@ -19,6 +19,7 @@ An account is a player. A sign-in method is one way of proving who they are, and
 | Column | Type | Notes |
 |---|---|---|
 | `account_id` | uuid | Key |
+| `is_nickname_locked` | boolean | An administrator reset the nickname, so it stays until they allow another |
 | `nickname` | text | 1–24 characters, not unique. *Personal, indirect.* Scrubbed from the log too when the account is deleted, by `scrub_account_log`, the only way the site can change a log |
 | `tier_id` | uuid | Their own tier. A group can lift it |
 | `is_active` | boolean | False can't sign in |
@@ -179,7 +180,8 @@ time, visits with errors, rooms started and finished. Figures for fewer than 5 a
 had left). The game itself lives in the multiplayer service, never here.
 
 **`multiplayer_room_seat`**: `multiplayer_room_seat_id` (what others in the room are told, instead of the account),
-`multiplayer_room_id`, `account_id`, `seat` (0 is the maker's, and null until let in), `asked_at`, `admitted_at`, `refused_at`,
+`multiplayer_room_id`, `account_id`, `nickname` (*personal, indirect*: as it was when they asked, so that a name can't be changed to
+pass messages), `seat` (0 is the maker's, and null until let in), `asked_at`, `admitted_at`, `refused_at`,
 `left_at`. No ticket is given before the person who made the room lets them in. A seat is never given to a second person.
 
 Neither is logged: a room changes every few minutes while it is played, and is really deleted 30 days after it ends. When an

@@ -92,6 +92,10 @@ don't open to the public until GS4 is accepted.**
   multiplayer; a nickname that changes freely could carry messages (GS42); and people without an account must be able to report (GS43).
 - **2026-12-30** GS38: Nick set up the live database. Checked from outside: the server connects with no warning, every game serves, and
   `/join` and `/play/rooms` don't exist, so nothing is collected.
+- **2026-12-30** GS42: a room keeps each player's nickname as it was when they asked. That also gives GS37 the names at the time.
 - **2026-12-30** GS12, GS13 and GS14 (PR 29) built by an agent, reviewed and merged with their tables. Visits and errors keep only the UK
   day, so a child's visit can't be matched to when they signed in. The usage tables aren't logged and have no extract views. Totals
   hide groups under 5. Browser tests now run one at a time.
+- **2026-12-30** GS19 and GS21 (PR 31) built by an agent, reviewed and merged. Building it settled what the spec had left open: nobody is
+  welcomed while a room recovers, actions are taken in turn, and a room takes a newer game when nobody else is connected. 100 rooms of
+  Helium High here: the service adds 0.26 ms at the 99th percentile and uses 30 MB. The VM is still to be tried.

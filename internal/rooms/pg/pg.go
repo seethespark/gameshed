@@ -102,9 +102,9 @@ func players(ctx context.Context, q db.Querier, all []rooms.Room) error {
 	for i := range all {
 		at[all[i].ID], list[i] = &all[i], all[i].ID
 	}
-	rows, _ := q.Query(ctx, `SELECT p.multiplayer_room_id, p.multiplayer_room_seat_id, coalesce(p.account_id, '00000000-0000-0000-0000-000000000000'), coalesce(a.nickname, '-'),
+	rows, _ := q.Query(ctx, `SELECT p.multiplayer_room_id, p.multiplayer_room_seat_id, coalesce(p.account_id, '00000000-0000-0000-0000-000000000000'), p.nickname,
 		       coalesce(p.seat, 0), p.asked_at, p.admitted_at, p.refused_at, p.left_at
-		  FROM multiplayer_room_seat AS p LEFT JOIN account AS a USING (account_id)
+		  FROM multiplayer_room_seat AS p
 		 WHERE p.multiplayer_room_id = ANY ($1) ORDER BY p.asked_at, p.multiplayer_room_seat_id`, list)
 	var room ids.UUID
 	var p rooms.Player
@@ -129,8 +129,8 @@ func seat(p rooms.Player) any {
 }
 
 func (s *Store) AddPlayer(ctx context.Context, room ids.UUID, p rooms.Player) error {
-	return s.exec(ctx, `INSERT INTO multiplayer_room_seat (multiplayer_room_seat_id, multiplayer_room_id, account_id, seat, asked_at, admitted_at) VALUES ($1, $2, $3, $4, $5, $6)`,
-		p.ID, room, p.Account, seat(p), p.Asked, p.Admitted)
+	return s.exec(ctx, `INSERT INTO multiplayer_room_seat (multiplayer_room_seat_id, multiplayer_room_id, account_id, seat, asked_at, admitted_at, nickname) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		p.ID, room, p.Account, seat(p), p.Asked, p.Admitted, p.Nickname)
 }
 
 func (s *Store) SetPlayer(ctx context.Context, p rooms.Player) error {

@@ -94,9 +94,9 @@ Fixed choices and no typing, telling the administrator and a child's parent. It 
 Drafted in `docs/online-safety/`. Start with its `README.md`. Nick runs Ofcom's checker, reads the pages the agent couldn't (listed in `sources.md`), decides what is marked `[TO DECIDE]`, and signs. **Blocks accounts as well as multiplayer:** family pages already show one person's nickname to another.
 
 ### GS42 Names that can't carry a message, and removing somebody from a room
-**Status:** todo · **Size:** M · **Plan:** stage 5 · **For:** agent.claude.opus
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-From GS36. A nickname stays the same for the life of a room, changes at most three times a day, and has no room for a phone number. One an administrator reset stays reset. The maker of a room can put somebody out.
+From GS36, built to `spec.md` §3. **To check:** as an administrator, reset a nickname, try to change it back, then allow it. Removing a player can be tried once GS22 has the lobby.
 
 ### GS43 Terms, and a way to report without an account
 **Status:** todo · **Size:** S · **Plan:** stage 5 · **Waiting:** GS36 · **For:** person
@@ -114,9 +114,9 @@ A hold that stops deletion where a report must be kept by law, and a keyed hash 
 `multiplayer/SPEC.md`. **To check:** read §3 on who gets in, and §11 on how each game plays.
 
 ### GS19 Multiplayer: rooms, actions and updates
-**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS18 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 5 · **For:** person
 
-The service in memory, tested with the race detector.
+The service, in `multiplayer/`, built to its `SPEC.md`. **To check:** with GS23, once it runs on the VM.
 
 ### GS20 Multiplayer: tickets and room records
 **Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
@@ -124,9 +124,9 @@ The service in memory, tested with the race detector.
 Built to `multiplayer/SPEC.md` §3, in `internal/rooms`. Nothing uses it until GS22, and `feature.multiplayer` starts closed. **To check:** with GS23, make a game as a child whose parent hasn't agreed, and ask to join as somebody outside the family.
 
 ### GS21 Multiplayer: saving, restarts and limits
-**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS19 · **For:** agent.claude.opus
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Planned and crash restarts, every limit, a load test, and deployment. Runs at `play.gameshed.fun`. **Needs from Nick:** the VM.
+Built with GS19. Nick installs it from `multiplayer/deploy/README.md`, then runs the load test there: 99% within 5 ms on the real VM.
 
 ### GS22 Multiplayer: the browser library
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS20 · **For:** agent.claude.opus

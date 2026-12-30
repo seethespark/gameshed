@@ -9,7 +9,7 @@ Where the site is looked after. Like accounts, none of it exists while `collect_
 | `/admin` | Any role | The menu |
 | `/admin/passkey`, `/admin/passkey/add` | Any role | Using a passkey, or adding one. The only pages open before a passkey is used |
 | `/admin/passkeys` | Any role | Your own passkeys and recovery codes |
-| `/admin/accounts` | `accounts.manage` | Find somebody, stop or allow them, reset their nickname |
+| `/admin/accounts` | `accounts.manage` | Find somebody, stop or allow them, reset their nickname, or allow them another |
 | `/admin/roles` | `roles.assign` | Who holds each role, giving and taking away. Making and deleting takes `roles.manage` |
 | `/admin/settings` | `settings.manage` | Every setting. `collect_data` can be turned off here, never on |
 | `/admin/audit` | `audit.read` | Who changed what, and when. Never the values |
