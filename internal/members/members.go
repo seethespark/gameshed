@@ -40,6 +40,7 @@ var (
 	joinFrom      = limit.Rule{Name: "join_from", Max: 20, Window: time.Hour}
 	emailTo       = limit.Rule{Name: "email_to", Max: 4, Window: time.Hour}
 	linkFrom      = limit.Rule{Name: "link_from", Max: 30, Window: time.Hour}
+	rename        = limit.Rule{Name: "rename", Max: 3, Window: 24 * time.Hour}
 	proveAccount  = limit.Rule{Name: "prove_account", Max: 10, Window: 15 * time.Minute}
 )
 
@@ -206,7 +207,7 @@ var expected = map[string]bool{}
 
 func init() {
 	for _, e := range []*code.Error{account.ErrWrong, account.ErrUnconfirmed, account.ErrLink, account.ErrEmail,
-		password.ErrTooShort, password.ErrKnown, nickname.ErrShape, nickname.ErrBlocked,
+		password.ErrTooShort, password.ErrKnown, nickname.ErrShape, nickname.ErrBlocked, nickname.ErrDigits, account.ErrNicknameLocked,
 		account.ErrUsername, account.ErrUsernameTaken, account.ErrDeclare, account.ErrFull, account.ErrTwoAdults, account.ErrInFamily, account.ErrOwnLink,
 		account.ErrThirteen, account.ErrHandoverUsername, account.ErrHandoverTaken,
 		account.ErrLastAdmin, account.ErrCheckGoogle, account.ErrNeedsPassword, account.ErrOtherGoogle, account.ErrGoogleTaken, account.ErrHasGoogle, account.ErrHasPassword, account.ErrOnlyWayIn, account.ErrTaken, google.ErrFailed} {
@@ -508,7 +509,20 @@ func (p *Pages) changed(w http.ResponseWriter, r *http.Request, a account.Accoun
 }
 
 func (p *Pages) changeNickname(w http.ResponseWriter, r *http.Request, a account.Account) {
-	p.changed(w, r, a, "nickname", p.Accounts.ChangeNickname(r.Context(), a.ID, r.PostFormValue("nickname")))
+	name := r.PostFormValue("nickname")
+	err := p.mayRename(r.Context(), a.ID, name)
+	if err == nil {
+		err = p.Accounts.ChangeNickname(r.Context(), a.ID, name)
+	}
+	p.changed(w, r, a, "nickname", err)
+}
+
+// mayRename counts a change of name. Names that wouldn't be allowed anyway don't count.
+func (p *Pages) mayRename(ctx context.Context, id ids.UUID, name string) error {
+	if _, err := nickname.Clean(name); err != nil {
+		return err
+	}
+	return p.Limits.Allow(ctx, rename, id.String())
 }
 
 func (p *Pages) changePassword(w http.ResponseWriter, r *http.Request, a account.Account) {

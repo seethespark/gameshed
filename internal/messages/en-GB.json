@@ -72,6 +72,8 @@
   "password.hash_unavailable": "Something went wrong.",
 
   "nickname.shape": "A nickname can have up to {max} letters, numbers and spaces.",
+  "account.nickname_locked": "This nickname was reset because it wasn't suitable. It can't be changed until the person who runs the site allows it.",
+  "nickname.digits": "Use no more than {max} numbers in a nickname, so that nobody shares a phone number by mistake.",
   "nickname.blocked": "That nickname isn't allowed. Choose a different one.",
 
   "limit.too_many": "Too many tries. Wait about {minutes} minutes, then try again.",
@@ -363,6 +365,7 @@
   "admin.accounts.adult": "13 or over",
   "admin.accounts.stopped": "Stopped",
   "admin.accounts.nickname": "Reset nickname",
+  "admin.accounts.nickname_allow": "Let them choose a nickname",
   "admin.accounts.stop": "Stop signing in",
   "admin.accounts.allow": "Allow signing in",
   "admin.accounts.more": "These are the newest 50. Search to find others.",
@@ -430,7 +433,8 @@
   "admin.audit.table.passkey": "Passkey",
   "admin.done.stop": "They're signed out and stopped.",
   "admin.done.allow": "They can sign in again.",
-  "admin.done.nickname": "Their nickname is now New player.",
+  "admin.done.nickname": "Their nickname is now New player, and they can't change it until you allow it.",
+  "admin.done.nickname_allowed": "They can choose a nickname again.",
   "admin.done.role_given": "They have the role.",
   "admin.done.role_taken": "The role is taken away.",
   "admin.done.role_made": "The role is made.",

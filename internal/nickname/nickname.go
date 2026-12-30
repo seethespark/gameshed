@@ -10,12 +10,18 @@ import (
 	"gameshed/internal/code"
 )
 
-// Max is the longest nickname, in characters.
-const Max = 24
+// Max is the longest nickname, in characters. MaxDigits leaves room for a year, and none for a phone
+// number: a name must not carry a message.
+const (
+	Max       = 24
+	MaxDigits = 4
+)
 
 var (
 	// ErrShape is an empty or over-long name, or one with characters that aren't allowed.
 	ErrShape = code.New("nickname.shape", "max", "24")
+	// ErrDigits is a name with too many numbers in it.
+	ErrDigits = code.New("nickname.digits", "max", "4")
 	// ErrBlocked is a name with a word we don't allow.
 	ErrBlocked = code.New("nickname.blocked")
 )
@@ -46,8 +52,11 @@ func Clean(name string) (string, error) {
 	if n := len([]rune(name)); n < 1 || n > Max {
 		return "", ErrShape
 	}
-	letters := false
+	letters, digits := false, 0
 	for _, r := range name {
+		if unicode.IsDigit(r) {
+			digits++
+		}
 		letters = letters || unicode.IsLetter(r) || unicode.IsDigit(r)
 		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !unicode.IsMark(r) && !strings.ContainsRune(" -'._", r) {
 			return "", ErrShape
@@ -55,6 +64,9 @@ func Clean(name string) (string, error) {
 	}
 	if !letters {
 		return "", ErrShape
+	}
+	if digits > MaxDigits {
+		return "", ErrDigits
 	}
 	if blocked(name) {
 		return "", ErrBlocked

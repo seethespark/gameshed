@@ -429,3 +429,39 @@ func TestPagesHaveAllTheirWords(t *testing.T) {
 		}
 	}
 }
+
+func TestChangingNamesIsLimited(t *testing.T) {
+	v := open(t)
+	v.joined()
+	for _, bad := range []string{"admin", "07700 sam"} {
+		v.do("POST", "/account/nickname", "nickname", bad) // these don't count
+	}
+	for _, n := range []string{"One", "Two", "Three"} {
+		if code, _, _ := v.do("POST", "/account/nickname", "nickname", n); code != 303 {
+			t.Errorf("%s: %d", n, code)
+		}
+	}
+	if code, _, _ := v.do("POST", "/account/nickname", "nickname", "Four"); code != 429 {
+		t.Errorf("a fourth name in a day: %d", code)
+	}
+}
+
+func TestANameAnAdministratorResetStaysReset(t *testing.T) {
+	v := open(t)
+	v.joined()
+	a, err := v.accounts.Named(t.Context(), addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.accounts.ResetNickname(t.Context(), a.ID); err != nil {
+		t.Fatal(err)
+	}
+	code, body, _ := v.do("POST", "/account/nickname", "nickname", "Sam")
+	v.want("changing it back", code, body, 422, "account.nickname_locked")
+	if err := v.accounts.AllowNickname(t.Context(), a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := v.do("POST", "/account/nickname", "nickname", "Sam"); code != 303 {
+		t.Errorf("once allowed: %d", code)
+	}
+}

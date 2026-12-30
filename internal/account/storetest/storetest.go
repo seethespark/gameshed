@@ -97,6 +97,15 @@ func accounts(t *testing.T, s account.Store) {
 	is(t, "Account of nobody", err, account.ErrNotFound)
 	_, err = s.MethodByEmail(ctx, "nobody@example.com")
 	is(t, "MethodByEmail of nobody", err, account.ErrNotFound)
+	ok(t, "LockNickname", s.LockNickname(ctx, a.ID, "New player"))
+	if got, _ := s.Account(ctx, a.ID); got.Nickname != "New player" || !got.NicknameLocked {
+		t.Errorf("after LockNickname = %+v", got)
+	}
+	ok(t, "UnlockNickname", s.UnlockNickname(ctx, a.ID))
+	if got, _ := s.Account(ctx, a.ID); got.NicknameLocked {
+		t.Error("still locked")
+	}
+	is(t, "LockNickname of nobody", s.LockNickname(ctx, nobody, "x"), account.ErrNotFound)
 	is(t, "SetNickname of nobody", s.SetNickname(ctx, nobody, "x"), account.ErrNotFound)
 	ok(t, "Record", s.Record(ctx, "signed_in", &a.ID, at))
 	ok(t, "Record for nobody", s.Record(ctx, "sign_in_failed", nil, at))

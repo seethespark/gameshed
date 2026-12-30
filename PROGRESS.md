@@ -92,3 +92,4 @@ don't open to the public until GS4 is accepted.**
   multiplayer; a nickname that changes freely could carry messages (GS42); and people without an account must be able to report (GS43).
 - **2026-12-30** GS38: Nick set up the live database. Checked from outside: the server connects with no warning, every game serves, and
   `/join` and `/play/rooms` don't exist, so nothing is collected.
+- **2026-12-30** GS42: a room keeps each player's nickname as it was when they asked. That also gives GS37 the names at the time.

@@ -273,6 +273,12 @@ func (s *Service) childOf(ctx context.Context, parent, child ids.UUID) (Family, 
 	return Family{}, ErrNotFound
 }
 
+// LooksAfter is nil if parent looks after child, and ErrNotFound if not.
+func (s *Service) LooksAfter(ctx context.Context, parent, child ids.UUID) error {
+	_, err := s.childOf(ctx, parent, child)
+	return err
+}
+
 // RenameChild changes the name others see.
 func (s *Service) RenameChild(ctx context.Context, parent, child ids.UUID, name string) error {
 	if _, err := s.childOf(ctx, parent, child); err != nil {

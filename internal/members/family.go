@@ -172,7 +172,14 @@ func (p *Pages) child(done string, do func(r *http.Request, a account.Account, c
 }
 
 func (p *Pages) renameChild(r *http.Request, a account.Account, id ids.UUID) error {
-	return p.Accounts.RenameChild(r.Context(), a.ID, id, r.PostFormValue("nickname"))
+	name := r.PostFormValue("nickname")
+	if err := p.Accounts.LooksAfter(r.Context(), a.ID, id); err != nil {
+		return err // before counting, or a stranger could use up a child's changes
+	}
+	if err := p.mayRename(r.Context(), id, name); err != nil {
+		return err
+	}
+	return p.Accounts.RenameChild(r.Context(), a.ID, id, name)
 }
 func (p *Pages) signOutChild(r *http.Request, a account.Account, id ids.UUID) error {
 	return p.Accounts.SignOutChild(r.Context(), a.ID, id)
