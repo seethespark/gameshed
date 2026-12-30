@@ -120,6 +120,7 @@ func seed(t *testing.T, d *pgtest.DB) []ids.UUID {
 		exec(`INSERT INTO recovery_code (account_id, code_hash) VALUES ($1, $2)`, p, hash("qzxr", i))
 		exec(`INSERT INTO gate_account_exception (gate_id, account_id, is_allowed) SELECT gate_id, $1, true FROM gate`, p)
 		exec(`INSERT INTO deletion_warning (account_id, sent_at) VALUES ($1, now())`, p)
+		exec(`INSERT INTO game_vote (account_id, game_id) SELECT $1, game_id FROM game WHERE folder = 'moth'`, p)
 		exec(`INSERT INTO login_handover (token_hash, account_id, asked_by_account_id, email, created_at, expires_at) VALUES ($1, $2, $3, $4, now(), now())`,
 			hash("qzxh", i), child, p, email)
 		room := ids.New()

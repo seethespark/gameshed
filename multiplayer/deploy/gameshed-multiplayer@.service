@@ -1,6 +1,7 @@
-# The Game Shed multiplayer service. Steps are in README.md beside this file.
+# The Game Shed multiplayer service. %i is production or preview, which share nothing but the source of
+# the program. Steps are in README.md beside this file.
 [Unit]
-Description=Game Shed multiplayer service
+Description=Game Shed multiplayer service (%i)
 Wants=network-online.target
 After=network-online.target
 # Don't give up after a burst of failures: keep trying, a few seconds apart.
@@ -8,15 +9,14 @@ StartLimitIntervalSec=0
 
 [Service]
 Type=simple
-User=gameshed-multiplayer
-Group=gameshed-multiplayer
-ExecStart=/usr/local/bin/gameshed-multiplayer
-EnvironmentFile=/etc/gameshed-multiplayer.env
-Environment=MULTIPLAYER_ADDR=localhost:8090
-Environment=MULTIPLAYER_DATA=/var/lib/gameshed-multiplayer
+User=gameshed-%i
+Group=gameshed-%i
+ExecStart=/opt/gameshed-multiplayer/%i/current/multiplayer
+EnvironmentFile=/etc/gameshed-multiplayer/%i.env
+Environment=MULTIPLAYER_DATA=/var/lib/gameshed-multiplayer-%i
 
 # The data folder: made for it, private, and the only place it can write.
-StateDirectory=gameshed-multiplayer
+StateDirectory=gameshed-multiplayer-%i
 StateDirectoryMode=0700
 UMask=0077
 

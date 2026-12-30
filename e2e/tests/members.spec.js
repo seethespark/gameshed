@@ -480,6 +480,53 @@ test.describe('an account', () => {
     await expect(page.getByRole('status')).toBeVisible();
     await expect(waiting).toHaveCount(left - 1);
 
+    // Stars (GS16): none until the feature is open, then one for each game, well clear of it.
+    const stars = page.locator('section', { has: page.getByRole('heading', { name: 'Stars on the shelf', exact: true }) });
+    const openStars = async yes => {
+      await page.goto('/admin/gates');
+      await stars.getByLabel('Open', { exact: true }).setChecked(yes);
+      await stars.getByRole('button', { name: 'Save' }).click();
+    };
+    await openStars(false);
+    await page.goto('/');
+    await expect(page.locator('.star')).toHaveCount(0);
+    await openStars(true);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Open the shed door' }).click();
+    await expect(page.locator('.star')).toHaveCount(games.length);
+    const gap = await page.locator('.shelves li').evaluateAll(all => Math.min(...all.map(li =>
+      li.querySelector('button').getBoundingClientRect().top - li.querySelector('a').getBoundingClientRect().bottom)));
+    expect(gap, 'a star is too near its game').toBeGreaterThanOrEqual(5);
+    const links = await page.locator('.corner a').evaluateAll(all => all.map(a => [Math.round(a.getBoundingClientRect().top), a.getBoundingClientRect().left]));
+    expect(new Set(links.map(l => l[0])).size, 'the corner links take more than one line').toBe(1);
+    expect(Math.min(...links.map(l => l[1])), 'a corner link is off the screen').toBeGreaterThanOrEqual(0);
+    const give = page.getByRole('button', { name: 'Give Shed Golf your star' });
+    const take = page.getByRole('button', { name: 'Take your star back from Shed Golf' });
+    // As another run may have left it.
+    if (await take.count()) { await take.click(); await expect(give).toBeFocused(); }
+    await give.click();
+    // Back with the shed open, at that game.
+    await expect(take).toBeFocused();
+    await expect(take).toBeInViewport();
+    expect(new URL(page.url()).hash).toBe('');
+    await page.waitForTimeout(1000);
+    await shot('stars');
+    await take.press('Enter');
+    await expect(give).toBeFocused();
+    // With no script the door stands open and the form works the same.
+    const plain = await context.browser().newContext({ ...info.project.use, baseURL: base, javaScriptEnabled: false, storageState: await context.storageState() });
+    const bare = await plain.newPage();
+    await bare.goto('/');
+    await bare.getByRole('button', { name: 'Give Duck Face your star' }).or(bare.getByRole('button', { name: 'Take your star back from Duck Face' })).click();
+    await expect(bare).toHaveURL(/\/#star-duckface$/);
+    await expect(bare.locator('#star-duckface')).toBeInViewport();
+    await plain.close();
+    await page.goto('/admin/feedback');
+    await expect(page.getByRole('heading', { name: 'Stars', exact: true })).toBeVisible();
+    await expect(page.locator('table', { has: page.getByRole('columnheader', { name: 'Stars' }) })).toContainText('Duck Face');
+    await shot('admin-stars');
+    await openStars(false);
+
     // Signing in again elsewhere asks for the passkey.
     await page.goto('/account');
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();

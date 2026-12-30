@@ -1,7 +1,9 @@
 package members_test
 
 import (
+	"context"
 	"encoding/json"
+	"gameshed/internal/ids"
 	"html"
 	"regexp"
 	"strings"
@@ -115,7 +117,27 @@ func TestFamily(t *testing.T) {
 	if !strings.Contains(body, "Tadpole") {
 		t.Error("the new nickname isn't on the child's page")
 	}
+	// Stars are in the download of whoever gave them, and of nobody else.
+	child, err := ids.ParseUUID(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	me, err := v.accounts.Who(context.Background(), mum.cookies["__Host-session"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for game, who := range map[string]ids.UUID{"moth": child, "golf": me.ID} {
+		if err := v.stars.Set(context.Background(), who, game, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, body, _ := mum.do("GET", "/account/download"); !strings.Contains(body, `"games_starred"`) || !strings.Contains(body, `"golf"`) || strings.Contains(body, `"moth"`) {
+		t.Errorf("my own download's stars: %s", body)
+	}
 	code, body, h := mum.do("POST", "/family/download", "child", id)
+	if !strings.Contains(body, `"moth"`) || strings.Contains(body, `"golf"`) {
+		t.Errorf("the child's download's stars: %s", body)
+	}
 	var held account.Held
 	if err := json.Unmarshal([]byte(body), &held); code != 200 || err != nil || held.Username != "newt" || held.Nickname != "Tadpole" ||
 		!strings.HasPrefix(h.Get("Content-Disposition"), "attachment") || strings.Contains(body, "hash") {

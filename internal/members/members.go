@@ -28,6 +28,7 @@ import (
 	"gameshed/internal/nickname"
 	"gameshed/internal/password"
 	"gameshed/internal/usage"
+	"gameshed/internal/votes"
 )
 
 //go:embed pages/*.html
@@ -68,6 +69,8 @@ type Pages struct {
 	Played func(ctx context.Context, account ids.UUID) ([]usage.Played, error)
 	// Feedback is what they have said, for the family page and downloads. Optional.
 	Feedback *feedback.Service
+	// Stars are the games they have starred, for their download. Optional.
+	Stars *votes.Service
 	// Settle is the least time joining and asking for a new password take, so that how long the
 	// answer took doesn't say whether an email was sent.
 	Settle time.Duration

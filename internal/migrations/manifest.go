@@ -47,6 +47,7 @@ var Tables = []db.Table{
 	{Name: "insights_call", Class: db.Record, Gone: "called_at < $1::timestamptz - interval '2 years'"},
 	{Name: "deployment", Class: db.Record, Gone: "first_seen_at < $1::timestamptz - interval '2 years'"},
 	{Name: "event_count", Class: db.Record, Gone: "counted_on < ($1::timestamptz - interval '2 years')::date"},
+	{Name: "game_vote", Class: db.Entity, Kept: withAccount},
 }
 
 const (
