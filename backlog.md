@@ -83,6 +83,16 @@ Stars and ordering, and the shed's inside redrawn so that 1 to 30 games fit in a
 
 `standards.md` §6. Groups under five are suppressed and every call is audited.
 
+### GS45 A preview environment, and deploying the multiplayer server
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
+
+`make preview`, its own database roles, and `make multiplayer-server`, after which the server updates itself from `main` and `vercel`. **To check:** run them, then see `https://play-preview.gameshed.fun/healthz` say ok.
+
+### GS46 Tidy the top of the repository
+**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS16, GS23, GS25, GS30 · **For:** agent.claude.sonnet
+
+Asked for by Nick, 30 December: the website's files clutter the top folder, so move them into `website/`: the games, `home.html`, the server's `main.go`, `cmd/`, `internal/` and `e2e/`, beside `multiplayer/`. `README.md`, the standard's own files, `docs/`, `specs/` and the `Makefile` stay at the top. Addresses on the site don't change. Vercel's root folder, CI, the Makefile and every link in the documents do. Waits for the branches in progress, as it moves the files they change.
+
 ### GS37 The "Something's wrong" button
 **Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 

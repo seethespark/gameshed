@@ -32,8 +32,12 @@ func inFolder(t *testing.T, file, body string) {
 	}
 }
 
+func hosted(name string) func() (setup.Env, error) {
+	return func() (setup.Env, error) { return setup.ForHosted(name) }
+}
+
 // Development and the live site are kept apart whichever way round they are muddled.
-func TestTheTwoFilesAreKeptApart(t *testing.T) {
+func TestTheFilesAreKeptApart(t *testing.T) {
 	const live, here = "DATABASE_URL=postgres://a:b@db.example.com/c\n", "DATABASE_URL=postgres://a:b@localhost:5434/c\n"
 	for name, c := range map[string]struct {
 		file, body string
@@ -42,10 +46,12 @@ func TestTheTwoFilesAreKeptApart(t *testing.T) {
 	}{
 		"development here":                 {".env", "APP_ENV=development\n" + here, setup.FromEnviron, nil},
 		"development, the live database":   {".env", "APP_ENV=development\n" + live, setup.FromEnviron, setup.ErrNotLocal},
-		"production":                       {".env.production", "APP_ENV=production\nENCRYPTION_KEY=k\n" + live, setup.ForProduction, nil},
-		"production with no key":           {".env.production", "APP_ENV=production\n" + live, setup.ForProduction, setup.ErrNoProductionFile},
-		"production that says development": {".env.production", "APP_ENV=development\nENCRYPTION_KEY=k\n" + live, setup.ForProduction, setup.ErrNoProductionFile},
-		"production with only a .env":      {".env", "APP_ENV=production\nENCRYPTION_KEY=k\n" + live, setup.ForProduction, setup.ErrNoProductionFile},
+		"production":                       {".env.production", "APP_ENV=production\nENCRYPTION_KEY=k\n" + live, hosted("production"), nil},
+		"production with no key":           {".env.production", "APP_ENV=production\n" + live, hosted("production"), setup.ErrNoFile},
+		"production that says development": {".env.production", "APP_ENV=development\nENCRYPTION_KEY=k\n" + live, hosted("production"), setup.ErrNoFile},
+		"preview":                          {".env.preview", "APP_ENV=preview\nENCRYPTION_KEY=k\n" + live, hosted("preview"), nil},
+		"preview that says production":     {".env.preview", "APP_ENV=production\nENCRYPTION_KEY=k\n" + live, hosted("preview"), setup.ErrNoFile},
+		"production with only a .env":      {".env", "APP_ENV=production\nENCRYPTION_KEY=k\n" + live, hosted("production"), setup.ErrNoFile},
 	} {
 		t.Run(name, func(t *testing.T) {
 			inFolder(t, c.file, c.body)
@@ -57,7 +63,7 @@ func TestTheTwoFilesAreKeptApart(t *testing.T) {
 	t.Run("a variable already set", func(t *testing.T) {
 		inFolder(t, ".env.production", "APP_ENV=production\nENCRYPTION_KEY=k\n"+live)
 		t.Setenv("DATABASE_URL", "postgres://elsewhere/x")
-		if _, err := setup.ForProduction(); !errors.Is(err, setup.ErrAlreadySet) {
+		if _, err := setup.ForHosted("production"); !errors.Is(err, setup.ErrAlreadySet) {
 			t.Error(err)
 		}
 	})
@@ -84,10 +90,10 @@ func TestAnOrdinaryLoginCanDoIt(t *testing.T) {
 	}
 	// The roles belong to the whole server and may be there already, so it is given what making them gives.
 	exec(`DO $$ BEGIN
-	   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '` + setup.Owner + `') THEN CREATE ROLE ` + setup.Owner + ` NOLOGIN; END IF;
-	   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '` + setup.App + `') THEN CREATE ROLE ` + setup.App + ` NOLOGIN; END IF; END $$`)
+	   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '` + env.Owner() + `') THEN CREATE ROLE ` + env.Owner() + ` NOLOGIN; END IF;
+	   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '` + env.App() + `') THEN CREATE ROLE ` + env.App() + ` NOLOGIN; END IF; END $$`)
 	exec("CREATE ROLE " + login + " LOGIN PASSWORD 'x' CREATEROLE")
-	exec("GRANT " + setup.Owner + ", " + setup.App + " TO " + login + " WITH ADMIN TRUE, INHERIT FALSE, SET FALSE")
+	exec("GRANT " + env.Owner() + ", " + env.App() + " TO " + login + " WITH ADMIN TRUE, INHERIT FALSE, SET FALSE")
 	exec("ALTER DATABASE " + database + " OWNER TO " + login)
 	t.Cleanup(func() {
 		exec("REASSIGN OWNED BY " + login + " TO CURRENT_USER")
@@ -121,7 +127,7 @@ func TestSiteLogin(t *testing.T) {
 	// The role belongs to the whole server, which may be the one make db made: put its password back.
 	t.Cleanup(func() {
 		if c, err := pgx.Connect(ctx, env.DatabaseURL); err == nil {
-			_, _ = c.Exec(ctx, "ALTER ROLE "+setup.App+" LOGIN PASSWORD 'gameshed'")
+			_, _ = c.Exec(ctx, "ALTER ROLE "+env.App()+" LOGIN PASSWORD 'gameshed'")
 			c.Close(ctx)
 		}
 	})
@@ -142,10 +148,64 @@ func TestSiteLogin(t *testing.T) {
 	}
 	defer c.Close(ctx)
 	var who string
-	if err := c.QueryRow(ctx, `SELECT current_user FROM gameshed.setting LIMIT 1`).Scan(&who); err != nil || who != setup.App {
+	if err := c.QueryRow(ctx, `SELECT current_user FROM gameshed.setting LIMIT 1`).Scan(&who); err != nil || who != env.App() {
 		t.Errorf("signed in as %q, %v", who, err)
 	}
 	if _, err := do(t, env, "site-login", file); !errors.Is(err, errFileExists) {
 		t.Errorf("again = %v, want the file left alone", err)
+	}
+}
+
+// Preview and live may be two databases on one server, where roles are shared.
+func TestAPreviewHasItsOwnRoles(t *testing.T) {
+	env, ctx := newEnv(t), context.Background()
+	env.Name = "preview"
+	if out, err := do(t, env, "migrate"); err != nil {
+		t.Fatalf("migrate = %q, %v", out, err)
+	}
+	live := env
+	live.Name = "production"
+	if live.App() == env.App() || live.Owner() == env.Owner() {
+		t.Fatal("the roles are shared")
+	}
+	if _, err := do(t, live, "migrate"); !errors.Is(err, setup.ErrOtherEnvironment) {
+		t.Errorf("setting up the preview's database as the live one: %v", err)
+	}
+	c, err := pgx.Connect(ctx, env.DatabaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close(ctx)
+	// The live role may be on the server already, or not.
+	if _, err := c.Exec(ctx, `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '`+live.App()+`') THEN CREATE ROLE `+live.App()+` NOLOGIN; END IF; END $$`); err != nil {
+		t.Fatal(err)
+	}
+	var ours, theirs bool
+	if err := c.QueryRow(ctx, `SELECT has_schema_privilege($1, 'gameshed', 'USAGE'), has_schema_privilege($2, 'gameshed', 'USAGE')`, env.App(), live.App()).Scan(&ours, &theirs); err != nil || !ours || theirs {
+		t.Errorf("the preview's role may use it: %v; the live one may: %v; %v", ours, theirs, err)
+	}
+	if out, err := do(t, env, "collect", "status"); err != nil {
+		t.Errorf("collect status = %q, %v", out, err)
+	}
+	out, err := do(t, env, "site-login", filepath.Join(t.TempDir(), "vercel"))
+	if err != nil {
+		t.Errorf("site-login = %q, %v", out, err)
+	}
+}
+
+// A script asks for the public key each time it deploys, which mustn't change it.
+func TestMultiplayerKeyIsMadeOnce(t *testing.T) {
+	env := newEnv(t)
+	do(t, env, "migrate")
+	first, err := do(t, env, "multiplayer-key")
+	if err != nil || len(strings.TrimSpace(first)) != 43 {
+		t.Fatalf("multiplayer-key = %q, %v", first, err)
+	}
+	if again, _ := do(t, env, "multiplayer-key"); again != first {
+		t.Error("the key changed")
+	}
+	all, _ := do(t, env, "multiplayer-keys")
+	if now, _ := do(t, env, "multiplayer-key"); now == first || !strings.Contains(all, strings.TrimSpace(now)) {
+		t.Error("multiplayer-keys didn't replace it")
 	}
 }

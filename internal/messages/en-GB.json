@@ -22,8 +22,9 @@
   "setup.environment": "APP_ENV is \"{value}\". It must be development, preview or production.",
 
   "setup.not_local": "This is set for development, but its database is on another machine. In development anything may be collected, so that isn't allowed. Put the live database in .env.production, and run gameshed-admin -production.",
-  "setup.no_production_file": "There must be a .env.production beside go.mod, with APP_ENV=production, DATABASE_URL and ENCRYPTION_KEY. make production sees to the first and last.",
-  "setup.already_set": "{name} is set in this shell, and would win over .env.production. Unset it first.",
+  "setup.no_file": "There must be a {file} beside go.mod, with APP_ENV={environment}, DATABASE_URL and ENCRYPTION_KEY. make {environment} sees to the first and last.",
+  "setup.other_environment": "This database was set up for another environment, so nothing was changed. Check DATABASE_URL: preview and production need a database each.",
+  "setup.already_set": "{name} is set in this shell, and would win over {file}. Unset it first.",
   "admin.file_exists": "{file} is already there. Its password may be in use, so it isn't replaced. Delete it first if you mean to make a new one.",
   "admin.site_login": "The site has a new password. {file} holds what its host needs. Copy the three variables to the host, then delete the file.",
   "admin.usage": "Usage: gameshed-admin migrate; gameshed-admin collect status, on or off; gameshed-admin set <setting>; gameshed-admin make-admin; or gameshed-admin tidy",

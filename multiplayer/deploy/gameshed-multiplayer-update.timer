@@ -1,0 +1,10 @@
+[Unit]
+Description=Look for merged changes to the Game Shed multiplayer service
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=2min
+RandomizedDelaySec=15s
+
+[Install]
+WantedBy=timers.target

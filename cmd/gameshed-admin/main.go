@@ -7,9 +7,10 @@
 //	go run ./cmd/gameshed-admin site-login .env.vercel   # a new password for the site's own login
 //	go run ./cmd/gameshed-admin make-admin           # asks for the address they sign in with
 //	go run ./cmd/gameshed-admin multiplayer-keys     # new keys for the multiplayer service
+//	go run ./cmd/gameshed-admin multiplayer-key      # just the public one, made if there is none
 //	go run ./cmd/gameshed-admin tidy                 # delete what has had its time (specs/deletion.md)
 //
-// With -production first, it reads .env.production and nothing else.
+// With -production or -preview first, it reads .env.production or .env.preview and nothing else.
 //
 // migrate needs a DATABASE_URL that may create roles and schemas. The site itself runs as
 // gameshed_app, which may not.
@@ -70,8 +71,9 @@ var (
 
 func main() {
 	args, from := os.Args[1:], setup.FromEnviron
-	if len(args) > 0 && args[0] == "-production" {
-		args, from = args[1:], setup.ForProduction
+	if len(args) > 0 && (args[0] == "-production" || args[0] == "-preview") {
+		name := args[0][1:]
+		args, from = args[1:], func() (setup.Env, error) { return setup.ForHosted(name) }
 	}
 	env, err := from()
 	if err == nil {
@@ -105,6 +107,8 @@ func run(ctx context.Context, env setup.Env, in io.Reader, out io.Writer, args .
 		return tidyUp(ctx, env, say)
 	case len(args) == 1 && args[0] == "multiplayer-keys":
 		return multiplayerKeys(ctx, env, say)
+	case len(args) == 1 && args[0] == "multiplayer-key":
+		return multiplayerKey(ctx, env, out)
 	case len(args) == 2 && args[0] == "site-login":
 		return siteLogin(ctx, env, args[1], say)
 	case len(args) == 1 && args[0] == "make-admin":
@@ -121,7 +125,7 @@ func setCollect(ctx context.Context, env setup.Env, to string, say func(string, 
 	if to == "on" && env.Production() {
 		return errNotReady
 	}
-	pool, live, err := env.OpenAs(ctx, setup.App)
+	pool, live, err := env.OpenAs(ctx, env.App())
 	if err != nil {
 		return err
 	}
@@ -153,7 +157,7 @@ func setCollect(ctx context.Context, env setup.Env, to string, say func(string, 
 // set changes any other setting. The value is typed or piped in, never an argument: those are kept
 // in the shell's history and shown to everyone on the machine.
 func set(ctx context.Context, env setup.Env, key string, in io.Reader, say func(string, ...string)) error {
-	pool, live, err := env.OpenAs(ctx, setup.App)
+	pool, live, err := env.OpenAs(ctx, env.App())
 	if err != nil {
 		return err
 	}
@@ -187,7 +191,7 @@ func set(ctx context.Context, env setup.Env, key string, in io.Reader, say func(
 // settings, and the public half is printed for the multiplayer service. Until the service has it,
 // nobody can join a room.
 func multiplayerKeys(ctx context.Context, env setup.Env, say func(string, ...string)) error {
-	pool, live, err := env.OpenAs(ctx, setup.App)
+	pool, live, err := env.OpenAs(ctx, env.App())
 	if err != nil {
 		return err
 	}
@@ -203,9 +207,35 @@ func multiplayerKeys(ctx context.Context, env setup.Env, say func(string, ...str
 	return nil
 }
 
+// multiplayerKey prints the public half of the pair in use, and nothing else, for a script to give to the
+// multiplayer service. It makes a pair only if there is none, so running it again changes nothing.
+func multiplayerKey(ctx context.Context, env setup.Env, out io.Writer) error {
+	pool, live, err := env.OpenAs(ctx, env.App())
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	snap, err := live.Snapshot(ctx)
+	if err != nil {
+		return err
+	}
+	public, ok := rooms.PublicKey(snap)
+	if !ok {
+		var private string
+		if private, public, err = rooms.NewKeys(); err != nil {
+			return err
+		}
+		if _, err := live.Set(ctx, rooms.KeyTickets, private); err != nil {
+			return err
+		}
+	}
+	_, err = fmt.Fprintln(out, public)
+	return err
+}
+
 // tidyUp deletes what has had its time, as the daily job does.
 func tidyUp(ctx context.Context, env setup.Env, say func(string, ...string)) error {
-	pool, live, err := env.OpenAs(ctx, setup.App)
+	pool, live, err := env.OpenAs(ctx, env.App())
 	if err != nil {
 		return err
 	}
@@ -258,10 +288,10 @@ func siteLogin(ctx context.Context, env setup.Env, file string, say func(string,
 	}
 	defer f.Close()
 	pass := ids.Token() // letters, digits, - and _, so it needs no quoting
-	if _, err := pool.Exec(ctx, "ALTER ROLE "+pgx.Identifier{setup.App}.Sanitize()+" LOGIN PASSWORD '"+pass+"'"); err != nil {
+	if _, err := pool.Exec(ctx, "ALTER ROLE "+pgx.Identifier{env.App()}.Sanitize()+" LOGIN PASSWORD '"+pass+"'"); err != nil {
 		return errors.Join(err, os.Remove(file))
 	}
-	u.User = url.UserPassword(setup.App, pass)
+	u.User = url.UserPassword(env.App(), pass)
 	if _, err := fmt.Fprintf(f, "APP_ENV=%s\nDATABASE_URL=%s\nENCRYPTION_KEY=%s\n", env.Name, u, env.EncryptionKey); err != nil {
 		return err
 	}
@@ -273,7 +303,7 @@ func siteLogin(ctx context.Context, env setup.Env, file string, say func(string,
 // first passkey. It is how the first administrator is made, and the way back in for one who has lost
 // their passkeys and codes.
 func makeAdmin(ctx context.Context, env setup.Env, in io.Reader, say func(string, ...string)) error {
-	pool, live, err := env.OpenAs(ctx, setup.App)
+	pool, live, err := env.OpenAs(ctx, env.App())
 	if err != nil {
 		return err
 	}
@@ -308,7 +338,7 @@ func makeAdmin(ctx context.Context, env setup.Env, in io.Reader, say func(string
 // gives each role its rights, and stores any new settings at their defaults. It can be run again
 // at any time.
 func migrate(ctx context.Context, env setup.Env, say func(string, ...string)) error {
-	pool, live, err := env.OpenAs(ctx, setup.Owner) // checks the key before anything is changed
+	pool, live, err := env.OpenAs(ctx, env.Owner()) // checks the key before anything is changed
 	if err != nil {
 		return err
 	}
@@ -324,16 +354,25 @@ func migrate(ctx context.Context, env setup.Env, say func(string, ...string)) er
 	}
 	defer conn.Close(ctx)
 
-	owner, app := pgx.Identifier{setup.Owner}.Sanitize(), pgx.Identifier{setup.App}.Sanitize()
+	// Whoever owns the schema says whose database it is. A muddled address must never put a preview's
+	// tables in the live database, or the other way round.
+	var other bool
+	if err := conn.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1 AND pg_get_userbyid(nspowner) <> $2)`, db.Schema, env.Owner()).Scan(&other); err != nil {
+		return err
+	} else if other {
+		return setup.ErrOtherEnvironment
+	}
+
+	owner, app := pgx.Identifier{env.Owner()}.Sanitize(), pgx.Identifier{env.App()}.Sanitize()
 	schema, logs := pgx.Identifier{db.Schema}.Sanitize(), pgx.Identifier{db.Schema + "_log"}.Sanitize()
 	for _, q := range []string{
 		`DO $$ BEGIN
-		   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '` + setup.Owner + `') THEN CREATE ROLE ` + owner + ` NOLOGIN; END IF;
-		   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '` + setup.App + `') THEN CREATE ROLE ` + app + ` NOLOGIN; END IF;
+		   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '` + env.Owner() + `') THEN CREATE ROLE ` + owner + ` NOLOGIN; END IF;
+		   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '` + env.App() + `') THEN CREATE ROLE ` + app + ` NOLOGIN; END IF;
 		 END $$`,
 		`DO $$ BEGIN
-		   IF NOT pg_has_role(current_user, '` + setup.Owner + `', 'SET') THEN GRANT ` + owner + ` TO CURRENT_USER WITH INHERIT FALSE, SET TRUE; END IF;
-		   IF NOT pg_has_role(current_user, '` + setup.App + `', 'SET') THEN GRANT ` + app + ` TO CURRENT_USER WITH INHERIT FALSE, SET TRUE; END IF;
+		   IF NOT pg_has_role(current_user, '` + env.Owner() + `', 'SET') THEN GRANT ` + owner + ` TO CURRENT_USER WITH INHERIT FALSE, SET TRUE; END IF;
+		   IF NOT pg_has_role(current_user, '` + env.App() + `', 'SET') THEN GRANT ` + app + ` TO CURRENT_USER WITH INHERIT FALSE, SET TRUE; END IF;
 		 END $$`,
 		`CREATE SCHEMA IF NOT EXISTS ` + schema + ` AUTHORIZATION ` + owner,
 		`CREATE SCHEMA IF NOT EXISTS ` + logs + ` AUTHORIZATION ` + owner,
@@ -347,7 +386,7 @@ func migrate(ctx context.Context, env setup.Env, say func(string, ...string)) er
 		}
 	}
 
-	applied, err := db.Migrate(ctx, conn, setup.Owner, migrations.GameShed)
+	applied, err := db.Migrate(ctx, conn, env.Owner(), migrations.GameShed)
 	for _, m := range applied {
 		say("admin.applied", "migration", m)
 	}
@@ -359,7 +398,7 @@ func migrate(ctx context.Context, env setup.Env, say func(string, ...string)) er
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if err := db.Grant(ctx, tx, db.Roles{App: setup.App}, migrations.Tables, migrations.Functions); err != nil {
+	if err := db.Grant(ctx, tx, db.Roles{App: env.App()}, migrations.Tables, migrations.Functions); err != nil {
 		return err
 	}
 	problems, err := db.CheckManifest(ctx, tx, migrations.Tables)
