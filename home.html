@@ -114,8 +114,8 @@ svg { display: block; overflow: visible; }
   list-style: none; padding: 6px calc(8 * var(--u)) 2px; row-gap: calc(10 * var(--u));
   scrollbar-width: thin; scrollbar-color: #e0b36c #4a2a18;
 }
-/* The floor holds the slate and a few playthings. A full shed (five games or more)
-   keeps only the boards, so that the shelves get the room. */
+/* The floor holds the slate and a few playthings. .rows is three games or more, .five exactly five,
+   and .many six or more (or three or more when there are stars to give); the server says which. */
 .floor {
   flex: none; position: relative; height: calc(31cqw + 14 * var(--u)); pointer-events: none;
 }
@@ -138,24 +138,19 @@ svg { display: block; overflow: visible; }
 .all-five { display: none; }
 .full .all-five { display: inline; animation: chalked 1.1s .8s backwards; transform-origin: 100px 90px; }
 
-.inside:has(li:nth-child(3)) { --slate: 47cqw; }
-.inside:has(li:nth-child(3)) .floor { height: calc(var(--slate) * .56 + 12 * var(--u)); }
-.inside:has(li:nth-child(3)) .slate { width: var(--slate); left: calc(50cqw - var(--slate) / 2); bottom: calc(8 * var(--u)); }
-.inside:has(li:nth-child(3)) .lantern { height: calc(64 * var(--u)); }
-.inside:has(li:nth-child(5)) .floor { height: calc(38 * var(--u)); }
-.inside:has(li:nth-child(5)) .floor::before { height: 100%; }
-.inside:has(li:nth-child(5)) :is(.slate, .play) { display: none; }
+.inside.rows { --slate: 47cqw; }
+.inside.rows .floor { height: calc(var(--slate) * .56 + 12 * var(--u)); }
+.inside.rows .slate { width: var(--slate); left: calc(50cqw - var(--slate) / 2); bottom: calc(8 * var(--u)); }
+.inside.rows .lantern { height: calc(64 * var(--u)); }
 @media (orientation: landscape) and (max-height: 520px) {
   /* no room for two rows of games and the slate as well */
-  .inside:has(li:nth-child(3)) .floor { height: calc(38 * var(--u)); }
-  .inside:has(li:nth-child(3)) .floor::before { height: 100%; }
-  .inside:has(li:nth-child(3)) :is(.slate, .play) { display: none; }
+  .inside.rows .floor { height: calc(38 * var(--u)); }
+  .inside.rows .floor::before { height: 100%; }
+  .inside.rows :is(.slate, .play) { display: none; }
 }
 
 /* each game: a shelf board (the li) with a painted container (the link) standing on it */
 .shelves li { flex: 0 0 50%; min-width: 0; display: flex; justify-content: center; align-items: flex-end; position: relative; padding: 0 4px 13px; }
-/* a full shed: less headroom, and fade the edges to show there is more to scroll to */
-.inside:has(li:nth-child(5)) .shelves { mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 26px), transparent); padding-bottom: 24px; }
 .shelves li:only-child { flex-basis: 72%; }
 .shelves li::after {
   content: ""; position: absolute; left: -2px; right: -2px; bottom: 0; height: 14px;
@@ -197,30 +192,32 @@ svg { display: block; overflow: visible; }
 .locked:not(.hero) a { flex-direction: column; }
 .locked:not(.hero) .lock { top: 4px; left: auto; right: 6px; }
 /* a game with its own drawing stands on the shelf, with a paper tag at its foot */
-.inside:has(li:nth-child(3)) { --art-h: 19.5cqh; }
-.inside:has(li:nth-child(5)) { --art-h: 21cqh; }
+.inside.rows { --art-h: 19.5cqh; }
 @media (orientation: landscape) and (max-height: 520px) {
   .inside { --art-h: 30cqh; }
-  .inside:has(li:nth-child(3)) { --art-h: 21cqh; }
+  .inside.rows { --art-h: 21cqh; }
 }
 .shelves li.hero a { flex-direction: column; justify-content: flex-end; width: 100%; max-width: 250px; min-height: 0; padding: 0 0 2px; }
 .shelves li.hero a::before, .shelves li.hero a::after { content: none; }
 .hero img { display: block; width: 100%; height: var(--art-h); min-height: 56px; object-fit: contain; object-position: 50% 100%; }
-.hero span {
+.hero .name {
   position: relative; max-width: 100%; margin-top: 0; padding: 4px 6px 2px; rotate: -1.2deg;
   background: var(--paper); border: 3px solid var(--ink); border-radius: 4px 9px 5px 11px / 10px 4px 9px 5px;
 }
-.hero span::before {   /* the pin */
+.hero .name::before {   /* the pin */
   content: ""; position: absolute; top: -7px; left: 7px; width: 7px; height: 7px;
   border-radius: 50%; background: #e4574f; border: 2px solid var(--ink);
 }
 .shelves a:focus-visible img { filter: brightness(1.14) saturate(1.1); }
 @media (hover: hover) { .shelves a:hover img { filter: brightness(1.14) saturate(1.1); } }
+/* a long name takes a few lines and then stops; all of it is still read out */
+.shelves .name { max-width: 100%; }
+.name b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-weight: inherit; }
 /* two rows of games: smaller boxes and lettering too */
-.inside:has(li:nth-child(3)) .shelves a { font-size: 16px; }
-.inside:has(li:nth-child(3)) .shelves { row-gap: 4px; padding-top: 0; }
-.inside:has(li:nth-child(3)) .hero span { padding: 2px 3px 1px; line-height: 1.05; }
-.inside:has(li:nth-child(3)) .shelves li:not(.hero) a { min-height: 96px; }
+.inside.rows .shelves a { font-size: 16px; }
+.inside.rows .shelves { row-gap: 4px; padding-top: 0; }
+.inside.rows .hero .name { padding: 2px 3px 1px; line-height: 1.05; }
+.inside.rows .shelves li:not(.hero) a { min-height: 96px; }
 .shelves li:first-child:nth-last-child(-n+2) a:not(:has(img)), .shelves li:first-child:nth-last-child(-n+2) ~ li a:not(:has(img)) { min-height: max(106px, calc(150 * var(--u))); }
 
 /* wooden crate */
@@ -277,6 +274,9 @@ svg { display: block; overflow: visible; }
   margin: 0;
 }
 .corner a { display: inline-block; padding: .75rem .625rem; font-size: .875rem; color: #fdf8ea; text-shadow: 0 1px 3px #1d2912, 0 0 2px #1d2912; }
+/* a phone held upright: keep the links to one line, clear of the slate */
+@media (max-width: 430px) { .corner { white-space: nowrap; } .corner a { padding-inline: .3rem; font-size: .8125rem; } }
+@media (max-width: 340px) { .corner { right: .125rem; } .corner a { padding-inline: .15rem; font-size: .75rem; } }
 .fliers { position: fixed; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
 .fliers *, .threshold *, .dust { pointer-events: none; }
 .flyer, .crosser, .feather { position: absolute; left: 0; top: 0; will-change: transform; }
@@ -314,22 +314,73 @@ svg { display: block; overflow: visible; }
 .thread { position: absolute; left: 50%; bottom: 55%; width: 2px; z-index: -1; height: 1000px; margin-left: -1px; background: #f4eede; }
 
 /* Exactly five games: three shelves of two, with the slate standing in the sixth place. */
-.inside:has(li:nth-child(5):last-child) { --row: calc((100cqh - 60 * var(--u)) / 3); --art-h: calc(var(--row) - 43px); }
-.inside:has(li:nth-child(5):last-child) .lantern { height: calc(28 * var(--u)); overflow: visible; }
-.inside:has(li:nth-child(5):last-child) .lantern svg { height: calc(56 * var(--u)); }
-.inside:has(li:nth-child(5):last-child) .darts { display: none; }
-.inside:has(li:nth-child(5):last-child) .shelves {
+.inside.five { --row: calc((100cqh - 60 * var(--u)) / 3); --art-h: calc(var(--row) - 43px); }
+.inside:is(.five, .many) .lantern { height: calc(28 * var(--u)); overflow: visible; }
+.inside:is(.five, .many) .lantern svg { height: calc(56 * var(--u)); }
+.inside:is(.five, .many) .shelves {
   justify-content: flex-start; align-content: flex-start; row-gap: 0; padding-top: 0; padding-bottom: 0;
-  overflow: hidden; mask-image: none;
 }
-.inside:has(li:nth-child(5):last-child) .shelves li { height: var(--row); }
-.inside:has(li:nth-child(5):last-child) .shelves li:last-child::after { right: -100%; }
-.inside:has(li:nth-child(5):last-child) .hero img { min-height: 0; }
-.inside:has(li:nth-child(5):last-child) .hero span { white-space: nowrap; font-size: min(16px, 4.6cqw); }
-.inside:has(li:nth-child(5):last-child) .floor { height: calc(32 * var(--u)); z-index: 2; }
-.inside:has(li:nth-child(5):last-child) .slate {
+.inside:is(.five, .many) .shelves li { height: var(--row); }
+/* a drawing takes what its name leaves */
+.inside:is(.five, .many) .shelves li.hero a { height: 100%; min-height: 0; }
+.inside:is(.five, .many) .hero img { flex: 1 1 0; height: auto; min-height: 0; }
+.inside:is(.five, .many) .hero .name { flex: none; font-size: min(16px, 4.6cqw); }
+.inside:is(.five, .many) .name b { -webkit-line-clamp: 2; }
+/* the padlock sits up on the drawing, and never over the name */
+.inside:is(.five, .many) .hero .lock { top: 8%; }
+.inside:is(.five, .many) .hero .name { z-index: 1; }
+.inside.five .darts, .inside.five .play { display: none; }
+.inside.five .shelves { overflow: hidden; }
+.inside.five .shelves li:last-child::after { right: -100%; }
+.inside.five .floor { height: calc(32 * var(--u)); z-index: 2; }
+.inside.five .floor::before { height: 100%; }
+.inside.five .slate {
   display: block; width: min(43cqw, calc((var(--row) - 24px) * 1.75)); left: auto; right: 3cqw; bottom: calc(100% + 13px);
 }
+
+/* Any more: the shelves go on down and scroll, two to a shelf, over a floor where the slate stands
+   with the dartboard beside it. The third shelf peeps up to say there is more. */
+.inside.many {
+  --floor: max(58px, 21cqh);
+  --row: max(116px, calc((100cqh - 28 * var(--u) - var(--floor)) / 2.36));
+  --slate: min(46cqw, calc((var(--floor) - 8px) * 1.72));
+}
+.inside.many .shelves {
+  scroll-padding-block: 8px 26px; padding-bottom: 26px; margin-top: 4px;
+  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 20px), transparent);
+}
+.inside.many .shelves li:not(.hero) a { height: calc(100% - 14px); max-height: 150px; min-height: 0; padding-top: 30px; padding-bottom: 14px; }
+.inside.many .shelves li:not(.hero) .name { font-size: min(16px, 4.6cqw); }
+.inside.many .shelves li:not(.hero) .name b { -webkit-line-clamp: 3; }
+.inside.many .shelves li.locked:not(.hero) .name b { -webkit-line-clamp: 2; }
+/* no two shelves hang quite level */
+.inside.many .shelves li:nth-child(4n+1)::after, .inside.many .shelves li:nth-child(4n+2)::after { rotate: .45deg; }
+.inside.many .shelves li:nth-child(4n+3)::after, .inside.many .shelves li:nth-child(4n)::after { rotate: -.35deg; }
+.inside.many .shelves li:last-child:nth-child(odd)::after { right: -100%; }
+.inside.many .floor { height: var(--floor); }
+.inside.many .floor::before { height: calc(30 * var(--u)); }
+.inside.many .slate { display: block; width: var(--slate); left: calc(50cqw - var(--slate) / 2); bottom: 5px; }
+.inside.many .play { display: none; }
+.inside.many .play.right { display: block; width: 20cqw; right: 2cqw; bottom: 4px; }
+.inside.many .darts { display: block; top: auto; bottom: calc(var(--floor) * .16); left: 4cqw; width: min(18cqw, calc(var(--floor) * .76)); z-index: 2; }
+
+/* A star to give: a tag hanging from the shelf under each game, well clear of the game itself. */
+.inside.starry .shelves li { padding-bottom: 37px; }
+.inside.starry .shelves li::after { bottom: 23px; }
+.inside.starry.many { --row: max(146px, calc((100cqh - 28 * var(--u) - var(--floor)) / 2.3)); }
+.inside.starry .shelves li:not(.hero) a { height: calc(100% - 4px); }
+.star { position: absolute; right: 7%; bottom: 0; z-index: 2; rotate: 2deg; }
+.star::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 2px; height: 7px; margin-left: -1px; background: #f4eede; }
+.star button {
+  display: flex; align-items: center; gap: 4px; height: 30px; min-width: 76px; justify-content: center; padding: 0 8px 0 6px;
+  font: 700 13px/1 inherit; font-family: inherit; color: var(--ink); cursor: pointer;
+  background: var(--paper); border: 3px solid var(--ink); border-radius: 5px 11px 6px 10px / 10px 5px 11px 6px;
+}
+.star svg { width: 18px; height: 18px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.star .given { background: #ffe08a; }
+.star .given svg { fill: #f08a24; }
+.star button:focus-visible { outline: 4px solid #fff3b0; outline-offset: 2px; box-shadow: 0 0 0 8px var(--ink); }
+@media (hover: hover) { .star button:hover { filter: brightness(1.08); } }
 
 .dust { position: absolute; z-index: 7; }
 .dust svg { width: 100%; height: auto; }
@@ -424,7 +475,7 @@ svg { display: block; overflow: visible; }
           <span class="latch"><svg viewBox="0 0 90 70" aria-hidden="true"><path fill="#56474a" d="M50 16L66 14L82 14L84 35L84 56L68 57L52 58L50 37Z"/><path fill="#2b1710" d="M50.1 17.5L66 15.8L82 15.4L82 12.6L65.9 13.1L49.9 14.5ZM81 14.1L81.1 35.1L82.3 56.0L85.7 56.0L86.1 34.9L83 13.9ZM83.9 55.0L67.9 55.4L51.9 56.2L52.1 59.8L68.1 58.8L84.1 57.0ZM53 57.9L52.3 36.9L51.9 16.0L48.1 16.0L48.7 37.1L51 58.1Z"/><path fill="#6b5a5c" d="M6 29L38 28L70 27L71 33L74 39L41 40L8 43L7 36Z"/><path fill="#2b1710" d="M6 30.1L38.1 30.4L70 28.6L70 25.4L37.9 25.2L6 27.9ZM69.1 27.2L69.3 33.9L72.3 39.7L75.7 38.3L73.6 32.5L70.9 26.8ZM73.9 37.3L40.9 39.0L7.9 41.8L8.1 44.2L41.1 41.8L74.1 40.7ZM9.6 42.9L9.9 35.6L7 28.8L5 29.2L4.8 36.3L6.4 43.1Z"/><path fill="#6b5a5c" d="M22 36L22 40L20 43L17 44L14 47L10 46L7 46L5 43L2 40L2 36L2 32L5 29L7 27L10 26L14 25L17 27L19 29L20 33Z"/><path fill="#2b1710" d="M21.1 35.9L20.5 39.5L18.5 42.6L21.6 44.3L23.3 40.4L23.4 36.1ZM19.6 41.7L15.8 42.8L13.1 45.8L14.3 47.3L17.4 46.1L20.6 45.2ZM13.8 44.9L10.6 43.8L7.1 44.6L6.7 46.7L10 48.8L13.6 48.2ZM8.4 44.5L6.1 41.5L2.8 39.3L1.4 40.6L3.2 43.9L5.4 46.8ZM3.1 40.0L3.8 36.0L4 32.1L0.3 32.0L0.3 36.0L1.1 40.0ZM3.4 33.1L5.5 30.4L8.2 28.3L6.6 26.2L3.6 28.4L1 31.0ZM7.9 28.2L10.9 27.2L14 27.0L13.5 23.4L9.9 24.1L6.9 26.3ZM13.2 26.0L15.2 28.8L17.8 30.8L20.3 28.1L17.9 25.4L14.3 24.4ZM17.4 29.9L17.8 34.1L21.4 36.6L23 35.4L22.2 32.0L20.7 29.0Z"/><path fill="#b0602d" d="M28 32l18 -1l-4 7l-12 1zM60 46l14 -2l-2 9z"/><circle cx="60" cy="22" r="3.6" fill="#c9b9a0" stroke="#2b1710" stroke-width="2.4"/><circle cx="74" cy="49" r="3.6" fill="#c9b9a0" stroke="#2b1710" stroke-width="2.4"/><circle cx="68" cy="33" r="3.6" fill="#c9b9a0" stroke="#2b1710" stroke-width="2.4"/></svg></span>
         </span>
       </button>
-      <div class="inside" id="inside">
+      <div class="inside{{with .Layout}} {{.}}{{end}}" id="inside">
         <div class="lantern" aria-hidden="true">
           <svg viewBox="0 0 80 100">
             <circle cx="40" cy="64" r="38" fill="#ffe28a" opacity=".35"/>
@@ -442,9 +493,9 @@ svg { display: block; overflow: visible; }
         <ul class="shelves" aria-label="Games">
           {{- range .Games}}
           {{- if .HasArt}}
-          <li class="hero{{if .Locked}} locked{{end}}"><a href="/{{.Folder}}/"{{with .Description}} title="{{.}}"{{end}}><img src="/{{.Folder}}/shed.svg" alt="" width="200" height="170" decoding="async"><span class="name">{{.Title}}</span>{{if .Locked}}{{template "lock"}}<small>{{.Locked}}</small>{{end}}</a>{{if .StarLabel}}{{template "star" .}}{{end}}</li>
+          <li class="hero{{if .Locked}} locked{{end}}"><a href="/{{.Folder}}/"{{with .Description}} title="{{.}}"{{end}}><img src="/{{.Folder}}/shed.svg" alt="" width="200" height="170" decoding="async"><span class="name"><b>{{.Title}}</b></span>{{if .Locked}}{{template "lock"}}<small>{{.Locked}}</small>{{end}}</a>{{if .StarLabel}}{{template "star" .}}{{end}}</li>
           {{- else}}
-          <li{{if .Locked}} class="locked"{{end}}><a href="/{{.Folder}}/"{{with .Description}} title="{{.}}"{{end}}><span class="name">{{.Title}}</span>{{if .Locked}}{{template "lock"}}<small>{{.Locked}}</small>{{end}}</a>{{if .StarLabel}}{{template "star" .}}{{end}}</li>
+          <li{{if .Locked}} class="locked"{{end}}><a href="/{{.Folder}}/"{{with .Description}} title="{{.}}"{{end}}><span class="name"><b>{{.Title}}</b></span>{{if .Locked}}{{template "lock"}}<small>{{.Locked}}</small>{{end}}</a>{{if .StarLabel}}{{template "star" .}}{{end}}</li>
           {{- end}}
           {{- else}}
           <li class="empty"><p>No games yet. Add a folder with an index.html and refresh.</p></li>
@@ -699,6 +750,23 @@ svg { display: block; overflow: visible; }
     pose();
   });
 
+  /* ---------- back from giving a star ---------- */
+  // The form sends us to /#star-<game>: the door is already open, at that game.
+  function returnTo() {
+    const form = /^#star-[a-z0-9_-]+$/.test(location.hash) && $(location.hash.slice(1));
+    if (!form) return;
+    history.replaceState(null, '', location.pathname);
+    setOpen(true);
+    openingTimers.forEach(clearTimeout);
+    cancelAnimationFrame(frame);
+    angle = cssNumber('--angle');
+    pose();
+    const list = form.closest('.shelves'), place = form.parentElement;
+    inside.scrollTop = 0;   // the browser may have gone looking for the fragment itself
+    list.scrollTop = place.offsetTop - (list.clientHeight - place.offsetHeight) / 2;
+    form.querySelector('button').focus({ preventScroll: true });
+  }
+
   /* ---------- the spotter's slate ---------- */
   const BEASTS = ['moth', 'bat', 'bird', 'mouse', 'spider'];
   const spotted = new Set();   // the truth for this page, even if storage is blocked
@@ -945,6 +1013,7 @@ svg { display: block; overflow: visible; }
      window.shed.cross('mouse' | 'spider' | 'spider-walk' | 'spider-thread') sends a visitor
      across the open doorway. Both return false if nothing could be sent. */
   window.shed = { release, cross };
+  returnTo();
 })();
 </script>
 </body>

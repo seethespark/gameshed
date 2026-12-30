@@ -136,8 +136,22 @@ One pure function resolves a gate, in the order in `spec.md` §6.
 | `title` | text | From the page |
 | `released_at` | timestamptz | When its gate was first opened. Decides "new" |
 
-**`game_vote`**: `game_vote_id`, `game_id`, `account_id`. One live row per account and game.
+**`game_vote`** (migration 0012, **awaiting Nick's review**): one account's star on one game.
 
+| Column | Type | Notes |
+|---|---|---|
+| `game_vote_id` | uuid | Key |
+| `account_id` | uuid | Who. *Personal, indirect* |
+| `game_id` | uuid | |
+| `created_at`, `updated_at`, `deleted_at` | timestamptz | `deleted_at` is set when the star is taken back |
+
+One row for each account and game, ever: a star given again brings the row back. It is shadow-logged, and the log holds
+ids and times only. Deleting an account marks its stars deleted, by a trigger, so they stop counting at once. The site's
+role can't really delete them. Nothing records who saw what, and no count is shown to anybody but administrators.
+
+### Feedback
+
+**`game_feedback`**: a face, a comment or both. Not logged: a log would keep
 comments after they were due to go.
 
 | Column | Type | Notes |

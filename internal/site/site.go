@@ -81,6 +81,26 @@ type shed struct {
 	Stars bool
 }
 
+// Layout is how the inside of the shed is arranged, for the number of games on its shelves
+// (specs/shelf.md). Stars need more height, so with them the shelves scroll sooner.
+func (s shed) Layout() string {
+	var out []string
+	n := len(s.Games)
+	if n > 2 {
+		out = append(out, "rows")
+	}
+	switch {
+	case n > 5 || s.Stars && n > 2:
+		out = append(out, "many")
+	case n == 5:
+		out = append(out, "five")
+	}
+	if s.Stars {
+		out = append(out, "starry")
+	}
+	return strings.Join(out, " ")
+}
+
 // shelved is a game as one visitor sees it on the shelf.
 type shelved struct {
 	Game
