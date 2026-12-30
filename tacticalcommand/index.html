@@ -72,7 +72,7 @@ button.quiet { min-height: 32px; padding: 4px 10px; color: var(--muted); }
 .start-inner h2 { margin-bottom: 8px; }
 
 .theatre-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
-.theatre, .nation {
+.theatre, .nation, .level {
   text-align: left;
   display: flex;
   flex-direction: column;
@@ -81,9 +81,10 @@ button.quiet { min-height: 32px; padding: 4px 10px; color: var(--muted); }
   padding: 12px;
   border-radius: 8px;
 }
-.theatre span, .nation span { display: block; }
-.theatre small { color: var(--muted); font-size: 0.85rem; }
-.theatre[aria-pressed="true"], .nation[aria-pressed="true"] { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
+.theatre span, .nation span, .level span { display: block; }
+.level { justify-content: flex-start; }
+.theatre small, .level small { color: var(--muted); font-size: 0.85rem; }
+.theatre[aria-pressed="true"], .nation[aria-pressed="true"], .level[aria-pressed="true"] { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
 .theatre:disabled { background: transparent; }
 
 .nation-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
@@ -98,7 +99,12 @@ button.quiet { min-height: 32px; padding: 4px 10px; color: var(--muted); }
 .howto { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
 .howto summary { cursor: pointer; font-weight: 650; }
 .howto ol { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
-.start-action button { width: 100%; max-width: 360px; min-height: 48px; }
+.start-action { display: flex; flex-wrap: wrap; gap: 8px; }
+.start-action button { flex: 1 1 260px; max-width: 360px; min-height: 48px; line-height: 1.25; }
+.start-action button small { display: block; font-size: 0.85rem; font-weight: 400; }
+.start-action p { flex-basis: 100%; font-size: 0.85rem; }
+button.second { background: var(--panel); border-color: #3b5a65; color: var(--text); font-weight: 650; }
+.level-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 
 /* ---------- Game screen ---------- */
 #game { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100vh; height: 100dvh; }
@@ -218,6 +224,11 @@ dialog ul { padding-left: 20px; }
       <div id="nation-list" class="nation-list"></div>
     </section>
 
+    <section aria-labelledby="level-heading">
+      <h2 id="level-heading">Difficulty</h2>
+      <div id="level-list" class="level-list"></div>
+    </section>
+
     <details class="howto">
       <summary>How to play</summary>
       <ol>
@@ -230,7 +241,9 @@ dialog ul { padding-left: 20px; }
     </details>
 
     <div class="start-action">
+      <button type="button" id="carry-on-button" class="primary" hidden></button>
       <button type="button" id="start-button" class="primary"></button>
+      <p id="save-note" class="muted" hidden>Your saved game is replaced when you make your first move.</p>
     </div>
   </div>
 </main>
@@ -247,8 +260,8 @@ dialog ul { padding-left: 20px; }
         <button type="button" id="quit-button" class="quiet">Quit</button>
       </div>
       <div id="quit-confirm" class="quit-confirm" hidden>
-        <span>Abandon this game?</span>
-        <button type="button" id="quit-yes">Abandon</button>
+        <span id="quit-question"></span>
+        <button type="button" id="quit-yes"></button>
         <button type="button" id="quit-no">Keep playing</button>
       </div>
       <ol id="stepper" class="stepper">
@@ -312,8 +325,9 @@ dialog ul { padding-left: 20px; }
 
 <script>
 "use strict";
+/*@@CORE-START*/
 /* ======================================================================
-   DATA: every balance number, nation and map. Tweak the game here.
+   DATA: every balance number, theatre, nation and map. Tweak the game here.
    Modifiers are fractions: 0.25 means +25%.
    ====================================================================== */
 
@@ -333,65 +347,80 @@ const CONFIG = {
   ATTACK_LIMIT: 12           // most units that can join one attack, so big stacks cannot roll over the map
 };
 
-/* Each nation: `mods` are the numbers behind its strengths, `rules` its unique rule,
-   and `ai` the weights that give the computer player its character. */
-const FACTIONS = {
-  britain: {
-    name: "Britain", adjective: "British", colour: "#e4574f",
-    motto: "Outnumbered, never outmanoeuvred",
-    strength: "Withdraw from an attack after the first round. +25% defence, flanking and counter-attack.",
-    catch: "20% less supply, so every unit matters.",
-    mods: {
-      income: 0.8,           // multiplies territory supply
-      startSupply: 0.8,      // multiplies the theatre's starting supply
-      unitCost: 1,           // multiplies CONFIG.UNIT_COST
-      attack: 0,
-      defence: 0.25,
-      flank: 0.25,           // attack bonus when flanking
-      counterAttack: 0.25,   // attack bonus against land taken since this nation's last turn
-      fortStrength: 1,       // multiplies CONFIG.FORT_BONUS
-      moveRange: 1           // friendly steps a reinforcement may travel
-    },
-    rules: { withdraw: true },
-    ai: {
-      minWinChance: 0.55,    // lowest odds it will attack at
-      aggression: 0.6,       // general appetite for attacking
-      chokeValue: 1.3,       // weight on guarding well-connected or exposed territories
-      counterValue: 2,       // extra appetite for retaking land and hitting weak, overextended stacks
-      capitalValue: 1.5,     // extra appetite for enemy capitals
-      spearhead: 0,          // preference for continuing the same line of advance
-      stackBefore: 0,        // units it wants in a stack before attacking
-      fortify: 0.5           // share of interest in forts over units
-    }
-  },
-  germany: {
-    name: "Germany", adjective: "German", colour: "#d9a441",
-    motto: "The plan is the plan",
-    strength: "+25% attack and 20% cheaper units. Reinforcements travel two steps. Momentum adds +10% attack a step, up to three.",
-    catch: "Attacking off the line loses all momentum, and rivals can see the spearhead.",
-    mods: { income: 1, startSupply: 1, unitCost: 0.8, attack: 0.25, defence: 0, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 2 },
-    rules: { momentum: { step: 0.1, max: 3 } },
-    ai: { minWinChance: 0.35, aggression: 2, chokeValue: 0.5, counterValue: 0.5, capitalValue: 1.8, spearhead: 2.5, stackBefore: 0, fortify: 0.05 }
-  },
-  france: {
-    name: "France", adjective: "French", colour: "#5b8def",
-    motto: "Let them come",
-    strength: "Forts are 20% stronger and rise one level each turn you hold the ground.",
-    catch: "New units can't move or attack on the turn they arrive.",
-    mods: { income: 1, startSupply: 1, unitCost: 1, attack: 0, defence: 0, flank: 0.1, counterAttack: 0, fortStrength: 1.2, moveRange: 1 },
-    rules: { selfFortify: true, slowDeploy: true },
-    ai: { minWinChance: 0.8, aggression: 1, chokeValue: 0.9, counterValue: 0.8, capitalValue: 1.4, spearhead: 0.2, stackBefore: 8, fortify: 0.3 }
-  }
+/* How WELL the computer plays. A level never changes the rules, the dice or anyone's resources.
+   `threatSense` is how much of an enemy threat it notices, `passUp` how often it overlooks a good attack,
+   and `lookAhead` has it play out the round ahead before choosing: `choices` moves, `futures` times each. */
+const LEVELS = {
+  easy: { name: "Easy", blurb: "Rivals often miss a good attack and hardly watch for yours.", threatSense: 0.25, passUp: 0.6 },
+  medium: { name: "Medium", blurb: "Rivals take the best move they can see and guard against threats.", threatSense: 1, passUp: 0 },
+  hard: { name: "Hard", blurb: "Rivals play out the round ahead before they strike.", threatSense: 1, passUp: 0,
+    lookAhead: { choices: 4, futures: 8 } }
 };
+const DEFAULT_LEVEL = "medium";
 
-/* x and y place a territory on a 1000 × 700 map. `owner: null` is neutral.
-   Routes are [from, to] by land, or [from, to, "sea"]. */
+/* Everything that belongs to a theatre lives in its one object here, so a new theatre is a new entry.
+   - `nations`, in turn order. `mods` are the numbers behind a nation's strengths, `rules` its unique
+     rule, and `ai` the weights that give the computer player its personality.
+   - `territories` are the regions. x and y place one on a 1000 × 700 map. `owner: null` is neutral.
+   - `routes` say which are neighbours: [from, to] by land, or [from, to, "sea"].
+   - `backdrop` is the map drawing.
+   - `rule` is the theatre's own rule. All its hooks are optional and must depend only on the state:
+     income(state, nationId, amount) returns the new amount, modifiers(state, from, to, attack,
+     defence, add) adds named modifiers, and startTurn(state, events) changes the state as a turn opens. */
 const THEATRES = {
   europe: {
     name: "Europe", locked: false,
     blurb: "Three powers, twelve territories and one very busy Channel.",
-    factions: ["britain", "germany", "france"],
     startSupply: 40,
+    rule: {},
+    nations: {
+      britain: {
+        name: "Britain", adjective: "British", colour: "#e4574f",
+        motto: "Outnumbered, never outmanoeuvred",
+        strength: "Withdraw from an attack after the first round. +25% defence, flanking and counter-attack.",
+        catch: "20% less supply, so every unit matters.",
+        mods: {
+          income: 0.8,           // multiplies territory supply
+          startSupply: 0.8,      // multiplies the theatre's starting supply
+          unitCost: 1,           // multiplies CONFIG.UNIT_COST
+          attack: 0,
+          defence: 0.25,
+          flank: 0.25,           // attack bonus when flanking
+          counterAttack: 0.25,   // attack bonus against land taken since this nation's last turn
+          fortStrength: 1,       // multiplies CONFIG.FORT_BONUS
+          moveRange: 1           // friendly steps a reinforcement may travel
+        },
+        rules: { withdraw: true },
+        ai: {
+          minWinChance: 0.55,    // lowest odds it will attack at
+          aggression: 0.6,       // general appetite for attacking
+          chokeValue: 1.3,       // weight on guarding well-connected or exposed territories
+          counterValue: 2,       // extra appetite for retaking land and hitting weak, overextended stacks
+          capitalValue: 1.5,     // extra appetite for enemy capitals
+          spearhead: 0,          // preference for continuing the same line of advance
+          stackBefore: 0,        // units it wants in a stack before attacking
+          fortify: 0.5           // share of interest in forts over units
+        }
+      },
+      germany: {
+        name: "Germany", adjective: "German", colour: "#d9a441",
+        motto: "The plan is the plan",
+        strength: "+25% attack and 20% cheaper units. Reinforcements travel two steps. Momentum adds +10% attack a step, up to three.",
+        catch: "Attacking off the line loses all momentum, and rivals can see the spearhead.",
+        mods: { income: 1, startSupply: 1, unitCost: 0.8, attack: 0.25, defence: 0, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 2 },
+        rules: { momentum: { step: 0.1, max: 3 } },
+        ai: { minWinChance: 0.35, aggression: 2, chokeValue: 0.5, counterValue: 0.5, capitalValue: 1.8, spearhead: 2.5, stackBefore: 0, fortify: 0.05 }
+      },
+      france: {
+        name: "France", adjective: "French", colour: "#5b8def",
+        motto: "Let them come",
+        strength: "Forts are 20% stronger and rise one level each turn you hold the ground.",
+        catch: "New units can't move or attack on the turn they arrive.",
+        mods: { income: 1, startSupply: 1, unitCost: 1, attack: 0, defence: 0, flank: 0.1, counterAttack: 0, fortStrength: 1.2, moveRange: 1 },
+        rules: { selfFortify: true, slowDeploy: true },
+        ai: { minWinChance: 0.8, aggression: 1, chokeValue: 0.9, counterValue: 0.8, capitalValue: 1.4, spearhead: 0.2, stackBefore: 8, fortify: 0.3 }
+      }
+    },
     territories: {
       scotland:     { name: "Scotland",      x: 300, y: 110, supply: 10, owner: "britain", units: 3 },
       london:       { name: "London",        x: 372, y: 268, supply: 30, owner: "britain", units: 8, capital: true, fort: 2 },
@@ -444,9 +473,11 @@ const Rules = (() => {
   const oddsCache = new Map();
 
   const theatreOf = state => THEATRES[state.theatre];
-  const modsOf = id => FACTIONS[id].mods;
-  const rulesOf = id => FACTIONS[id].rules;
-  const unitCost = id => Math.round(CONFIG.UNIT_COST * modsOf(id).unitCost);
+  const nationOf = (state, id) => theatreOf(state).nations[id];
+  const modsOf = (state, id) => nationOf(state, id).mods;
+  const rulesOf = (state, id) => nationOf(state, id).rules;
+  const ruleOf = state => theatreOf(state).rule || {};
+  const unitCost = (state, id) => Math.round(CONFIG.UNIT_COST * modsOf(state, id).unitCost);
   const owned = (state, id) => Object.keys(state.territories).filter(t => state.territories[t].owner === id);
 
   function neighbours(state, id) {
@@ -473,18 +504,23 @@ const Rules = (() => {
   function income(state, factionId) {
     const places = theatreOf(state).territories;
     const supply = owned(state, factionId).reduce((sum, t) => sum + places[t].supply, 0);
-    return Math.round(supply * modsOf(factionId).income);
+    const amount = Math.round(supply * modsOf(state, factionId).income);
+    const rule = ruleOf(state).income;
+    return rule ? rule(state, factionId, amount) : amount;
   }
 
-  function create(theatreId, playerFactionId, seed) {
+  function create(theatreId, playerFactionId, seed, level = DEFAULT_LEVEL) {
     const theatre = THEATRES[theatreId];
     if (!theatre || theatre.locked) throw new Error('That theatre is not available');
-    const first = theatre.factions.indexOf(playerFactionId);
+    const ids = Object.keys(theatre.nations);
+    const first = ids.indexOf(playerFactionId);
     if (first < 0) throw new Error('That nation is not in this theatre');
+    if (!Object.hasOwn(LEVELS, level)) throw new Error('No such difficulty');
     const state = {
       theatre: theatreId,
+      level,
       round: 1,
-      order: theatre.factions.map((_, i) => theatre.factions[(first + i) % theatre.factions.length]),
+      order: ids.map((_, i) => ids[(first + i) % ids.length]),
       turn: playerFactionId,
       phase: 'supply',
       player: playerFactionId,
@@ -496,9 +532,9 @@ const Rules = (() => {
       battle: null,
       turnCount: 1
     };
-    for (const id of theatre.factions) {
+    for (const id of ids) {
       state.factions[id] = {
-        supply: Math.round(theatre.startSupply * modsOf(id).startSupply),
+        supply: Math.round(theatre.startSupply * theatre.nations[id].mods.startSupply),
         alive: true, momentum: 0, spearhead: null, attackedThisTurn: false,
         // Turn numbers of this turn and the one before: "since my last turn" depends on them.
         turnAt: 0, prevTurnAt: 0
@@ -530,7 +566,7 @@ const Rules = (() => {
       events.push({ type: 'income', faction: id, amount });
     }
     if (faction.prevTurnAt) {
-      if (rulesOf(id).selfFortify) {
+      if (rulesOf(state, id).selfFortify) {
         const grown = owned(state, id).filter(t => {
           const land = state.territories[t];
           return land.takenAt <= faction.prevTurnAt && land.fort < CONFIG.FORT_MAX;
@@ -545,6 +581,7 @@ const Rules = (() => {
     }
     faction.attackedThisTurn = false;
     for (const t of owned(state, id)) state.territories[t].ready = state.territories[t].units;
+    if (ruleOf(state).startTurn) ruleOf(state).startTurn(state, events);
   }
 
   const available = land => Math.max(0, Math.min(land.ready, land.units - 1));
@@ -578,7 +615,7 @@ const Rules = (() => {
     result.attackMax = Math.min(result.max, CONFIG.ATTACK_LIMIT);
     result.attack = neighbours(state, from)
       .filter(n => state.territories[n.id].owner !== state.turn).map(n => n.id);
-    const range = modsOf(state.turn).moveRange;
+    const range = modsOf(state, state.turn).moveRange;
     result.move = Object.keys(state.territories).filter(t =>
       t !== from && state.territories[t].owner === state.turn && pathTo(state, from, t, range));
     return result;
@@ -587,20 +624,20 @@ const Rules = (() => {
   function modifiers(state, from, to) {
     const id = state.territories[from].owner;
     const faction = state.factions[id];
-    const mods = modsOf(id);
+    const mods = modsOf(state, id);
     const target = state.territories[to];
     const defender = target.owner;
     const attack = [];
     const defence = [];
     const add = (list, label, value) => { if (value) list.push({ label, value }); };
 
-    add(attack, `${FACTIONS[id].adjective} attack`, mods.attack);
+    add(attack, `${nationOf(state, id).adjective} attack`, mods.attack);
     const flankers = neighbours(state, to).filter(n => state.territories[n.id].owner === id).length;
     if (flankers >= CONFIG.FLANK_MIN) add(attack, 'Flanking', mods.flank);
     if (defender && target.takenBy === defender && target.takenAt > faction.prevTurnAt) {
       add(attack, 'Counter-attack', mods.counterAttack);
     }
-    const momentum = rulesOf(id).momentum;
+    const momentum = rulesOf(state, id).momentum;
     if (momentum) {
       const level = momentumLevel(state, from, to);
       add(attack, `Momentum ×${level}`, level * momentum.step);
@@ -611,11 +648,12 @@ const Rules = (() => {
       add(attack, 'Escalation', (state.round - CONFIG.ESCALATION_FROM) * CONFIG.ESCALATION_STEP);
     }
 
-    if (defender) add(defence, `${FACTIONS[defender].adjective} defence`, modsOf(defender).defence);
+    if (defender) add(defence, `${nationOf(state, defender).adjective} defence`, modsOf(state, defender).defence);
     if (target.fort) {
-      const strength = defender ? modsOf(defender).fortStrength : 1;
+      const strength = defender ? modsOf(state, defender).fortStrength : 1;
       add(defence, `Fort ${target.fort}`, target.fort * CONFIG.FORT_BONUS * strength);
     }
+    if (ruleOf(state).modifiers) ruleOf(state).modifiers(state, from, to, attack, defence, add);
 
     // Rounding stops float dust such as 1.3499999 changing how hits round.
     const total = list => Math.round(list.reduce((sum, m) => sum + m.value, 1) * 10000) / 10000;
@@ -625,7 +663,7 @@ const Rules = (() => {
   // The momentum an attack along this line would carry.
   function momentumLevel(state, from, to) {
     const id = state.territories[from].owner;
-    const rule = rulesOf(id).momentum;
+    const rule = rulesOf(state, id).momentum;
     const faction = state.factions[id];
     if (!rule || (faction.spearhead !== from && faction.spearhead !== to)) return 0;
     return Math.min(rule.max, faction.momentum + 1);
@@ -706,7 +744,7 @@ const Rules = (() => {
         if (!inSupply) return 'Units can only be raised in the supply phase';
         if (!mine(action.to)) return 'You can only deploy to your own territory';
         if (!whole(action.count)) return 'Choose at least one unit';
-        if (action.count * unitCost(state.turn) > faction.supply) return 'Not enough supply';
+        if (action.count * unitCost(state, state.turn) > faction.supply) return 'Not enough supply';
         return null;
       case 'fortify':
         if (!inSupply) return 'Forts can only be built in the supply phase';
@@ -729,7 +767,7 @@ const Rules = (() => {
         }
         if (action.type === 'move') {
           if (!mine(action.to)) return 'You can only reinforce your own territory';
-          if (!pathTo(state, action.from, action.to, modsOf(state.turn).moveRange)) return 'Too far to move in one go';
+          if (!pathTo(state, action.from, action.to, modsOf(state, state.turn).moveRange)) return 'Too far to move in one go';
           return null;
         }
         if (mine(action.to)) return 'You cannot attack your own territory';
@@ -835,7 +873,7 @@ const Rules = (() => {
     const mods = modifiers(state, from, to);
     const level = momentumLevel(state, from, to);
     const changed = level !== faction.momentum;
-    if (rulesOf(state.turn).momentum) {
+    if (rulesOf(state, state.turn).momentum) {
       faction.momentum = level;
       faction.spearhead = to;
     }
@@ -848,7 +886,7 @@ const Rules = (() => {
     });
     if (changed) events.push({ type: 'momentum', faction: state.turn, level, at: to });
     state.battle = { from, to, count, attackers: count, defender: target.owner, rounds: 0, modifiers: mods };
-    continueBattle(state, events, !!rulesOf(state.turn).withdraw);
+    continueBattle(state, events, !!rulesOf(state, state.turn).withdraw);
   }
 
   function endTurn(state, events) {
@@ -874,9 +912,9 @@ const Rules = (() => {
     switch (action.type) {
       case 'deploy': {
         const land = state.territories[action.to];
-        faction.supply -= action.count * unitCost(id);
+        faction.supply -= action.count * unitCost(state, id);
         land.units += action.count;
-        if (!rulesOf(id).slowDeploy) land.ready += action.count;
+        if (!rulesOf(state, id).slowDeploy) land.ready += action.count;
         events.push({ type: 'deploy', faction: id, to: action.to, count: action.count });
         break;
       }
@@ -892,7 +930,7 @@ const Rules = (() => {
         break;
       case 'move': {
         const { from, to, count } = action;
-        const path = pathTo(state, from, to, modsOf(id).moveRange);
+        const path = pathTo(state, from, to, modsOf(state, id).moveRange);
         state.territories[from].units -= count;
         state.territories[from].ready -= count;
         state.territories[to].units += count;
@@ -913,9 +951,70 @@ const Rules = (() => {
     return events;
   }
 
+  /* ---------- saved games ---------- */
+
+  // A game as text and back again. Both are pure: the browser's storage is the interface's business, and
+  // multiplayer sends the same text. The whole game is in the state, the dice seed included.
+  const SAVE_VERSION = 1;
+
+  const save = state => JSON.stringify({ version: SAVE_VERSION, state });
+
+  // The state a save holds, or null if it is damaged or from another version. Never throws.
+  function load(text) {
+    try {
+      const data = JSON.parse(text);
+      if (data.version !== SAVE_VERSION) return null;
+      return sound(data.state) ? data.state : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Is everything the rules, the AI and the screen rely on present and of the right kind?
+  function sound(state) {
+    if (!state || !Object.hasOwn(THEATRES, state.theatre) || THEATRES[state.theatre].locked) return false;
+    const theatre = THEATRES[state.theatre];
+    const nations = Object.keys(theatre.nations);
+    const lands = Object.keys(theatre.territories);
+    const nation = id => nations.includes(id);
+    const nationOrNone = id => id === null || nation(id);
+    const land = id => lands.includes(id);
+    const whole = (n, min = 0, max = Number.MAX_SAFE_INTEGER) => Number.isInteger(n) && n >= min && n <= max;
+    const flag = v => v === true || v === false;
+    const sameKeys = (object, keys) => !!object && Object.keys(object).join() === keys.join();
+    const list = v => Array.isArray(v) && v.every(m => m && typeof m.label === 'string' && Number.isFinite(m.value));
+
+    if (!Object.hasOwn(LEVELS, state.level) || !whole(state.round, 1) || !whole(state.turnCount, 1)) return false;
+    if (!Number.isInteger(state.seed) || !nation(state.player) || !nation(state.turn)) return false;
+    if (state.phase !== 'supply' && state.phase !== 'manoeuvre') return false;
+    if (!flag(state.over) || !nationOrNone(state.winner)) return false;
+    if (!Array.isArray(state.order) || [...state.order].sort().join() !== [...nations].sort().join()) return false;
+    // The order of the keys matters: the AI breaks ties by it.
+    if (!sameKeys(state.factions, nations) || !sameKeys(state.territories, lands)) return false;
+    const factionsSound = nations.every(id => {
+      const f = state.factions[id];
+      return !!f && Number.isFinite(f.supply) && f.supply >= 0 && flag(f.alive) && flag(f.attackedThisTurn)
+        && whole(f.momentum) && (f.spearhead === null || land(f.spearhead))
+        && whole(f.turnAt) && whole(f.prevTurnAt);
+    });
+    const landsSound = lands.every(id => {
+      const t = state.territories[id];
+      return !!t && nationOrNone(t.owner) && whole(t.units) && whole(t.ready) && whole(t.fort, 0, CONFIG.FORT_MAX)
+        && nationOrNone(t.takenBy) && nationOrNone(t.takenFrom) && whole(t.takenAt);
+    });
+    if (!factionsSound || !landsSound || !state.factions[state.turn].alive) return false;
+    const b = state.battle;
+    if (b === null) return true;
+    return !!b && land(b.from) && land(b.to) && state.territories[b.from].owner === state.turn
+      && state.territories[b.to].owner === b.defender && b.defender !== state.turn
+      && whole(b.count, 1) && whole(b.attackers, 1) && whole(b.rounds, 1, CONFIG.COMBAT_ROUNDS - 1)
+      && !!b.modifiers && list(b.modifiers.attack) && list(b.modifiers.defence)
+      && Number.isFinite(b.modifiers.attackTotal) && Number.isFinite(b.modifiers.defenceTotal);
+  }
+
   return {
     create, neighbours, capitals, unitCost, income, check, apply, targets, modifiers,
-    forecast, forecastBattle, odds, hits
+    forecast, forecastBattle, odds, hits, save, load
   };
 })();
 
@@ -925,6 +1024,7 @@ const Rules = (() => {
    ====================================================================== */
 
 const AI = (() => {
+  const nationOf = (state, id) => THEATRES[state.theatre].nations[id];
   const landOf = (state, id) => state.territories[id];
   const placeOf = (state, id) => THEATRES[state.theatre].territories[id];
   const ownedBy = (state, f) => Object.keys(state.territories).filter(t => state.territories[t].owner === f);
@@ -938,6 +1038,16 @@ const AI = (() => {
     for (const c of from + to) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
     h ^= h >>> 15;
     return 1 + ((h >>> 0) / 4294967296 * 2 - 1) * CONFIG.AI_VARIETY;
+  }
+
+  // Whether an easy opponent fails to see this attack. Drawn from the state, like mood.
+  function overlooks(state, from, to) {
+    const { passUp } = LEVELS[state.level];
+    if (!passUp) return false;
+    let h = Math.imul(state.seed ^ 0x5bd1e995, 0x01000193) ^ state.turnCount;
+    for (const c of to + from) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
+    h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+    return ((h ^ (h >>> 13)) >>> 0) / 4294967296 < passUp;
   }
 
   // The strongest rival by income and army, so that everyone leans against a runaway.
@@ -961,35 +1071,35 @@ const AI = (() => {
     for (const n of Rules.neighbours(state, id)) {
       const owner = landOf(state, n.id).owner;
       if (!owner || owner === me || n.id === ignore) continue;
-      const mods = FACTIONS[owner].mods;
+      const mods = nationOf(state, owner).mods;
       const faction = state.factions[owner];
-      const momentum = FACTIONS[owner].rules.momentum;
+      const momentum = nationOf(state, owner).rules.momentum;
       let strength = 1 + mods.attack + (n.sea ? CONFIG.SEA_ATTACK : 0);
       if (momentum && (faction.spearhead === n.id || faction.spearhead === id)) {
         strength += momentum.step * Math.min(momentum.max, faction.momentum + 1);
       }
-      if (!FACTIONS[owner].rules.slowDeploy && raised[owner] === undefined) {
+      if (!nationOf(state, owner).rules.slowDeploy && raised[owner] === undefined) {
         const supply = faction.supply + Rules.income(state, owner);
-        raised[owner] = Math.floor(supply / Rules.unitCost(owner)) * 0.7;
+        raised[owner] = Math.floor(supply / Rules.unitCost(state, owner)) * 0.7;
       }
       const reinforced = raised[owner] || 0;
       if (reinforced) raised[owner] = 0;
       forces.push((landOf(state, n.id).units - 1 + reinforced) * strength);
     }
     forces.sort((a, b) => b - a);
-    return forces.reduce((sum, f, i) => sum + (i ? f * 0.4 : f), 0);
+    return forces.reduce((sum, f, i) => sum + (i ? f * 0.4 : f), 0) * LEVELS[state.level].threatSense;
   }
 
   function defenceOf(state, id, me) {
     const land = landOf(state, id);
-    const mods = FACTIONS[me].mods;
+    const mods = nationOf(state, me).mods;
     return 1 + mods.defence + land.fort * CONFIG.FORT_BONUS * mods.fortStrength;
   }
 
   // How much a territory is worth holding: supply, capitals and crossroads.
   function holdValue(state, id, me) {
     const place = placeOf(state, id);
-    const weights = FACTIONS[me].ai;
+    const weights = nationOf(state, me).ai;
     const exposed = Rules.neighbours(state, id).filter(n => landOf(state, n.id).owner !== me).length;
     let value = place.supply / 10 + 1 + weights.chokeValue * exposed * 0.35;
     const capital = Rules.capitals(state).find(c => c.id === id);
@@ -1003,7 +1113,7 @@ const AI = (() => {
     && Rules.capitals(state).some(c => c.id === id && c.home !== faction);
 
   function prize(state, from, to, me, leader) {
-    const weights = FACTIONS[me].ai;
+    const weights = nationOf(state, me).ai;
     const target = landOf(state, to);
     const place = placeOf(state, to);
     let value = place.supply / 10 + 2;
@@ -1033,7 +1143,7 @@ const AI = (() => {
 
   // Patience runs out late in the game, so that nobody waits for ever.
   function threshold(state, me, from, to) {
-    const weights = FACTIONS[me].ai;
+    const weights = nationOf(state, me).ai;
     let need = weights.minWinChance;
     const target = landOf(state, to);
     if (target.owner && target.takenAt > state.factions[me].prevTurnAt) need -= 0.04 * weights.counterValue;
@@ -1044,9 +1154,10 @@ const AI = (() => {
     return clamp(need, 0.35, 0.95);
   }
 
-  function bestAttack(state, me, leader) {
-    const weights = FACTIONS[me].ai;
-    let best = null;
+  // Every attack worth making, with the score the AI gives it.
+  function attacks(state, me, leader) {
+    const weights = nationOf(state, me).ai;
+    const found = [];
     for (const from of ownedBy(state, me)) {
       const { attack, attackMax: max } = Rules.targets(state, from);
       if (!attack.length) continue;
@@ -1080,23 +1191,24 @@ const AI = (() => {
           const homeRisk = clamp((homeThreat - homeGuard) / (homeThreat + 1), 0, 1);
           score -= homeRisk * holdValue(state, from, me) * weights.chokeValue * (isCapital(state, from) ? 1.5 : 0.6);
           const newThreat = threat(state, to, me);
-          const newRisk = clamp((newThreat - o.attackersLeft * (1 + FACTIONS[me].mods.defence)) / (newThreat + 1), 0, 1);
+          const newRisk = clamp((newThreat - o.attackersLeft * (1 + nationOf(state, me).mods.defence)) / (newThreat + 1), 0, 1);
           score -= newRisk * o.win * weights.chokeValue * 1.2;
 
           score *= mood(state, from, to);
           if (decisive) score = 100 + o.win;
-          if (score > 0.6 && (!best || score > best.score)) {
-            best = { score, action: { type: 'attack', from, to, count } };
+          if (score > 0.6 && (decisive || !overlooks(state, from, to))) {
+            found.push({ score, action: { type: 'attack', from, to, count } });
           }
         }
       }
     }
-    return best && best.action;
+    // The sort is stable, so equal scores keep the order they were found in.
+    return found.sort((a, b) => b.score - a.score);
   }
 
   // Where the next blow is being prepared: the territory and how promising it is.
   function stagingPoint(state, me, leader, extra) {
-    const weights = FACTIONS[me].ai;
+    const weights = nationOf(state, me).ai;
     let best = null;
     for (const from of ownedBy(state, me)) {
       for (const n of Rules.neighbours(state, from)) {
@@ -1134,14 +1246,14 @@ const AI = (() => {
   }
 
   function fortAction(state, me) {
-    const weights = FACTIONS[me].ai;
+    const weights = nationOf(state, me).ai;
     if (state.factions[me].supply < CONFIG.FORT_COST) return null;
     let best = null;
     for (const id of ownedBy(state, me)) {
       if (!threat(state, id, me)) continue;
       const value = holdValue(state, id, me);
       // Nations whose forts grow by themselves rarely pay for them.
-      const appetite = weights.fortify * (FACTIONS[me].rules.selfFortify ? 0.5 : 1);
+      const appetite = weights.fortify * (nationOf(state, me).rules.selfFortify ? 0.5 : 1);
       const wanted = Math.min(CONFIG.FORT_MAX, Math.floor(appetite * value / 3.2));
       if (landOf(state, id).fort >= wanted || landOf(state, id).units < 2) continue;
       if (!best || value > best.value) best = { id, value };
@@ -1152,9 +1264,9 @@ const AI = (() => {
   function supplyAction(state, me, leader) {
     const fort = fortAction(state, me);
     if (fort) return fort;
-    const affordable = Math.floor(state.factions[me].supply / Rules.unitCost(me));
+    const affordable = Math.floor(state.factions[me].supply / Rules.unitCost(state, me));
     if (affordable < 1) return { type: 'endSupply' };
-    const weights = FACTIONS[me].ai;
+    const weights = nationOf(state, me).ai;
     const weak = weakPoint(state, me);
     const capital = weak && Rules.capitals(state).some(c => c.id === weak.id && c.home === me);
     // Cautious nations plug gaps first; bold ones only rescue the capital or a few units' worth.
@@ -1214,7 +1326,7 @@ const AI = (() => {
   }
 
   function battleChoice(state, me) {
-    const weights = FACTIONS[me].ai;
+    const weights = nationOf(state, me).ai;
     const o = Rules.forecastBattle(state);
     const capital = Rules.capitals(state).some(c => c.id === state.battle.to);
     const need = weights.minWinChance * (capital ? 0.45 : 0.65) - (state.round > CONFIG.ESCALATION_FROM ? 0.1 : 0);
@@ -1222,17 +1334,85 @@ const AI = (() => {
     return { type: 'battle', choice: o.win >= need && !bleeding ? 'press' : 'withdraw' };
   }
 
-  function nextAction(state) {
+  // The best move the scorer can see without looking ahead.
+  function firstThought(state) {
     const me = state.turn;
     if (state.battle) return battleChoice(state, me);
     const leader = leaderOf(state, me);
     if (state.phase === 'supply') return supplyAction(state, me, leader);
     // Every attack and move spends ready units, so a turn cannot run for ever.
-    return bestAttack(state, me, leader) || moveAction(state, me, leader) || { type: 'endTurn' };
+    const best = attacks(state, me, leader)[0];
+    return best ? best.action : moveAction(state, me, leader) || { type: 'endTurn' };
+  }
+
+  /* ---------- looking ahead ---------- */
+  const PATIENCE = 8; // round after which holding back starts to look worse
+
+  // How good a position is for one nation, set against its strongest rival.
+  function standing(state, me) {
+    if (state.over) return state.winner === me ? 1000 : -1000;
+    if (!state.factions[me].alive) return -1000;
+    const capitals = Rules.capitals(state);
+    const units = f => ownedBy(state, f).reduce((sum, t) => sum + landOf(state, t).units, 0);
+    const held = f => capitals.filter(c => c.home !== f && landOf(state, c.id).owner === f).length;
+    const lost = f => capitals.filter(c => c.home === f && landOf(state, c.id).owner !== f).length;
+    // Income counts for more than the army it has bought so far, and a foreign capital for most of all.
+    const strength = f => units(f) / 2 + Rules.income(state, f) / 3 + state.factions[f].supply / 40
+      + held(f) * 25 - lost(f) * 15;
+    const rivals = state.order.filter(f => f !== me && state.factions[f].alive).map(strength);
+    return strength(me) - Math.max(0, ...rivals);
+  }
+
+  // Plays a copy of the game on from a move until this nation's next turn. The copy is given other dice:
+  // looking ahead must never mean knowing what will actually be rolled.
+  function future(state, action, n) {
+    const me = state.turn;
+    const copy = JSON.parse(JSON.stringify(state));
+    copy.level = DEFAULT_LEVEL;
+    copy.seed = Math.imul(state.seed ^ 0x2545F491, 0x9E3779B1) + Math.imul(n + 1, 0x6C078965) | 0;
+    Rules.apply(copy, action);
+    let left = false;
+    for (let step = 0; step < 300 && !copy.over && copy.factions[me].alive; step++) {
+      if (copy.turn !== me) left = true;
+      else if (left) break;
+      Rules.apply(copy, firstThought(copy));
+    }
+    return standing(copy, me);
+  }
+
+  // The candidate that comes out best across the same set of imagined dice.
+  function lookAhead(state, candidates) {
+    const { futures } = LEVELS[state.level].lookAhead;
+    let best = null, bestValue = -Infinity;
+    for (const action of candidates) {
+      // Careful players can wait for ever, so the longer the war, the more an attack is worth for its own sake.
+      const commits = action.type === 'attack' || action.choice === 'press';
+      let value = commits ? futures * Math.max(0, state.round - PATIENCE) : 0;
+      for (let n = 0; n < futures; n++) value += future(state, action, n);
+      if (value > bestValue) { best = action; bestValue = value; }
+    }
+    return best;
+  }
+
+  // Everything depends only on the state, so every browser and every reload chooses the same.
+  function nextAction(state) {
+    if (!LEVELS[state.level].lookAhead) return firstThought(state);
+    const me = state.turn;
+    if (state.battle) return lookAhead(state, ['press', 'withdraw'].map(choice => ({ type: 'battle', choice })));
+    if (state.phase === 'supply') return firstThought(state);
+    const found = attacks(state, me, leaderOf(state, me));
+    if (!found.length) return firstThought(state);
+    if (found[0].score >= 100) return found[0].action; // it ends the war
+    const candidates = found.slice(0, LEVELS[state.level].lookAhead.choices).map(c => c.action);
+    // Holding back is a choice too.
+    candidates.push(moveAction(state, me, leaderOf(state, me)) || { type: 'endTurn' });
+    return lookAhead(state, candidates);
   }
 
   return { nextAction };
 })();
+
+/*@@CORE-END*/
 
 /* ======================================================================
    MAP: the SVG operations-room table. Draws state; never changes it.
@@ -1288,7 +1468,8 @@ const WarMap = (() => {
     return node;
   }
 
-  const colourOf = (faction) => (FACTIONS[faction] ? FACTIONS[faction].colour : NEUTRAL);
+  const nationOf = (id) => theatre.nations[id];
+  const colourOf = (faction) => (faction && nationOf(faction) ? nationOf(faction).colour : NEUTRAL);
   const point = (id) => theatre.territories[id];
   const radiusOf = (id) => (point(id).capital ? 31 : 26) * size.counter;
 
@@ -1304,7 +1485,7 @@ const WarMap = (() => {
 
   // A shape and an initial, so nations can be told apart without colour.
   function badge(parent, faction) {
-    const index = theatre.factions.indexOf(faction);
+    const index = Object.keys(theatre.nations).indexOf(faction);
     const shapes = [
       'M-10 -10H10V10H-10Z',
       'M0 -13L13 0L0 13L-13 0Z',
@@ -1315,7 +1496,7 @@ const WarMap = (() => {
     const triangle = index % shapes.length === 2;
     el('path', { d: shapes[index % shapes.length], fill: '#0d1b20', stroke: colourOf(faction), 'stroke-width': 2.5,
       'stroke-linejoin': 'round' }, parent);
-    text(parent, FACTIONS[faction].name.charAt(0), { y: triangle ? 7 : 4.5, 'text-anchor': 'middle',
+    text(parent, nationOf(faction).name.charAt(0), { y: triangle ? 7 : 4.5, 'text-anchor': 'middle',
       'font-size': triangle ? 11 : 13, 'font-weight': 800, fill: '#eef5f2' });
   }
 
@@ -1514,13 +1695,13 @@ const WarMap = (() => {
   }
 
   function describe(place, land, state, marks, spearheads) {
-    const nation = land.owner === null ? 'neutral' : FACTIONS[land.owner].adjective;
+    const nation = land.owner === null ? 'neutral' : nationOf(land.owner).adjective;
     const parts = [place.name, place.capital ? `${nation} capital` : nation,
       `${land.units} ${land.units === 1 ? 'unit' : 'units'}`];
     if (land.fort) parts.push(`fort ${land.fort}`);
     parts.push(`supply ${place.supply}`);
     if (state && land.owner === state.turn && land.ready < land.units) parts.push(`${land.ready} ready`);
-    for (const f of spearheads) parts.push(`${FACTIONS[f].adjective} spearhead, momentum ${state.factions[f].momentum}`);
+    for (const f of spearheads) parts.push(`${nationOf(f).adjective} spearhead, momentum ${state.factions[f].momentum}`);
     if (marks.selected) parts.push('selected');
     if (marks.attack) parts.push('can attack');
     if (marks.move) parts.push('can move here');
@@ -1729,8 +1910,8 @@ const WarMap = (() => {
         return event.level > 0 ? floatText(event.at, `Momentum »${event.level}`, colourOf(event.faction), 500, 24)
           : Promise.resolve();
       case 'eliminated':
-        return banner(`${FACTIONS[event.faction].name} is knocked out`, colourOf(event.faction));
-      case 'victory': return banner(`${FACTIONS[event.faction].name} is victorious`, colourOf(event.faction));
+        return banner(`${nationOf(event.faction).name} is knocked out`, colourOf(event.faction));
+      case 'victory': return banner(`${nationOf(event.faction).name} is victorious`, colourOf(event.faction));
       case 'turn':
         arrowLayer.textContent = '';
         return Promise.resolve();
@@ -1752,6 +1933,8 @@ const WarMap = (() => {
   // Rate of play, as WarMap.speed reads it; 0 skips animation altogether.
   const SPEEDS = { normal: 1, fast: 2.5, instant: 0 };
   const SPEED_KEY = 'theatre-command-speed';
+  const SAVE_KEY = 'tactical-command-save';
+  const LEVEL_KEY = 'tactical-command-level';
   const AI_PAUSE = 450;
   const LOG_CAP = 60;
   const narrow = window.matchMedia('(max-width: 899px)');
@@ -1759,12 +1942,14 @@ const WarMap = (() => {
   const CAPITAL_GUARD = 4; // fewer units than this left in a capital earns a warning
   let state = null;
   let theatreId = Object.keys(THEATRES).find((id) => !THEATRES[id].locked);
-  let nationId = THEATRES[theatreId].factions[0];
+  let nationId = Object.keys(THEATRES[theatreId].nations)[0];
   let selected = null;
   let target = null;
   let count = 1;
   let busy = false;
   let speed = 'normal';
+  let level = DEFAULT_LEVEL;
+  let kept = false;        // whether the game in play is safely in storage
   // Bumped whenever a game starts or is abandoned, so stale async loops stop.
   let run = 0;
   let battle = null;       // what the log and withdraw card need to know about the attack in progress
@@ -1778,8 +1963,8 @@ const WarMap = (() => {
     node.append(...children.filter((child) => child !== null && child !== undefined && child !== ''));
     return node;
   }
-  const nation = (id) => FACTIONS[id];
   const theatre = () => THEATRES[theatreId];
+  const nation = (id) => theatre().nations[id];
   const placeName = (id) => theatre().territories[id].name;
   const num = (value) => String(Math.round(value * 100) / 100);
   const signed = (fraction, what) => `${fraction < 0 ? '−' : '+'}${Math.abs(Math.round(fraction * 100))}%${what ? ` ${what}` : ''}`;
@@ -1797,6 +1982,30 @@ const WarMap = (() => {
     const node = el('span', { className: 'who', textContent: text || (id ? nation(id).name : 'Neutral') });
     if (id) node.style.color = `color-mix(in srgb, ${nation(id).colour} 70%, white)`;
     return node;
+  }
+
+  /* ---------- Storage ---------- */
+  // Storage can be missing or full, for example for a file opened in a private window.
+  // The game then plays on; it just forgets.
+  function read(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+  }
+  function write(key, value) {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  const savedGame = () => {
+    const game = Rules.load(read(SAVE_KEY));
+    return game && !game.over && game.factions[game.player].alive ? game : null;
+  };
+  // A finished game is not worth coming back to.
+  function keep() {
+    kept = write(SAVE_KEY, ended() ? null : Rules.save(state)) && !ended();
   }
 
   /* ---------- Start screen ---------- */
@@ -1821,13 +2030,13 @@ const WarMap = (() => {
       button.setAttribute('aria-pressed', String(id === theatreId));
       button.addEventListener('click', () => {
         theatreId = id;
-        if (!data.factions.includes(nationId)) nationId = data.factions[0];
+        if (!data.nations[nationId]) nationId = Object.keys(data.nations)[0];
         renderStart();
       });
       return button;
     }));
 
-    $('nation-list').replaceChildren(...theatre().factions.map((id) => {
+    $('nation-list').replaceChildren(...Object.keys(theatre().nations).map((id) => {
       const f = nation(id);
       const button = el('button', { type: 'button', className: 'nation' },
         el('span', { className: 'nation-name' }, swatch(id), f.name),
@@ -1840,11 +2049,39 @@ const WarMap = (() => {
         nationId = id;
         // Update in place: rebuilding the cards would drop keyboard focus.
         for (const other of $('nation-list').children) other.setAttribute('aria-pressed', String(other === button));
-        $('start-button').textContent = `Start as ${f.name}`;
+        renderStartButtons();
       });
       return button;
     }));
-    $('start-button').textContent = `Start as ${nation(nationId).name}`;
+    $('level-list').replaceChildren(...Object.entries(LEVELS).map(([id, data]) => {
+      const button = el('button', { type: 'button', className: 'level' },
+        el('span', { className: 'term', textContent: data.name }),
+        el('small', { textContent: data.blurb }));
+      button.setAttribute('aria-pressed', String(id === level));
+      button.addEventListener('click', () => {
+        level = id;
+        write(LEVEL_KEY, level);
+        for (const other of $('level-list').children) other.setAttribute('aria-pressed', String(other === button));
+      });
+      return button;
+    }));
+    renderStartButtons();
+  }
+
+  function renderStartButtons() {
+    const game = savedGame();
+    const carryOn = $('carry-on-button');
+    carryOn.hidden = !game;
+    $('save-note').hidden = !game;
+    if (game) {
+      const where = THEATRES[game.theatre];
+      carryOn.replaceChildren('Carry on', el('small', {
+        textContent: `${where.nations[game.player].name}, ${where.name}, round ${game.round}, ${LEVELS[game.level].name}`
+      }));
+    }
+    // With a game to go back to, a new one is the second choice.
+    $('start-button').className = game ? 'second' : 'primary';
+    $('start-button').textContent = `${game ? 'New game' : 'Start'} as ${nation(nationId).name}`;
   }
 
   function showStart() {
@@ -1860,6 +2097,23 @@ const WarMap = (() => {
   }
 
   function startGame() {
+    const seed = Math.floor(Math.random() * 2147483647);
+    open(Rules.create(theatreId, nationId, seed, level));
+  }
+
+  function carryOn() {
+    const game = savedGame();
+    // Another tab may have finished or replaced it since this screen was drawn.
+    if (!game) return renderStartButtons();
+    // "Play again" after this game should mean the same nation at the same level.
+    theatreId = game.theatre;
+    nationId = game.player;
+    level = game.level;
+    open(game, true);
+  }
+
+  // Puts a game, new or saved, on the screen.
+  function open(game, carried) {
     run++;
     busy = false;
     selected = target = battle = battleEntry = lastDeploy = null;
@@ -1867,17 +2121,25 @@ const WarMap = (() => {
     $('log').replaceChildren();
     $('announce').textContent = '';
     $('quit-confirm').hidden = true;
-    state = Rules.create(theatreId, nationId, Math.floor(Math.random() * 2147483647));
+    state = game;
+    kept = !!carried;
     $('start').hidden = true;
     $('game').hidden = false;
     // Mounted afresh each game so that no arrow or effect carries over from the last one.
     WarMap.mount($('map'), theatreId, { onSelect });
     WarMap.speed = SPEEDS[speed];
-    addEntry(el('p', { className: 'turn-mark', textContent: `Round ${state.round}. ` }, who(nationId), ' to move.'));
+    // A game saved in the middle of a fight needs the fight's details again.
+    if (state.battle) {
+      const b = state.battle;
+      battle = { from: b.from, to: b.to, attackers: b.attackers, defenders: state.territories[b.to].units };
+    }
+    addEntry(el('p', { className: 'turn-mark', textContent: `${carried ? 'Carried on. ' : ''}Round ${state.round}. ` },
+      who(state.turn), ' to move.'));
     render();
     window.scrollTo(0, 0);
     $('turn-title').focus({ preventScroll: true });
     if (state.turn !== state.player) runRivals(run);
+    else if (state.battle) focusKeyed('withdraw');
   }
 
   /* ---------- Battle log ---------- */
@@ -1992,6 +2254,8 @@ const WarMap = (() => {
   // Animate before redrawing: apply() has already changed the state, and an early redraw would give away the result.
   async function perform(action, token) {
     const events = Rules.apply(state, action);
+    // Saved before the animation, so that closing the page during it loses nothing.
+    keep();
     for (const event of events) {
       logEvent(event);
       await WarMap.play(event);
@@ -2129,7 +2393,7 @@ const WarMap = (() => {
 
   function renderSupplyActions() {
     if (!selected || state.territories[selected].owner !== state.player) return [];
-    const cost = Rules.unitCost(state.player);
+    const cost = Rules.unitCost(state, state.player);
     const max = Math.max(1, Math.floor(state.factions[state.player].supply / cost + 1e-9));
     const reasons = new Set();
     const option = (key, label, action, price) => {
@@ -2236,7 +2500,7 @@ const WarMap = (() => {
 
   function renderStandings() {
     const capitals = Rules.capitals(state);
-    $('standings').replaceChildren(...theatre().factions.map((id) => {
+    $('standings').replaceChildren(...Object.keys(theatre().nations).map((id) => {
       const lands = Object.values(state.territories).filter((t) => t.owner === id);
       const rule = nation(id).rules.momentum;
       const f = state.factions[id];
@@ -2256,7 +2520,7 @@ const WarMap = (() => {
     const view = { selected, attack: [], move: [], deploy: [] };
     if (canAct() && !state.battle) {
       if (state.phase === 'supply') {
-        if (state.factions[state.player].supply + 1e-9 >= Rules.unitCost(state.player)) {
+        if (state.factions[state.player].supply + 1e-9 >= Rules.unitCost(state, state.player)) {
           view.deploy = Object.keys(state.territories).filter((id) => state.territories[id].owner === state.player);
         }
       } else if (selected && state.territories[selected].owner === state.player) {
@@ -2320,16 +2584,19 @@ const WarMap = (() => {
     speed = Object.hasOwn(SPEEDS, value) ? value : 'normal';
     $('speed').value = speed;
     WarMap.speed = SPEEDS[speed];
-    // Storage can be unavailable, for example for a file opened in a private window.
-    try { localStorage.setItem(SPEED_KEY, speed); } catch { /* the choice just is not remembered */ }
+    write(SPEED_KEY, speed);
   }
 
   $('start-button').addEventListener('click', startGame);
+  $('carry-on-button').addEventListener('click', carryOn);
   $('phase-button').addEventListener('click', phaseStep);
   $('again-button').addEventListener('click', startGame);
   $('change-button').addEventListener('click', showStart);
   $('speed').addEventListener('change', () => setSpeed($('speed').value));
   $('quit-button').addEventListener('click', () => {
+    const leaving = kept && !ended();
+    $('quit-question').textContent = leaving ? 'Leave this game? It is saved for later.' : 'Abandon this game?';
+    $('quit-yes').textContent = leaving ? 'Leave' : 'Abandon';
     $('quit-confirm').hidden = false;
     $('quit-no').focus();
   });
@@ -2355,9 +2622,9 @@ const WarMap = (() => {
     }
   });
 
-  let saved = null;
-  try { saved = localStorage.getItem(SPEED_KEY); } catch { /* fall back to normal speed */ }
-  setSpeed(saved);
+  setSpeed(read(SPEED_KEY));
+  const remembered = read(LEVEL_KEY);
+  if (Object.hasOwn(LEVELS, remembered)) level = remembered;
   renderStart();
 })();
 
