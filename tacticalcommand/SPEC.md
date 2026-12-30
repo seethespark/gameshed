@@ -133,8 +133,8 @@ The AI counts Bubastis as worth more to take and to keep, sails from it, and gua
 | Nation | Strength | Catch |
 |---|---|---|
 | **Egypt** | +10% defence. Reinforcements travel two steps | −10% attack, units 10% dearer, 5% less supply, less to start with |
-| **Babylon** | +15% supply, +10% defence. Stronger forts that grow by themselves | Units 5% dearer, less to start with |
-| **Persia** | +20% attack and flanking, cheaper units, two steps, and can withdraw after one round | 15% less supply |
+| **Babylon** | +15% supply, +5% attack, +10% defence. Stronger forts that grow by themselves | Units 5% dearer, less to start with |
+| **Persia** | +20% attack and flanking, +10% defence, cheaper units, two steps, and can withdraw after one round | 15% less supply |
 
 ## 12. Central Africa
 
@@ -146,9 +146,9 @@ The AI moves along rivers, counts the crossing penalty in its own odds, and coun
 
 | Nation | Strength | Catch |
 |---|---|---|
-| **Kongo** | +15% supply, +15% attack, +20% defence | Starts with 20% less supply |
-| **Luba** | +35% counter-attack, +25% defence, can withdraw after one round | Units 5% dearer |
-| **Lunda** | Units 15% cheaper, +20% defence, momentum (§4) | 15% less supply, and momentum is lost off the line |
+| **Kongo** | +15% supply, +15% attack, +20% defence, units 5% cheaper | Starts with 20% less supply |
+| **Luba** | +35% counter-attack, +25% defence, +10% attack, +5% supply, can withdraw after one round | Units 5% dearer |
+| **Lunda** | Units 15% cheaper, +5% attack, +20% defence, momentum (§4) | 15% less supply, and momentum is lost off the line |
 
 ## 13. Measured
 
