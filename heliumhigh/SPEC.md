@@ -193,12 +193,15 @@ enough that losing one hardly matters.
 - 720 wide for both, as in today's sky. The scroll speed belongs to the sky: nobody's steering or wind changes it.
 - More balloons than when flying alone, but not twice as many. There is never quite enough for two.
 - After a while balloons get rarer, and at last stop, so that a round ends.
-- No rescue balloons. A hawk or a storm cloud picks one of the two. Everybody can be hit by everything.
+- A rescue balloon still comes for whoever is running low, until balloons start to get rarer.
+- Helium leaks a little more slowly, and burps are cheaper. A hawk or a storm cloud picks one of the two. Everybody can be hit by everything.
 - A gust pushes, and saves or wastes helium, only for whoever is in it.
 - Each flyer has their own helium, heat and knocks. The two pass through each other.
+- The cow and the hedgehog are tuned a little differently here, so that neither wins too often.
 
 **A shove.** A burp does all it does alone, and also pushes a rival who is close (within the burper's blast
-range) away from the burper. It costs no more than the usual burp. It takes no helium from the one shoved.
+range) away from the burper. A burp costs less here than alone, and a shove takes no helium from
+the one shoved.
 - After a shove you cannot be shoved again for a few seconds, so nobody can be juggled.
 - A shove never pushes into a wall, the ground or the heat at the top, if you are already near it. So nobody can
   be held against an edge.

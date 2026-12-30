@@ -142,3 +142,6 @@ jobs:
       - name: Full balance run
         if: steps.changed.outputs.run == 'yes'
         run: node heliumhigh/test/flybot.js
+      - name: Two in one sky
+        if: steps.changed.outputs.run == 'yes'
+        run: node heliumhigh/test/duelbot.js

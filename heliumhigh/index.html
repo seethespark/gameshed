@@ -191,8 +191,8 @@ const CONFIG = {
     ROUNDS_MOST: 5,            // rounds, draws included.
     FULL_AT: 2200,             // m. Raising: a gentler ramp.
     SCROLL: 1,                 // multiplier on the usual scroll speed. Raising: less reaction time.
-    GAP: 0.7,                  // multiplier on the space between balloon patterns. Raising: fiercer contest.
-    THIN_FROM: 75,             // s. Raising: balloons stay plentiful for longer.
+    GAP: 0.55,                 // multiplier on the space between balloon patterns. Raising: fiercer contest.
+    THIN_FROM: 90,             // s. Raising: balloons stay plentiful for longer.
     THIN_OVER: 60,             // s for the space between patterns to double after that. Raising: longer rounds.
     NO_MORE_FROM: 160,         // s. No balloons after this, so a round ends.
     START_X_FRACTION: 0.32,    // fraction of width, both flyers.
@@ -204,8 +204,18 @@ const CONFIG = {
     SHOVE_SPEED: 520,          // px/s sideways. Raising: shoves carry further.
     SHOVE_LIFT: 240,           // px/s up or down. Raising: as above, vertically.
     SHOVE_SHIELD: 2.5,         // s before the same flyer can be shoved again. Raising: less shoving.
-    SHOVE_EDGE: 120,           // px. A shove never pushes towards an edge closer than this.
-    TUNE: {}                   // per flyer, on top of its own numbers, only in a shared sky.
+    SHOVE_EDGE: 200,           // px. A shove never pushes towards an edge closer than this.
+    // Numbers in PLAYER that are different for everybody in a shared sky: burping is what the contest
+    // is made of, so it costs less, and there is less to go round, so helium lasts longer.
+    ALL: { BURP_COST: 0.08, LEAK: { start: 0.027, end: 0.037 } },
+    MERCY_BELOW: 0.45,         // helium. A rescue balloon comes below this, until balloons thin.
+    MERCY_COOLDOWN: 4,         // s between rescues for one flyer.
+    // And per flyer, on top of its own numbers: bursts and size count for more against a rival, so
+    // without these the cow wins too often and the hedgehog too seldom. Proved by test/duelbot.js.
+    TUNE: {
+      cow: { BLAST_RANGE: 92, LEAK_SCALE: 1.03, HEAT_SCALE: 0.85 },
+      hedgehog: { LEAK_SCALE: 0.98, RADIUS_MAX: 43, HEAT_SCALE: 1.15 }
+    }
   },
 
   HEAT: {
@@ -430,9 +440,9 @@ const Sim = (() => {
   }
 
   function duellist(g, id, n) {
-    const p = makePlayer(g, id, DUEL.TUNE[id]);
+    const p = makePlayer(g, id, { ...DUEL.ALL, ...DUEL.TUNE[id] });
     const high = (n + g.duel.round) % 2 === 0;
-    Object.assign(p, { seat: n, shoveShield: 0, out: false, lostAt: null,
+    Object.assign(p, { seat: n, shoveShield: 0, mercyTimer: 0, out: false, lostAt: null,
       x: g.viewW * DUEL.START_X_FRACTION, y: W.HEIGHT * (high ? DUEL.START_HIGH : DUEL.START_LOW) });
     return p;
   }
@@ -654,9 +664,9 @@ const Sim = (() => {
     g.nextSpawnAt = g.scrollX + width + jitter(g, ramp(B.GAP, g), B.GAP_JITTER);
   }
 
-  // Where the player would be after t seconds holding the given vertical input.
-  function predictY(g, inputY, t) {
-    const p = g.player, step = 0.1;
+  // Where a flyer would be after t seconds holding the given vertical input.
+  function predictY(g, p, inputY, t) {
+    const step = 0.1;
     const stats = p.stats;
     let y = p.y, vy = p.vy, buoyancy = p.buoyancy;
     for (let s = 0; s < t; s += step) {
@@ -669,27 +679,28 @@ const Sim = (() => {
     return y;
   }
 
-  const arrival = (g, x, vx) => (x - g.player.x) / (g.scrollSpeed - vx);
+  const arrival = (g, p, x, vx) => (x - p.x) / (g.scrollSpeed - vx);
 
-  function reachable(g, b) {
+  function reachable(g, p, b) {
     // Ice gives no lift, so it is no rescue.
-    if (b.type === 'lead' || b.type === 'ice' || b.x <= g.player.x) return false;
-    const t = arrival(g, b.x, b.vx);
-    const grab = g.player.r + b.r * B.EAT_SCALE;
-    return b.y >= predictY(g, -1, t) - grab && b.y <= predictY(g, 1, t) + grab;
+    if (b.type === 'lead' || b.type === 'ice' || b.x <= p.x) return false;
+    const t = arrival(g, p, b.x, b.vx);
+    const grab = p.r + b.r * B.EAT_SCALE;
+    return b.y >= predictY(g, p, -1, t) - grab && b.y <= predictY(g, p, 1, t) + grab;
   }
 
-  function mercy(g, dt) {
-    g.mercyTimer -= dt;
-    if (g.mercyTimer > 0 || g.player.buoyancy >= B.MERCY_BUOYANCY) return;
-    if (g.balloons.some(b => reachable(g, b))) return;
+  // A rescue balloon for a flyer running low. `wait` holds how long until that flyer may have another.
+  function mercy(g, p, wait, dt, below = B.MERCY_BUOYANCY, cooldown = B.MERCY_COOLDOWN) {
+    wait.mercyTimer -= dt;
+    if (wait.mercyTimer > 0 || p.buoyancy >= below) return;
+    if (g.balloons.some(b => reachable(g, p, b))) return;
     const x = g.viewW + B.SPAWN_AHEAD, vx = -B.DRIFT_MAX;
-    const t = arrival(g, x, vx);
-    const high = predictY(g, -1, t), low = Math.min(predictY(g, 1, t), GROUND_LINE - B.GROUND_MARGIN);
+    const t = arrival(g, p, x, vx);
+    const high = predictY(g, p, -1, t), low = Math.min(predictY(g, p, 1, t), GROUND_LINE - B.GROUND_MARGIN);
     const y = clamp(lerp(high, Math.max(high, low), B.MERCY_BIAS), HEAT_LINE + B.HEAT_MARGIN, GROUND_LINE - B.GROUND_MARGIN);
     if (addBalloon(g, 'normal', x, y, vx)) {
       g.mercySpawns++;
-      g.mercyTimer = B.MERCY_COOLDOWN;
+      wait.mercyTimer = cooldown;
     }
   }
 
@@ -1093,7 +1104,7 @@ const Sim = (() => {
     if (g.course) followCourse(g);
     else {
       if (g.scrollX >= g.nextSpawnAt) spawnPattern(g);
-      mercy(g, dt);
+      mercy(g, p, g, dt);
     }
     eatBalloons(g);
     updateSky(g, dt);
@@ -1243,6 +1254,8 @@ const Sim = (() => {
       const thin = 1 + Math.max(0, g.time - DUEL.THIN_FROM) / DUEL.THIN_OVER;
       g.nextSpawnAt = g.scrollX + (g.nextSpawnAt - g.scrollX) * DUEL.GAP * thin;
     }
+    // Rescues stop when the balloons start to thin, or a round would not end.
+    if (g.time < DUEL.THIN_FROM) for (const p of g.players) if (flying(p)) mercy(g, p, p, dt, DUEL.MERCY_BELOW, DUEL.MERCY_COOLDOWN);
     eatBalloons(g);
     updateSky(g, dt);
     spawnBirds(g, dt);
