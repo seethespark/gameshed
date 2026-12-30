@@ -61,6 +61,7 @@ func NewWeb(w Web) *Web {
 		"POST /play/rooms/{code}/remove":   w.remove,
 		"POST /play/rooms/{code}/leave":    w.leave,
 		"POST /play/rooms/{code}/finished": w.finished,
+		"POST /play/rooms/{code}/back":     w.back,
 	} {
 		mux.HandleFunc(route, w.player(h))
 	}
@@ -280,6 +281,10 @@ func (w *Web) remove(ctx context.Context, p player, code string, r *http.Request
 
 func (w *Web) leave(ctx context.Context, p player, code string, _ *http.Request) (any, error) {
 	return struct{}{}, w.Rooms.Leave(ctx, p.ID, code)
+}
+
+func (w *Web) back(ctx context.Context, p player, code string, _ *http.Request) (any, error) {
+	return struct{}{}, w.Rooms.Back(ctx, p.ID, code)
 }
 
 func (w *Web) finished(ctx context.Context, p player, code string, _ *http.Request) (any, error) {

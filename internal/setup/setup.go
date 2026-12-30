@@ -28,10 +28,10 @@ import (
 	"gameshed/internal/tidy"
 )
 
-// Owner owns the tables; App is the role the server runs as. See docs/data-design.md.
+// owner owns the tables; app is the role the server runs as. See docs/data-design.md.
 const (
-	Owner = "gameshed_owner"
-	App   = "gameshed_app"
+	owner = "gameshed_owner"
+	app   = "gameshed_app"
 )
 
 var (
@@ -41,10 +41,12 @@ var (
 	ErrEnvironment = code.New("setup.environment")
 	// ErrNotLocal is development pointed at a database somewhere else.
 	ErrNotLocal = code.New("setup.not_local")
-	// ErrNoProductionFile is a missing or incomplete ProductionFile.
-	ErrNoProductionFile = code.New("setup.no_production_file")
-	// ErrAlreadySet is a variable that would win over ProductionFile.
+	// ErrNoFile is a missing or incomplete File.
+	ErrNoFile = code.New("setup.no_file")
+	// ErrAlreadySet is a variable that would win over a File.
 	ErrAlreadySet = code.New("setup.already_set")
+	// ErrOtherEnvironment is a database that was set up for another environment.
+	ErrOtherEnvironment = code.New("setup.other_environment")
 )
 
 // Env is every environment variable Game Shed reads, but for the PORT a host sets. All other
@@ -55,28 +57,42 @@ type Env struct {
 	EncryptionKey string
 }
 
-// ProductionFile holds the live site's variables on the machine that sets up its database. It is kept
-// apart from .env so that nothing run for development can touch real people's records by accident.
-const ProductionFile = ".env.production"
-
 var names = []string{"APP_ENV", "DATABASE_URL", "ENCRYPTION_KEY"}
 
-// ForProduction reads only ProductionFile. A variable already set is refused, as it would quietly
-// win over the file, and so is a file that says it is for anything else.
-func ForProduction() (Env, error) {
+// File holds an environment's variables on the machine that sets up its database. It is kept apart
+// from .env so that nothing run for development can touch real people's records by accident.
+func File(name string) string { return ".env." + name }
+
+// ForHosted reads only the File of "production" or "preview". A variable already set is refused, as
+// it would quietly win over the file, and so is a file that says it is for anything else.
+func ForHosted(name string) (Env, error) {
+	file := File(name)
 	for _, n := range names {
 		if _, set := os.LookupEnv(n); set {
-			return Env{}, ErrAlreadySet.With("name", n)
+			return Env{}, ErrAlreadySet.With("name", n).With("file", file)
 		}
 	}
-	if _, err := env.LoadFile(ProductionFile, names...); err != nil {
+	if _, err := env.LoadFile(file, names...); err != nil {
 		return Env{}, err
 	}
 	e := Env{Name: os.Getenv("APP_ENV"), DatabaseURL: os.Getenv("DATABASE_URL"), EncryptionKey: os.Getenv("ENCRYPTION_KEY")}
-	if e.Name != "production" || e.DatabaseURL == "" || e.EncryptionKey == "" {
-		return Env{}, ErrNoProductionFile
+	if e.Name != name || e.DatabaseURL == "" || e.EncryptionKey == "" {
+		return Env{}, ErrNoFile.With("environment", name).With("file", file)
 	}
 	return e, nil
+}
+
+// Owner and App are the environment's own database roles. PostgreSQL's roles belong to the whole server,
+// so a preview has others: with the same ones, a preview on the live database's server could read
+// real people's records, and giving it a new password would lock the live site out.
+func (e Env) Owner() string { return e.role(owner) }
+func (e Env) App() string   { return e.role(app) }
+
+func (e Env) role(name string) string {
+	if e.Name == "preview" {
+		return name + "_preview"
+	}
+	return name
 }
 
 // Production reports whether to take no chances. Saying nothing counts as production.
@@ -174,7 +190,7 @@ func (e Env) Ready(ctx context.Context, q db.Querier) error {
 	if err != nil {
 		return err
 	}
-	role, err := shadowlog.Check(ctx, q, Owner)
+	role, err := shadowlog.Check(ctx, q, e.Owner())
 	if err != nil {
 		return err
 	}

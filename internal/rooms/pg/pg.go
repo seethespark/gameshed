@@ -162,6 +162,11 @@ func (s *Store) Finish(ctx context.Context, room ids.UUID, at time.Time) error {
 	return s.exec(ctx, `UPDATE multiplayer_room SET finished_at = coalesce(finished_at, $2) WHERE multiplayer_room_id = $1`, room, at)
 }
 
+func (s *Store) CameBack(ctx context.Context, day time.Time) error {
+	return s.exec(ctx, `INSERT INTO event_count AS e (event_name, counted_on) VALUES ('rooms_reconnected', $1)
+		ON CONFLICT (event_name, counted_on) DO UPDATE SET occurrence_count = e.occurrence_count + 1`, day)
+}
+
 func (s *Store) End(ctx context.Context, room ids.UUID, at time.Time) error {
 	return s.exec(ctx, `UPDATE multiplayer_room SET ended_at = coalesce(ended_at, $2) WHERE multiplayer_room_id = $1`, room, at)
 }

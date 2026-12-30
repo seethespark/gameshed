@@ -1,0 +1,16 @@
+# Installs what has been merged. gameshed-multiplayer-update.timer runs it.
+[Unit]
+Description=Update the Game Shed multiplayer service from GitHub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/gameshed-multiplayer-update
+TimeoutStartSec=15min
+# Building must not slow a game down.
+Nice=10
+CPUWeight=20
+IOSchedulingClass=idle
+PrivateTmp=true
+ProtectHome=true

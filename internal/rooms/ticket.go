@@ -61,6 +61,15 @@ func FromSettings(s settings.Snapshot) (Service, bool) {
 	return Service{Address: s.String(KeyAddress), Key: key}, err == nil && s.String(KeyAddress) != ""
 }
 
+// PublicKey is the public half of the key in the settings, if there is one.
+func PublicKey(s settings.Snapshot) (string, bool) {
+	key, err := decodeSeed(s.String(KeyTickets))
+	if err != nil {
+		return "", false
+	}
+	return base64.RawURLEncoding.EncodeToString(key.Public().(ed25519.PublicKey)), true
+}
+
 func decodeSeed(v string) (ed25519.PrivateKey, error) {
 	seed, err := base64.RawURLEncoding.DecodeString(v)
 	if err != nil || len(seed) != ed25519.SeedSize {
