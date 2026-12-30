@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -20,6 +21,8 @@ import (
 	"gameshed/internal/admin"
 	"gameshed/internal/audit"
 	"gameshed/internal/collect"
+	"gameshed/internal/feedback"
+	heard "gameshed/internal/feedback/mem"
 	"gameshed/internal/gate"
 	gates "gameshed/internal/gate/mem"
 	"gameshed/internal/ids"
@@ -61,6 +64,8 @@ type world struct {
 	gates   *gate.Live
 	usage   *usage.Service
 	plays   *plays.Store
+	heard   *heard.Store
+	said    *feedback.Service
 	doors   *gates.Store
 	allowed bool
 	now     time.Time
@@ -92,8 +97,10 @@ func newWorld(t *testing.T) *world {
 	limits := &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: func() time.Time { return w.now }}
 	w.plays = plays.New("balloons", "new")
 	w.usage = &usage.Service{Store: w.plays, Now: func() time.Time { return w.now }}
+	w.heard = &heard.Store{Games: []string{"balloons", "new"}, Names: map[ids.UUID]string{}}
+	w.said = &feedback.Service{Store: w.heard, Now: func() time.Time { return w.now }}
 	var m *members.Pages
-	w.pages = admin.New(admin.Pages{Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key}, Gates: w.gates, Usage: w.usage,
+	w.pages = admin.New(admin.Pages{Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key}, Gates: w.gates, Usage: w.usage, Feedback: w.said,
 		Who: func(r *http.Request) (account.Account, string, bool, error) { return m.Who(r) }})
 	m = members.New(members.Pages{Accounts: w.people, Limits: limits, HasAdmin: w.pages.HasAny})
 	w.h = site.New(site.Options{Games: fstest.MapFS{}, Members: []site.Pages{m, w.pages}, Collecting: func(context.Context) bool { return w.allowed }})
@@ -207,7 +214,7 @@ func TestEveryRouteNeedsItsPermission(t *testing.T) {
 	for i, rt := range routes {
 		method, path, _ := strings.Cut(rt.Pattern, " ")
 		others := slices.DeleteFunc(slices.Clone(all), func(p string) bool { return p == rt.Permission })
-		without := w.person("Without-"+string(rune('a'+i)), others...).prove()
+		without := w.person("Without-"+strconv.Itoa(i), others...).prove()
 		only := []string{rt.Permission}
 		if rt.Permission == "" {
 			if path != "/admin" && !strings.HasPrefix(path, "/admin/passkey") {
@@ -216,7 +223,7 @@ func TestEveryRouteNeedsItsPermission(t *testing.T) {
 			only = []string{admin.VotesRead}
 			without = player
 		}
-		with := w.person("With-"+string(rune('a'+i)), only...)
+		with := w.person("With-"+strconv.Itoa(i), only...)
 		for who, v := range map[string]*visitor{"a visitor": anybody, "a player": player, "a child": child, "somebody with every other permission": without} {
 			if code, body := v.do(method, path); code != 404 || strings.TrimSpace(body) != say("site.not_found") {
 				t.Errorf("%s as %s: %d %.80s", rt.Pattern, who, code, body)
@@ -603,5 +610,68 @@ func TestUsageAndErrors(t *testing.T) {
 	admin.want("errors", code, body, 200, "index.html:3:9")
 	if strings.Contains(body, "<script>alert") || !strings.Contains(body, "Balloons") || !strings.Contains(body, say("admin.errors.server")) {
 		t.Errorf("errors:\n%s", body)
+	}
+}
+
+func TestFeedbackAndConcerns(t *testing.T) {
+	w := newWorld(t)
+	w.now = time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	ctx := context.Background()
+	kid, grown := w.person("Kidname"), w.person("Grownname")
+	w.heard.Names[kid.who.ID], w.heard.Names[grown.who.ID] = "Kidname", "Grownname"
+	give := func(who ids.UUID, child bool, game string, score int, comment string, at time.Time) {
+		w.ok(w.heard.Add(ctx, feedback.Feedback{ID: ids.New(), Account: who, Child: child, Game: game, Score: score, Comment: comment, At: at}))
+	}
+	give(grown.who.ID, false, "balloons", 2, "<b>Too hard</b>", w.now.AddDate(0, -1, 0))
+	give(grown.who.ID, false, "balloons", 5, "Better now", w.now)
+	give(kid.who.ID, true, "balloons", 5, "", w.now)
+	admin := w.person("Admin", admin.FeedbackRead, admin.ConcernsManage, admin.AccountsManage).prove()
+
+	code, body := admin.do("GET", "/admin/feedback")
+	admin.want("feedback", code, body, 200, "Better now")
+	if strings.Contains(body, "Kidname") || !strings.Contains(body, "A child") || !strings.Contains(body, "Grownname") || strings.Contains(body, "<b>Too hard") {
+		t.Errorf("names and words:\n%s", body)
+	}
+	if strings.Index(body, "Better now") > strings.Index(body, "Too hard") {
+		t.Error("not newest first")
+	}
+	// Two this month average 5.0, one last month 2.0, and 4.0 over all three.
+	for _, want := range []string{">4.0<", ">5.0<", ">2.0<", "December 2026", "November 2026"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page lacks %q", want)
+		}
+	}
+	code, body = admin.do("GET", "/admin/feedback?game=-")
+	admin.want("the shed alone", code, body, 200, "Nothing yet")
+	if code, _ := admin.do("GET", "/admin/feedback?game=nothing"); code != 404 {
+		t.Errorf("no such game = %d", code)
+	}
+
+	c := feedback.Concern{ID: ids.New(), By: kid.who.ID, ByName: "Kidname", ByChild: true, Kind: feedback.BadName, At: w.now,
+		Game: "balloons", Players: []feedback.Present{{Account: grown.who.ID, Name: "Oldname", Maker: true, Asked: w.now}}}
+	w.ok(w.heard.Raise(ctx, c))
+	code, body = admin.do("GET", "/admin/concerns")
+	admin.want("a concern", code, body, 200, "Oldname")
+	admin.want("that nobody was emailed", code, body, 200, say("admin.concerns.parents_not_emailed"))
+	link := "/admin/accounts?account=" + grown.who.ID.String()
+	if !strings.Contains(body, link) {
+		t.Fatalf("no link to the account:\n%s", body)
+	}
+	code, body = admin.do("GET", link)
+	admin.want("the account", code, body, 200, "Grownname")
+	if strings.Contains(body, "Kidname") {
+		t.Error("the link should show that account alone")
+	}
+
+	code, body = admin.do("POST", "/admin/concerns/resolve", "concern", c.ID.String(), "note", "  ")
+	admin.want("with no note", code, body, 422, say("feedback.empty"))
+	code, to := admin.do("POST", "/admin/concerns/resolve", "concern", c.ID.String(), "note", "Reset the name")
+	if code != 303 || to != "/admin/concerns?done=resolved" {
+		t.Fatalf("resolve = %d %s", code, to)
+	}
+	code, body = admin.do("GET", "/admin/concerns")
+	admin.want("resolved", code, body, 200, "Reset the name")
+	if strings.Contains(body, "/admin/concerns/resolve") {
+		t.Error("it can be resolved twice")
 	}
 }

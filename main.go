@@ -23,6 +23,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 
 	"gameshed/internal/account"
@@ -30,6 +31,8 @@ import (
 	"gameshed/internal/admin"
 	"gameshed/internal/audit"
 	"gameshed/internal/collect"
+	"gameshed/internal/feedback"
+	heard "gameshed/internal/feedback/pg"
 	"gameshed/internal/gate"
 	gates "gameshed/internal/gate/pg"
 	"gameshed/internal/google"
@@ -92,7 +95,7 @@ func main() {
 		log.Fatal(messages.ForError(err))
 	}
 	if d != nil {
-		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage}
+		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage, d.feedback}
 		o.Script = usage.Script
 		o.Gates, o.Viewer = d.gates, d.viewer
 		o.Always = []site.Pages{d.tidy} // whether or not collecting is on
@@ -131,6 +134,8 @@ type database struct {
 	usage   *usage.Pages
 	rooms   *rooms.Web
 	tidy    *tidy.Route
+
+	feedback *feedback.Web
 }
 
 // connect sets up what needs a database, or returns nil without one.
@@ -183,9 +188,21 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 	for _, g := range found {
 		doors.Declared = append(doors.Declared, gate.Declaration{Key: gate.GameKey(g.Folder), Title: g.Title, Open: g.Released})
 	}
-	doors.Declared = append(doors.Declared, gate.Declaration{Key: rooms.Gate})
+	doors.Declared = append(doors.Declared, gate.Declaration{Key: rooms.Gate}, gate.Declaration{Key: feedback.Gate})
 	collecting := collect.NewGate(live, ready)
-	daily := &tidy.Job{Pool: pool, Accounts: people, Tables: migrations.Tables, Collecting: collecting.Allowed, Usage: counted.Tidy,
+	granted := rbac.NewService(admin.Roles(), roles.New(pool))
+	seats := roomstore.New(pool)
+	told := &feedback.Service{Store: heard.New(pool), People: people, Now: time.Now,
+		Room: func(ctx context.Context, code string, who ids.UUID) (rooms.Room, bool, error) {
+			r, err := seats.Past(ctx, code, who)
+			if errors.Is(err, rooms.ErrNotFound) {
+				return r, false, nil
+			}
+			return r, err == nil, err
+		},
+		Admins: func(ctx context.Context) ([]ids.UUID, error) { return granted.HoldersOf(ctx, admin.ConcernsManage) },
+	}
+	daily := &tidy.Job{Pool: pool, Accounts: people, Tables: migrations.Tables, Collecting: collecting.Allowed, Usage: counted.Tidy, Feedback: told.Scrub,
 		Quiet: &mail.Sender{Settings: live, Development: env.Development()}}
 	var joining *members.Pages
 	looking := admin.New(admin.Pages{
@@ -199,6 +216,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		Limits:   limits,
 		Gates:    doors,
 		Usage:    counted,
+		Feedback: told,
 		Fixed:    []string{collect.Key},
 	})
 	joining = members.New(members.Pages{
@@ -215,6 +233,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		Limits:      limits,
 		HasAdmin:    looking.HasAny,
 		Played:      counted.Of,
+		Feedback:    told,
 		Secure:      hosted,
 		BehindProxy: hosted,
 		Address:     sender.Address,
@@ -228,6 +247,21 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		return opens.Viewer(r.Context(), a.ID)
 	}
 	measured := &usage.Pages{Service: counted, Limits: limits, Who: joining.Seen, From: joining.From, Build: usage.Builds(games),
+		Says: func(signedIn bool, features []string) map[string]string {
+			says := map[string]string{"close": messages.Text("feedback.close", nil)}
+			if signedIn && slices.Contains(features, "feedback") {
+				says["feedback"] = messages.Text("feedback.button", nil)
+			}
+			return says
+		},
+		Corner: func(folder string) string {
+			for _, g := range found {
+				if g.Folder == folder {
+					return g.Button
+				}
+			}
+			return ""
+		},
 		Features: func(r *http.Request) []string {
 			v, err := viewer(r)
 			if err != nil {
@@ -236,7 +270,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 			return doors.Features(r.Context(), v)
 		}}
 	playing := rooms.NewWeb(rooms.Web{
-		Rooms: &rooms.Rooms{Store: roomstore.New(pool), People: people, Limits: limits, Now: time.Now,
+		Rooms: &rooms.Rooms{Store: seats, People: people, Limits: limits, Now: time.Now,
 			Service: func(ctx context.Context) (rooms.Service, bool) {
 				s, err := live.Snapshot(ctx)
 				if err != nil {
@@ -262,7 +296,13 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 			return rooms.Game{}, false
 		},
 	})
-	return &database{collect: collecting, gates: doors,
+	listening := feedback.NewWeb(feedback.Web{Service: told, Limits: limits, Who: joining.Seen, Build: usage.Builds(games),
+		Open: func(r *http.Request) bool {
+			v, err := viewer(r)
+			return err == nil && doors.For(r.Context(), v)(feedback.Gate, false).Answer == gate.Open
+		},
+	})
+	return &database{feedback: listening, collect: collecting, gates: doors,
 		viewer:  viewer,
 		members: joining, admin: looking, rooms: playing, usage: measured,
 		tidy: &tidy.Route{Job: daily, Secret: func(ctx context.Context) string {
