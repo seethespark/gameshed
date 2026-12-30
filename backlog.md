@@ -14,9 +14,14 @@ Agent drafts the assessment against the Children's code, a child's privacy page 
 Nick has one, on his own server. The agent's workspace can't reach it, so `make production` runs on bear (README). Then: backups, encrypted and kept 30 days at most; how long a first request takes from Vercel; and who runs `make production` after a deployment that brings a migration.
 
 ### GS39 Delete what has had its time
-**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** S · **Plan:** stage 2 · **For:** person
 
-A daily job for the limits in `docs/data-design.md` that signing in doesn't already see to: sign-in events and email records at 90 days, accounts never confirmed at 7 days, and accounts unused for a year, after a warning by email. Proved with a clock that can be moved. Must run before accounts go live.
+Built to `specs/deletion.md`. Nothing runs it daily until GS41. **To check:** run `gameshed-admin tidy` on your own machine, and look at `/admin/audit`.
+
+### GS41 Run the deleting every day
+**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** person
+
+Nick chooses. **Recommended:** a daily timer on one of his own servers, running `gameshed-admin -production tidy`: no web address and no secret to share. Or Vercel's cron, which can only send a secret held in an environment variable; or another scheduler that calls `/cron/tidy` with the `tidy_secret` setting. Must be in place before accounts go live. Then raise an alarm if no run has finished for two days.
 
 ### GS7 Google sign-in
 **Status:** built · **Size:** S · **Plan:** stage 2 · **Waiting:** a Google OAuth client · **For:** person
@@ -29,9 +34,9 @@ Built to `specs/google-sign-in.md`; never yet run against the real Google. **To 
 Built to `specs/families.md`. **To check:** on your own machine with collecting on, make a login for a child, sign in with it on another device, and read the words on every page as a parent and as a nine-year-old.
 
 ### GS40 Handing a login over at 13
-**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** S · **Plan:** stage 2 · **For:** person
 
-A parent gives the young person's email; they open a link and choose a password, and the login becomes their own (`spec.md` §3). Needs its own short-lived record of the pending address, never an unconfirmed sign-in method, or anyone joining with that address could take the login over.
+Built to `specs/families.md`. **To check:** hand a child's login to another address of yours, take it over, and look at the family page as each of them.
 
 ### GS9 Roles, passkeys and the admin area
 **Status:** built · **Size:** L · **Plan:** stage 2 · **For:** person
