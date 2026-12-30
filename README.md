@@ -38,6 +38,7 @@ server's log:
 Playable on the live site now:
 
 - **GS27** Tactical Command: carrying on a saved game, and the three levels.
+- **GS34** Helium High: today's sky, the same for everyone. Compare with a friend.
 - **GS33** Helium High: wind, storm clouds and kites from 600 m. Is it still fair for a nine-year-old?
 - **GS32** Helium High: four flyers. Does one feel stronger than the others?
 
