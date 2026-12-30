@@ -647,7 +647,7 @@ func TestFeedbackAndConcerns(t *testing.T) {
 		}
 	}
 	// Stars are counted here and nowhere else.
-	admin.want("no stars yet", code, body, 200, "admin.feedback.stars.none")
+	admin.want("no stars yet", code, body, 200, say("admin.feedback.stars.none"))
 	for _, x := range []struct {
 		who  ids.UUID
 		game string
