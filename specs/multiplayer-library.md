@@ -35,8 +35,10 @@ async function play() {
 }
 ```
 
-`open` shows the lobby and resolves when everybody is in their seat and connected, after the first `load`. Handlers other than `players`
-may be called before it resolves only in this order: `load`, then `action`.
+`open` shows the lobby and resolves when everybody is in their seat and connected, after the first `load`. A game gone back to
+opens once every seat has been sat in, without waiting for friends who are away. Handlers other than `players` may be called before it
+resolves only in this order: `load`, then `action`. **`host()`, `connected()` and `cast()` are never called before it resolves,** and
+`host()` and `connected()` are called only on changes after that: read `room.isHost` when `open` resolves.
 
 | On the room | |
 |---|---|
@@ -52,7 +54,14 @@ haven't come back, answering `want`, `resync`, and saving when the log fills up.
 a browser that disagrees asks for the host's game, and gets `load`.
 
 **A game must not change its state except in `load`, `action` and `cast`.** Anything it draws early, such as its own flyer, is a
-guess to be put right.
+guess to be put right. A real-time game is the one exception: its host runs the world in a loop of its own and casts it.
+
+Two rules that are easy to miss:
+
+- **`load(null)` must make the same new game everywhere.** If a new game has anything random in it, the host sends the set-up, such
+  as a seed, as the first action.
+- **`checksum()` covers only what actions change.** Casts arrive at different times in different browsers, so anything they change
+  must be left out, or browsers will keep asking to be put right.
 
 ## The lobby
 
@@ -71,19 +80,48 @@ During a game a small line says who is away. "Lost the connection. Trying again�
 
 ## Packing numbers
 
-`Shed.pack` keeps messages small. A writer: `u8 u16 u32 varint bits(value, n) fixed(value, scale, bytes) text`, then `done()`. A
-reader has the same names, and throws a `RangeError` past the end. `fixed` is a signed number times `scale`, rounded and clamped.
+`Shed.pack` keeps messages small. `Shed.pack.writer()` has `u8 u16 u32 varint bits(value, n) fixed(value, scale, bytes) text`, which
+chain, and `done()`, which gives a `Uint8Array`. `Shed.pack.reader(bytes)` has `u8() u16() u32() varint() bits(n) fixed(scale, bytes)
+text()`, which throw a `RangeError` past the end, and `done()`, which throws one if bytes are left over. Numbers are big-endian.
+`fixed` is a signed number times `scale`, rounded and clamped. A field of whole bytes starts on a new byte after `bits`.
 `Shed.checksum(bytes)` is FNV-1a, 32 bits.
 
-A game must treat what it reads as untrusted: a friend's browser can send anything.
+An action or a cast may be up to 1 KB and a snapshot up to 32 KB. A game must treat what it reads as untrusted: a friend's browser can
+send anything.
 
 ## The pretend network
 
-`internal/multiplayer/lib/pretend.js` is for tests and never deployed. `pretend({ players, seed, delay: [20, 80], lose: 0.1 })` gives
-rooms with the same methods, joined by a pretend service in one page or in Node, on a clock the test moves with `tick(ms)`. It can
-drop and return a player, change the host, restart the service, and hand a player a wrong game. The same seed always plays out the same.
+`internal/multiplayer/lib/pretend.js` is for tests and never deployed. It speaks through the real library, by standing in for
+`WebSocket`, `fetch` and the clock, so tests cover the library too. In Node it is `require`d; in a page it follows `multiplayer.js`
+as `window.pretend`.
 
-It speaks through the real library, by standing in for `WebSocket`, `fetch` and the clock, so tests cover the library too.
+```js
+const net = pretend({ players: 2, seed: 1, delay: [20, 80], lose: 0.1 });
+window.Shed = net.player(0).shed;   // or give each copy of the game its own net.player(i).shed
+// … the game's own play() calls Shed.multiplayer.open, unchanged, once for each player …
+const rooms = await net.open();     // ticks, and lets promises settle, until everybody has a room
+rooms[0].act(bytes);
+net.tick(1000);                     // synchronous from here on
+```
+
+`net.open(i => handlers)` calls `open` for every player itself. The lobby's buttons are pressed for you.
+
+| On `net` | |
+|---|---|
+| `player(i)` | `shed`, `room` (once open), `nickname`, `line` (what the small line would say) |
+| `tick(ms)`, `time` | Moves the clock. It throws the first thing that went wrong, including a handler that threw |
+| `drop(i)`, `back(i)` | The player's network goes and comes back |
+| `changeHost(i?)` | The host's job moves |
+| `restart({ crash, down })` | The service restarts, or is killed and has only what it wrote to disk |
+| `wrong(i, bytes?)` | Loads a wrong game behind the library's back, for `checksum()` to catch. In the host's hands it becomes everyone's |
+| `service`, `largest` | What the service holds, and the largest `act`, `cast` and `save` message seen, in bytes with headers |
+| `hide(i)`, `show(i)`, `close()` | The page is hidden and shown; stop everything |
+
+The same seed always plays out the same. `lose` is the chance that a cast or a web request is lost. A reliable message is never lost
+on its own, as a `WebSocket` can't do that: now and then (`lose / 20`) the whole connection breaks instead.
+
+**It fails a game that changes its `snapshot()` outside `load`, `action` and `cast`,** the easiest mistake to make. A game that
+casts is let be from its first cast, and `checkState: false` turns the check off.
 
 ## Security (STRIDE)
 
