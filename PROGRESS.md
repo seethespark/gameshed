@@ -88,3 +88,5 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS20: rooms and seats aren't in the shadow log, against the standard that every entity table has one. They change every
   few minutes in play and go after 30 days, like sessions. Migration 0009 comes before 0008, which GS12 holds. A seat is never reused,
   because the service would take the newcomer for whoever left. An export of somebody's data doesn't list their rooms yet: added to GS4.
+- **2026-12-30** GS38: Nick set up the live database. Checked from outside: the server connects with no warning, every game serves, and
+  `/join` and `/play/rooms` don't exist, so nothing is collected.
