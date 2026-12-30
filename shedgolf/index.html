@@ -109,6 +109,30 @@ tr.now td.good { color: #1f4a1c; }
   th, td { padding: 3px 2px; }
 }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Playing with friends. The Players line sits at the top centre, over the game. */
+#friends-play { display: block; margin: 10px auto 0; padding: 6px 22px; font-weight: 900; font-size: 18px; }
+#friends-bar { width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+#chips { display: contents; list-style: none; }
+.chip { display: flex; align-items: center; gap: 5px; font-size: 14px; padding: 1px 8px; border-width: 2px; }
+.chip.me { background: #ffd35c; }
+.chip .who { font-weight: 900; max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mark { font-size: 16px; line-height: 1; -webkit-text-stroke: 1px #2b1710; }
+#friends-note { font-size: 14px; font-weight: 900; padding: 1px 8px; border-width: 2px; }
+#cheer { padding: 2px 14px; font-weight: 900; }
+body.together #restart { display: none; }
+body.together .screen { padding-top: calc(env(safe-area-inset-top) + 50px); }
+body.side #friends-bar { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+body.side .chip { font-size: 13px; flex-wrap: wrap; column-gap: 4px; padding: 1px 6px; }
+body.side #friends-note { font-size: 13px; text-align: center; }
+@media (max-width: 1000px) { body.together:not(.side) #hud { top: calc(env(safe-area-inset-top) + 50px); } }
+#friends table { table-layout: auto; }
+#friends th, #friends td { padding: 3px 2px; }
+#friends tbody th { white-space: nowrap; font-weight: 900; }
+#friends td.total { font-weight: 900; font-size: 17px; }
+#friends td.here { background: rgba(255,211,92,.6); }
+#friends-note-card { font-size: 17px; font-weight: 900; }
+#friends-bests { list-style: none; font-size: 15px; line-height: 1.5; }
 </style>
 </head>
 <body>
@@ -123,6 +147,11 @@ tr.now td.good { color: #1f4a1c; }
     <button type="button" class="icon" id="score" aria-label="Score card" title="Score card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></svg></button>
     <button type="button" class="icon" id="mute" aria-label="Sound on. Mute" aria-pressed="false" title="Sound (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="on" d="M16 9q2.5 3 0 6M18.5 6.5q4.5 5.500 0 11"/><path class="off" d="M16 9l6 6M22 9l-6 6"/></svg></button>
     <button type="button" class="icon" id="menu" aria-label="Back to the start screen" title="Start screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/></svg></button>
+  </div>
+  <div id="friends-bar" hidden>
+    <ul id="chips" aria-label="Who has how many shots"></ul>
+    <div class="tag" id="friends-note" role="status" hidden></div>
+    <button type="button" id="cheer" hidden>Cheer!</button>
   </div>
 </div>
 
@@ -168,6 +197,7 @@ tr.now td.good { color: #1f4a1c; }
         <li>Fewest shots wins.</li>
       </ul>
       <button type="button" class="big" id="play">Tee off</button>
+      <button type="button" id="friends-play" hidden>Play with friends</button>
       <p id="best"></p>
       <div class="practice"><span>Practise a hole</span><div class="holes" id="title-holes"></div></div>
     </div>
@@ -187,6 +217,24 @@ tr.now td.good { color: #1f4a1c; }
     <div class="row">
       <button type="button" class="big" id="card-next">Next hole</button>
       <button type="button" id="card-menu">Start screen</button>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="friends" role="dialog" aria-modal="true" aria-labelledby="friends-title" hidden>
+  <div class="sheet">
+    <h2 id="friends-title"></h2>
+    <p id="friends-note-card"></p>
+    <table>
+      <thead><tr><th scope="col">Hole</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th><th scope="col">6</th><th scope="col">7</th><th scope="col">8</th><th scope="col">9</th><th scope="col">All</th></tr></thead>
+      <tbody id="friends-rows"></tbody>
+    </table>
+    <ul id="friends-bests"></ul>
+    <div class="row">
+      <button type="button" class="big" id="friends-again">Play again</button>
+      <button type="button" class="big" id="friends-back">Back to the hole</button>
+      <button type="button" id="friends-stay">Stay</button>
+      <button type="button" id="friends-leave">Leave game</button>
     </div>
   </div>
 </div>
@@ -2243,8 +2291,10 @@ function layout() {
   const l = parseFloat(cs.paddingLeft) || 0, r = parseFloat(cs.paddingRight) || 0;
   const t = parseFloat(cs.paddingTop) || 0, b = parseFloat(cs.paddingBottom) || 0;
   const hud = $('hud').getBoundingClientRect();
+  // with friends, the line of players sits above the course
+  const top = document.body.classList.contains('together') ? 46 : 2;
   const box = side
-    ? { x: hud.right + 4, y: t + 2, w: w - hud.right - r - 8, h: h - t - b - 4 }
+    ? { x: hud.right + 4, y: t + top, w: w - hud.right - r - 8, h: h - t - b - top - 2 }
     : { x: l + 4, y: hud.bottom + 4, w: w - l - r - 8, h: h - hud.bottom - b - 8 };
   fitView(state.hole, w, h, box);
 }
@@ -2295,7 +2345,7 @@ function startRound() {
 }
 
 function fire(angle, power) {
-  if (mode !== 'play' || state.strokes >= CONFIG.maxShots || !shoot(state, angle, power)) return false;
+  if (mode !== 'play' || state.strokes >= CONFIG.maxShots || !(friends ? friends.putt(angle, power) : shoot(state, angle, power))) return false;
   sfx.putt(power);
   burst(state.ball.x, state.ball.y, '#fff0cf', 6, 220, 4, 0.3);
   updateHud();
@@ -2451,7 +2501,7 @@ function showTitle() {
 }
 
 function restartHole() {
-  if (mode === 'play') startHole(state.hole);
+  if (mode === 'play' && !friends) startHole(state.hole);
 }
 
 function setMuted(m) {
@@ -2497,11 +2547,12 @@ window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const key = e.key;
   if (key === 'm' || key === 'M') { wakeAudio(); setMuted(!muted); return; }
-  if (mode === 'card' || mode === 'title') {
+  if (mode === 'card' || mode === 'title' || mode === 'friends') {
+    if (key === 'Escape' && mode === 'friends' && !$('friends-back').hidden) closeFriendsCard();
     if (key === 'Escape' && mode === 'card' && cardNext && $('card-next').textContent === 'Back to the hole') cardNext();
     if (key === 'Tab') {
       // keep focus inside the open dialog
-      const items = Array.from($(mode === 'card' ? 'card' : 'title').querySelectorAll('button')).filter(b => b.offsetParent);
+      const items = Array.from($(mode).querySelectorAll('button')).filter(b => b.offsetParent);
       const first = items[0], last = items[items.length - 1];
       if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
@@ -2535,6 +2586,7 @@ $('card-menu').addEventListener('click', showTitle);
 $('restart').addEventListener('click', () => { restartHole(); });
 $('score').addEventListener('click', () => {
   if (mode !== 'play') return;
+  if (friends) { openFriendsCard(); return; }
   openCard('Score card', HOLES[state.hole].name + ': ' + HOLES[state.hole].idea, state.hole, 'Back to the hole', false);
 });
 $('mute').addEventListener('click', e => {
@@ -2542,7 +2594,7 @@ $('mute').addEventListener('click', e => {
   // after a mouse or finger press, hand the keys back to the course
   if (e.detail) canvas.focus({ preventScroll: true });
 });
-$('menu').addEventListener('click', showTitle);
+$('menu').addEventListener('click', () => { if (friends) openFriendsCard(); else showTitle(); });
 
 let resizeFrame = 0;
 window.addEventListener('resize', () => {
@@ -2559,6 +2611,7 @@ function frame(ms) {
   const dt = Math.min(0.05, Math.max(0, (ms - last) / 1000));
   last = ms;
   if (document.hidden) return;
+  if (friends) { friendsFrame(dt); return; }
   if (mode !== 'card') {
     owed += dt;
     while (owed >= CONFIG.dt) { step(state, events); owed -= CONFIG.dt; }
@@ -2579,6 +2632,347 @@ function frame(ms) {
   const aiming = mode === 'play' && ((drag && !drag.cancel) || showAim);
   drawScene(state, aiming ? aim : null, drag, dt, zoom);
 }
+
+/* ===================================================================
+   PLAYING WITH FRIENDS on screen (SPEC.md §8). Only reached through the
+   button that appears when the site offers it, so from disk none of this runs.
+   =================================================================== */
+const MARKS = [
+  { ch: '●', name: 'circle', colour: '#c8930a' }, { ch: '■', name: 'square', colour: '#2f67ad' },
+  { ch: '▲', name: 'triangle', colour: '#2f7d33' }, { ch: '★', name: 'star', colour: '#b23a6e' }
+];
+let friends = null, opening = false, ticking = 0;
+let friendsHole = '', friendsDrawn = '', friendsBar = '', friendsAsked = false, cardFor = '', allDoneFor = 0;
+const shownBalls = [];
+
+const myRecord = () => friends.game.balls[friends.seat];
+const short = name => name.length > 11 ? name.slice(0, 10) + '…' : name;
+const whose = seat => seat === friends.seat ? 'You' : friends.nameOf(seat);
+
+async function playWithFriends() {
+  if (opening || friends) return;
+  opening = true;
+  const f = createFriends(window.Shed, () => performance.now());
+  f.onOver = leftFriends;
+  let room = null;
+  try { room = await window.Shed.multiplayer.open(f.handlers); } catch (e) { /* the button stays */ }
+  opening = false;
+  if (!room) return;
+  f.attach(room);
+  friends = f;
+  friendsHole = friendsDrawn = friendsBar = cardFor = ''; friendsAsked = false; allDoneFor = 0;
+  practice = false; mode = 'play'; drag = null; showAim = false; doneAt = -1;
+  document.body.classList.add('together');
+  closeDialogs();
+  $('hud').style.visibility = '';
+  $('friends-bar').hidden = false;
+  // a hidden page draws no frames, but the others still need the clocks and our ball
+  ticking = setInterval(() => { if (friends) friends.update(); }, 500);
+  layout();
+  banner('Here we go!', 'Everybody putts at once', 1500);
+  canvas.focus({ preventScroll: true });
+}
+
+function leftFriends() {
+  if (!friends) return;
+  friends = null;
+  clearInterval(ticking);
+  document.body.classList.remove('together');
+  $('friends-bar').hidden = true;
+  $('friends').hidden = true;
+  showTitle();
+}
+
+function newFriendsHole() {
+  const g = friends.game, h = HOLES[g.hole];
+  state = friends.mine;
+  drag = null; showAim = false; flagLift = 0; shownBalls.length = 0;
+  fx.bits.length = 0; fx.potHit = {};
+  fx.yowl = fx.purr = fx.mouse = fx.gulp = fx.pop = fx.tip = fx.cup = -9;
+  aim.power = 0.45;
+  closeFriendsCard();
+  updateHud(); layout(); defaultAim();
+  holeStart = clock;
+  banner('Hole ' + (g.hole + 1) + ': ' + h.name, h.idea, 1150);
+  announce('Hole ' + (g.hole + 1) + ', ' + h.name + ', par ' + h.par + '. ' + h.idea);
+}
+
+function friendsNews() {
+  const list = friends.events.splice(0);
+  list.forEach(e => {
+    const mine = e.seat === friends.seat, par = HOLES[friends.game.hole].par;
+    if (e.t === 'in') {
+      const title = mine ? scoreName(e.strokes, par, true) + '!' : friends.nameOf(e.seat) + ' is in!';
+      const sub = mine ? '' : scoreName(e.strokes, par, true);
+      banner(title, sub, 1100); announce(title + ' ' + sub);
+    } else if (e.t === 'cheer') {
+      banner(mine ? 'You cheer!' : friends.nameOf(e.seat) + ' cheers!', '', 1100); announce(whose(e.seat) + ' cheered.');
+      sfx.board();
+    } else if (e.t === 'timeup') {
+      banner('Time!', 'On to the scores', 1100); announce('Time is up for this hole.');
+    } else if (e.t === 'picked' && mine) {
+      banner('Ten shots is plenty', '', 1100);
+    }
+  });
+}
+
+function friendsFrame(dt) {
+  friends.update();
+  if (!friends) return;
+  const g = friends.game;
+  if (friends.fx.length > 40) friends.fx.splice(0, friends.fx.length - 40);
+  if (friends.mine) {
+    state = friends.mine;
+    const key = g.round + ':' + g.hole;
+    if (key !== friendsHole) { friendsHole = key; newFriendsHole(); }
+  }
+  handleEvents(friends.fx);
+  friendsNews();
+  if (state.strokes !== lastShots) updateHud();
+  if (state.train && clock > chuffAt) { chuffAt = clock + 0.27; sfx.chuff(Math.floor(clock / 0.27) % 4 === 0); }
+
+  const waiting = !friends.mine || myRecord().done !== NOT_DONE;
+  if (waiting) { drag = null; showAim = false; }
+  updateBar();
+
+  // the card opens by itself when a hole or the round is over
+  if (friends.mine && allDone(g)) {
+    const key = friendsHole + (g.over ? ':over' : '');
+    if (cardFor !== key) {
+      if (!allDoneFor) allDoneFor = clock;
+      if (g.over || clock - allDoneFor > 1.3) { cardFor = key; openFriendsCard(); }
+    }
+  } else allDoneFor = 0;
+  if (mode === 'friends') drawFriendsCard();
+
+  const age = clock - holeStart;
+  const zoom = !reduced && age < 0.5 ? 0.965 + 0.035 * (1 - Math.pow(1 - age / 0.5, 3)) : 1;
+  const aiming = mode === 'play' && !waiting && ((drag && !drag.cancel) || showAim);
+  drawScene(state, aiming ? aim : null, drag, dt, zoom);
+  drawFriends(ctx, dt);
+}
+
+/* ---------------- the chips under the hole's name ---------------- */
+function updateBar() {
+  const g = friends.game;
+  const chips = [];
+  for (let i = 0; i < g.seats; i++) {
+    const b = g.balls[i];
+    const what = g.gone[i] ? 'left' : b.done === IN ? 'in: ' + shotsOf(g.card[i][g.hole]) : b.done === PICKED_UP ? 'picked up' : b.strokes + (b.strokes === 1 ? ' shot' : ' shots');
+    chips.push([i, i === friends.seat ? 'You' : friends.nameOf(i), what]);
+  }
+  const hurry = friends.hurry(), done = g.seats && myRecord().done !== NOT_DONE;
+  let note = '';
+  if (!g.seats) note = 'Getting ready…';
+  else if (!g.over && !allDone(g)) {
+    if (done) note = hurry === null ? 'Watch your friends' : 'Friends have ' + hurry + ' s';
+    else if (hurry !== null) note = hurry + ' s left';
+  }
+  const cheer = done && !g.over;
+  const sign = JSON.stringify([chips, note, cheer]);
+  if (sign === friendsBar) return;
+  friendsBar = sign;
+  const list = $('chips');
+  list.textContent = '';
+  chips.forEach(c => {
+    const li = document.createElement('li');
+    li.className = 'tag chip' + (c[0] === friends.seat ? ' me' : '');
+    li.appendChild(mark(c[0]));
+    [['who', c[1]], ['what', c[2]]].forEach(p => {
+      const s = document.createElement('span'); s.className = p[0]; s.textContent = p[1]; li.appendChild(s);
+    });
+    list.appendChild(li);
+  });
+  $('friends-note').textContent = note;
+  $('friends-note').hidden = !note;
+  const rows = $('cheer').hidden === cheer;
+  $('cheer').hidden = !cheer;
+  // the course gives up room to the chips, so fit it again when their rows may change
+  if (rows || chips.length) layout();
+}
+
+function mark(seat) {
+  const s = document.createElement('span');
+  s.className = 'mark'; s.textContent = MARKS[seat].ch; s.style.color = MARKS[seat].colour;
+  s.setAttribute('role', 'img'); s.setAttribute('aria-label', MARKS[seat].name);
+  return s;
+}
+
+/* ---------------- the balls ---------------- */
+function shapePath(g, seat, r) {
+  g.beginPath();
+  if (seat === 0) g.arc(0, 0, r * 0.82, 0, TAU);
+  else if (seat === 1) g.rect(-r * 0.72, -r * 0.72, r * 1.44, r * 1.44);
+  else {
+    const n = seat === 2 ? 3 : 10;
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + i * TAU / n, k = seat === 3 && i % 2 ? r * 0.45 : r * 1.08;
+      if (i) g.lineTo(Math.cos(a) * k, Math.sin(a) * k); else g.moveTo(Math.cos(a) * k, Math.sin(a) * k);
+    }
+    g.closePath();
+  }
+}
+
+function friendBall(g, b, seat) {
+  const R = CONFIG.ballR * 1.15;
+  disc(g, b.x + view.shx * 0.7, b.y + view.shy * 0.7, R, 'rgba(43,23,16,0.35)');
+  disc(g, b.x, b.y, R, '#fbf8ef', 4.5);
+  upright(g, b.x, b.y, () => {
+    shapePath(g, seat, R * 0.72);
+    g.fillStyle = MARKS[seat].colour; g.fill();
+    g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+  });
+}
+
+function drawFriends(g, dt) {
+  if (!friends.mine || !friends.game.seats) return;
+  const me = friends.seat, balls = [];
+  setWorld(g, 1);
+  for (let i = 0; i < friends.game.seats; i++) {
+    if (i === me || friends.game.gone[i]) continue;
+    const to = friends.ballOf(i);
+    if (!to) { shownBalls[i] = null; continue; }
+    let at = shownBalls[i];
+    // a picture that ended somewhere else slides to the true place
+    if (!at || to.rolling) at = shownBalls[i] = { x: to.x, y: to.y };
+    else { const k = Math.min(1, dt * 8); at.x += (to.x - at.x) * k; at.y += (to.y - at.y) * k; }
+    friendBall(g, at, i);
+    balls.push({ seat: i, at: at });
+  }
+  const s = friends.mine;
+  if (myRecord().done === NOT_DONE && !s.holed && !(s.held && s.held.by === 'can')) {
+    friendBall(g, s.ball, me);
+    balls.unshift({ seat: me, at: s.ball });
+  }
+  nameTags(g, balls);
+}
+
+/* Names in screen pixels, so that they read on any screen, moved apart where balls sit together. */
+function nameTags(g, balls) {
+  const m = view.m, taken = [];
+  g.save();
+  g.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
+  g.font = '900 13px Georgia, serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  const tags = balls.map(b => {
+    const x = m[0] * b.at.x + m[2] * b.at.y + m[4], y = m[1] * b.at.x + m[3] * b.at.y + m[5];
+    const mine = b.seat === friends.seat;
+    const text = MARKS[b.seat].ch + ' ' + (mine ? 'You' : short(friends.nameOf(b.seat)));
+    const w = g.measureText(text).width + 14, hgt = 20, gap = CONFIG.ballR * view.k + 8;
+    const spots = [[0, -gap - hgt / 2], [0, gap + hgt / 2], [0, -gap - hgt * 1.6], [0, gap + hgt * 1.6], [w, 0], [-w, 0], [0, -gap - hgt * 2.7], [0, gap + hgt * 2.7]];
+    let box = null;
+    for (const p of spots) {
+      const c = { x: Math.max(2, Math.min(view.w - w - 2, x + p[0] - w / 2)), y: Math.max(2, Math.min(view.h - hgt - 2, y + p[1] - hgt / 2)), w: w, h: hgt };
+      if (!box) box = c;
+      if (!taken.some(t => c.x < t.x + t.w && t.x < c.x + c.w && c.y < t.y + t.h && t.y < c.y + c.h)) { box = c; break; }
+    }
+    taken.push(box);
+    return { seat: b.seat, mine: mine, text: text, box: box, x: x, y: y };
+  });
+  // ours last, on top
+  tags.reverse().forEach(t => {
+    const b = t.box, cy = b.y + b.h / 2;
+    if (Math.abs(cy - t.y) > 34 || Math.abs(b.x + b.w / 2 - t.x) > 20) line(g, [[t.x, t.y], [b.x + b.w / 2, cy]], 'rgba(43,23,16,0.6)', 2);
+    g.beginPath();
+    if (g.roundRect) g.roundRect(b.x, b.y, b.w, b.h, 6); else g.rect(b.x, b.y, b.w, b.h);
+    g.fillStyle = t.mine ? '#ffd35c' : '#fff6de'; g.fill();
+    g.strokeStyle = INK; g.lineWidth = 2; g.stroke();
+    g.fillStyle = MARKS[t.seat].colour; g.fillText(t.text.slice(0, 1), b.x + 6, cy + 1);
+    g.fillStyle = INK; g.fillText(t.text.slice(1), b.x + 6 + g.measureText(t.text.slice(0, 1)).width, cy + 1);
+  });
+  g.restore();
+}
+
+/* ---------------- the friends' score card ---------------- */
+function openFriendsCard() {
+  mode = 'friends'; drag = null; friendsAsked = false; friendsDrawn = '';
+  setInert(true);
+  drawFriendsCard();
+  $('friends').hidden = false;
+  $('friends').scrollTop = 0;
+  const first = ['friends-again', 'friends-back', 'friends-leave'].map($).find(b => !b.hidden);
+  first.focus({ preventScroll: true });
+}
+
+function closeFriendsCard() {
+  if ($('friends').hidden) return;
+  $('friends').hidden = true;
+  setInert(false);
+  mode = 'play';
+  canvas.focus({ preventScroll: true });
+}
+
+/* The hole a player did best, against par, the earliest if several. */
+function bestOf(seat) {
+  let best = -1, by = 99;
+  friends.game.card[seat].forEach((e, i) => {
+    if (!(e & 128)) return;
+    const d = shotsOf(e) === 1 ? -9 : shotsOf(e) - HOLES[i].par;
+    if (d < by) { by = d; best = i; }
+  });
+  return best < 0 ? '' : scoreName(shotsOf(friends.game.card[seat][best]), HOLES[best].par, true).toLowerCase() + ' on ' + HOLES[best].name;
+}
+
+function drawFriendsCard() {
+  const g = friends.game, done = g.seats > 0 && allDone(g);
+  const next = friends.nextIn();
+  let title = 'Score card', note = HOLES[g.hole].name + ': ' + HOLES[g.hole].idea;
+  if (g.over) {
+    const won = winners(g);
+    const names = won.map(whose);
+    title = won.length === 1 ? (won[0] === friends.seat ? 'You win!' : names[0] + ' wins!') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ' share it!';
+    note = won.length ? 'Fewest shots: ' + totalOf(g, won[0]) + '.' : '';
+  } else if (done) {
+    title = g.hole === HOLES.length - 1 ? 'Last hole done' : 'Hole ' + (g.hole + 1) + ' done';
+    note = (g.hole === HOLES.length - 1 ? 'The winner in ' : 'Next hole in ') + (next === null ? 0 : next) + '…';
+  }
+  $('friends-title').textContent = title;
+  $('friends-note-card').textContent = note;
+  $('friends-back').hidden = done || g.over;
+  $('friends-again').hidden = !g.over;
+  $('friends-leave').textContent = friendsAsked ? 'Yes, leave the game' : 'Leave game';
+  $('friends-stay').hidden = !friendsAsked;
+  const names = eachSeat(whose).slice(0, g.seats);
+  const sign = JSON.stringify([g.card, g.gone, names, g.hole, g.over]);
+  if (sign === friendsDrawn) return;
+  friendsDrawn = sign;
+  const body = $('friends-rows');
+  body.textContent = '';
+  const bests = $('friends-bests');
+  bests.textContent = '';
+  const won = g.over ? winners(g) : [];
+  names.forEach((name, i) => {
+    const tr = document.createElement('tr');
+    if (won.includes(i)) tr.className = 'now';
+    const th = cell(tr, '', 'th'); th.scope = 'row';
+    th.appendChild(mark(i));
+    th.appendChild(document.createTextNode(' ' + short(name) + (g.gone[i] ? ' (left)' : '')));
+    g.card[i].forEach((e, k) => cell(tr, e ? String(shotsOf(e)) : '–', 'td', (e & 128 && shotsOf(e) <= HOLES[k].par ? 'good' : '') + (k === g.hole && !g.over ? ' here' : '')));
+    cell(tr, String(totalOf(g, i)), 'td', 'total');
+    body.appendChild(tr);
+    const best = g.over && bestOf(i);
+    if (best) {
+      const li = document.createElement('li');
+      li.appendChild(mark(i));
+      li.appendChild(document.createTextNode(' ' + (i === friends.seat ? 'Your' : name + '’s') + ' best: ' + best));
+      bests.appendChild(li);
+    }
+  });
+}
+
+$('friends-play').addEventListener('click', () => { wakeAudio(); playWithFriends(); });
+$('cheer').addEventListener('click', e => { wakeAudio(); friends && friends.cheer(); if (e.detail) canvas.focus({ preventScroll: true }); });
+$('friends-back').addEventListener('click', closeFriendsCard);
+$('friends-again').addEventListener('click', () => { wakeAudio(); friends && friends.again(); });
+$('friends-stay').addEventListener('click', () => { friendsAsked = false; drawFriendsCard(); $('friends-leave').focus(); });
+$('friends-leave').addEventListener('click', () => {
+  if (!friendsAsked) { friendsAsked = true; drawFriendsCard(); $('friends-stay').focus(); return; }
+  if (friends) friends.leave();
+});
+window.addEventListener('load', async () => {
+  if (!await window.Shed?.multiplayer?.available()) return;
+  $('friends-play').hidden = false;
+  if (location.hash.startsWith('#room=')) playWithFriends();
+});
 
 setMuted(muted);
 showTitle();
