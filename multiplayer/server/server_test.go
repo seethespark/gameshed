@@ -197,6 +197,20 @@ func TestTheHostDrops(t *testing.T) {
 	}
 }
 
+// The maker can put a player out of the room, and they stay out.
+func TestTheMakerRemovesAPlayer(t *testing.T) {
+	w := start(t)
+	a, b, c := w.join(1, 0), w.join(1, 1), w.join(1, 2)
+	c.send(protocol.ClientMessage{Type: protocol.Remove, To: 1})
+	c.refused(protocol.ErrorReply, protocol.NotHost)
+	a.send(protocol.ClientMessage{Type: protocol.Remove, To: 1})
+	b.bye(protocol.Left)
+	a.states(1, protocol.Gone)
+	c.states(1, protocol.Gone)
+	w.hello(w.claims(1, 1), 0).bye(protocol.Left)
+	w.logged("msg=removed", 1)
+}
+
 // 8. A damaged room file is set aside and the rest load.
 func TestDamagedRoomFiles(t *testing.T) {
 	w := start(t)
@@ -691,7 +705,7 @@ func TestRandomMessages(t *testing.T) {
 				claims := w.claims(byte(random.IntN(3)), uint8(random.IntN(4)))
 				c.Hello(ctx(), testBuild, random.Uint64N(5), sign(claims))
 				for range 40 {
-					m := protocol.ClientMessage{Type: uint8(1 + random.IntN(9)), To: []uint8{0, 1, 15}[random.IntN(3)],
+					m := protocol.ClientMessage{Type: uint8(1 + random.IntN(10)), To: []uint8{0, 1, 15}[random.IntN(3)],
 						ID: random.Uint64N(20), Epoch: random.Uint64N(3), Seq: random.Uint64N(20), Data: make([]byte, random.IntN(100))}
 					if m.Type == protocol.Hello || m.Type == protocol.Leave && random.IntN(5) > 0 {
 						m.Type = protocol.Act

@@ -124,6 +124,12 @@ is anything but `hello` first (a type nobody knows is ignored even then), and a 
 | 7 check | 0 | seq `n`, 4 bytes | The host's checksum after an action |
 | 8 resync | 0 | | "My game has gone wrong": please send a fresh `welcome` |
 | 9 renew | 0 | ticket | A fresh ticket for the same seat |
+| 10 remove | the seat | | Puts that player out for good. Seat 0 only |
+
+**Removing.** The room's maker, seat 0, can put anyone else out, whoever the host is; another seat gets `error` `not_host`. The
+removed player gets `bye` `left` (no retry), and the seat counts as left for good, exactly as if they had sent `leave`: everybody gets
+`players`, the host moves if need be, and their later tickets get `left`. It works while the room is recovering. Removing seat 0, a
+seat already left, or one the service has never seen is ignored, so the web server must also stop issuing tickets to them.
 
 ### From the service
 

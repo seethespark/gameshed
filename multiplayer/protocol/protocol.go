@@ -22,6 +22,7 @@ const (
 	Check   = 7
 	Resync  = 8
 	Renew   = 9
+	Remove  = 10
 )
 
 // Types sent by the service.
@@ -116,7 +117,7 @@ func Limit(first byte) int {
 // ClientMessage is a message from a browser. Which fields are set depends on Type.
 type ClientMessage struct {
 	Type  uint8
-	To    uint8              // cast
+	To    uint8              // cast; the seat to remove
 	Build [BuildSize]byte    // hello
 	Have  uint64             // hello
 	ID    uint64             // act
@@ -176,15 +177,13 @@ func DecodeClient(msg []byte) (ClientMessage, error) {
 	}
 	m.Type = msg[0] >> 4
 	low := msg[0] & 0x0f
-	if m.Type < Hello || m.Type > Renew {
+	if m.Type < Hello || m.Type > Remove {
 		return m, ErrUnknown
 	}
-	if m.Type == Cast {
-		if low >= MaxSeats && low != Everyone {
-			return m, ErrMalformed
-		}
+	switch {
+	case m.Type == Cast && (low < MaxSeats || low == Everyone), m.Type == Remove && low < MaxSeats:
 		m.To = low
-	} else if low != 0 {
+	case m.Type == Cast || m.Type == Remove || low != 0:
 		return m, ErrMalformed
 	}
 	r := reader{b: msg[1:]}
@@ -210,7 +209,7 @@ func DecodeClient(msg []byte) (ClientMessage, error) {
 		copy(m.Sum[:], r.take(ChecksumSize))
 	case Renew:
 		m.Data = r.rest()
-	case Leave, Resync:
+	case Leave, Resync, Remove:
 	}
 	if r.bad || len(r.b) != 0 {
 		return ClientMessage{Type: m.Type}, ErrMalformed
@@ -221,7 +220,7 @@ func DecodeClient(msg []byte) (ClientMessage, error) {
 // AppendClient writes a message as a browser would. It is for tests, samples and the load test.
 func AppendClient(dst []byte, m ClientMessage) []byte {
 	low := uint8(0)
-	if m.Type == Cast {
+	if m.Type == Cast || m.Type == Remove {
 		low = m.To
 	}
 	dst = append(dst, Header(m.Type, low))
@@ -239,7 +238,7 @@ func AppendClient(dst []byte, m ClientMessage) []byte {
 	case Check:
 		dst = binary.AppendUvarint(dst, m.Seq)
 		return append(dst, m.Sum[:]...)
-	case Leave, Resync:
+	case Leave, Resync, Remove:
 		return dst
 	}
 	return append(dst, m.Data...)

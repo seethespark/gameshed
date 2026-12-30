@@ -114,7 +114,11 @@ func (a *actor) handle(e event) {
 		if seat := a.room.Seat(e.c.id); seat >= 0 && e.m.Type == protocol.Leave {
 			a.s.log.Info("left", "room", a.name, "seat", seat)
 		}
+		removing := e.m.Type == protocol.Remove && !a.room.Gone(int(e.m.To))
 		a.room.Message(now, e.c.id, e.m, e.buf.msg, &a.out)
+		if removing && a.room.Gone(int(e.m.To)) {
+			a.s.log.Info("removed", "room", a.name, "seat", e.m.To)
+		}
 	case evRenew:
 		a.room.Renew(now, e.c.id, *e.claim, e.err, &a.out)
 	case evDrop:

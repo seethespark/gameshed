@@ -603,6 +603,75 @@ func TestResync(t *testing.T) {
 	h.welcome(a)
 }
 
+func (h *harness) remove(c Conn, seat uint8) {
+	h.send(c, protocol.ClientMessage{Type: protocol.Remove, To: seat})
+}
+
+func TestRemove(t *testing.T) {
+	t.Run("only the maker, whoever hosts", func(t *testing.T) {
+		h := newHarness(t)
+		a, b := h.join(0), h.join(1)
+		c := h.join(2)
+		h.drop(a)
+		h.pass(HostWait) // seat 1 hosts now
+		h.forget()
+		h.remove(b, 2)
+		h.reason(b, protocol.ErrorReply, protocol.NotHost)
+		h.none(c, protocol.Bye)
+		a = h.join(0)
+		h.forget()
+		h.saved = nil
+		h.remove(a, 1) // the host
+		h.reason(b, protocol.Bye, protocol.Left)
+		if !h.shut[b] {
+			t.Fatal("left open")
+		}
+		for _, x := range []Conn{a, c} {
+			if p := h.one(x, protocol.Players); p.Players[1].State != protocol.Gone {
+				t.Fatalf("%+v", p)
+			}
+			if m := h.one(x, protocol.Host); m.From != 0 || m.Epoch != 2 {
+				t.Fatalf("%+v", m)
+			}
+		}
+		if h.saved == nil || !h.saved.Players[1].Left {
+			t.Fatal("not written at once: a crash would let them back")
+		}
+		h.reason(h.join(1), protocol.Bye, protocol.Left)
+	})
+	t.Run("someone who is away, then the seat that was never taken, and the maker", func(t *testing.T) {
+		h := newHarness(t)
+		a, b := h.join(0), h.join(1)
+		h.drop(b)
+		h.forget()
+		h.remove(a, 1)
+		if p := h.one(a, protocol.Players); p.Players[1].State != protocol.Gone {
+			t.Fatalf("%+v", p)
+		}
+		for _, seat := range []uint8{0, 1, 3, 7} { // the maker, gone already, empty, past the room's seats
+			h.remove(a, seat)
+		}
+		if len(h.got[a]) != 0 || h.shut[a] || h.dead {
+			t.Fatalf("not ignored: %+v", h.got[a])
+		}
+		h.welcome(h.join(3)) // an empty seat is still free
+	})
+	t.Run("while recovering", func(t *testing.T) {
+		h := recovered(t)
+		b := h.joinWith(claims(1), build, 9)
+		a := h.joinWith(claims(0), build, 3)
+		h.one(b, protocol.Want)
+		h.forget()
+		h.remove(a, 1) // the one being asked: recovery ends with the disk copy
+		h.reason(b, protocol.Bye, protocol.Left)
+		w := h.welcome(a)
+		if string(w.Snapshot) != "disk" || w.Players[1].State != protocol.Gone {
+			t.Fatalf("%+v", w)
+		}
+		h.reason(h.join(1), protocol.Bye, protocol.Left)
+	})
+}
+
 // recovered makes a room as it would be loaded after a crash: two seats, a snapshot and an action.
 func recovered(t *testing.T) *harness {
 	h := newHarness(t)
@@ -811,9 +880,13 @@ func TestRandomEvents(t *testing.T) {
 				}
 				kinds := []uint8{protocol.Act, protocol.Cast, protocol.Save, protocol.Restore, protocol.Check, protocol.Resync, protocol.Act}
 				if random.IntN(40) == 0 {
-					kinds = []uint8{protocol.Leave}
+					kinds = []uint8{protocol.Leave, protocol.Remove}
 				}
-				h.send(c, protocol.ClientMessage{Type: kinds[random.IntN(len(kinds))], To: []uint8{0, 1, 2, 3, 15}[random.IntN(5)],
+				kind, to := kinds[random.IntN(len(kinds))], []uint8{0, 1, 2, 3, 15}[random.IntN(5)]
+				if kind == protocol.Remove {
+					to %= 8
+				}
+				h.send(c, protocol.ClientMessage{Type: kind, To: to,
 					ID: random.Uint64N(30), Epoch: random.Uint64N(3), Seq: random.Uint64N(30), Data: make([]byte, random.IntN(200))})
 			}
 			// A connection the room closed is gone; the shell tells it so.

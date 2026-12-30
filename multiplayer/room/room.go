@@ -168,6 +168,9 @@ func (r *Room) Connected() int {
 	return n
 }
 
+// Gone says whether a seat has been given up for good.
+func (r *Room) Gone(seat int) bool { return r.players[seat].left }
+
 // Seat is the seat a connection holds, or -1.
 func (r *Room) Seat(c Conn) int {
 	if c != 0 {
@@ -441,15 +444,35 @@ func (r *Room) Message(now time.Time, conn Conn, m protocol.ClientMessage, raw [
 		}
 
 	case protocol.Leave:
-		p.left, r.dirty = true, true
-		refuse(o, conn, protocol.Left)
-		r.gone(now, i, o)
+		r.putOut(now, i, o)
 		if r.allLeft() {
 			r.end(o)
 			return
 		}
+
+	case protocol.Remove:
+		// Only the room's maker, whoever hosts. It works while recovering too, and isn't rate
+		// limited: it is there for safety, and must not be quietly dropped.
+		seat := int(m.To)
+		switch {
+		case i != 0:
+			o.send(conn, protocol.AppendError(nil, protocol.NotHost))
+		case seat != 0 && r.players[seat].known && !r.players[seat].left:
+			r.putOut(now, seat, o) // the maker is still in, so the room goes on
+		}
 	}
 	r.finish(now, o)
+}
+
+// putOut gives up a seat for good, whether its player left or was removed.
+func (r *Room) putOut(now time.Time, i int, o *Out) {
+	p := &r.players[i]
+	p.left, r.dirty = true, true
+	r.written = time.Time{} // written at once: a crash mustn't let them back in
+	if p.conn != 0 {
+		refuse(o, p.conn, protocol.Left)
+	}
+	r.gone(now, i, o)
 }
 
 func (r *Room) act(now time.Time, i int, m protocol.ClientMessage, o *Out) {

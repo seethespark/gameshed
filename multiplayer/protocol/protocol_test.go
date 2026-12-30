@@ -24,6 +24,7 @@ var clientGolden = []struct {
 	{"check", ClientMessage{Type: Check, Seq: 9, Sum: [4]byte{0xde, 0xad, 0xbe, 0xef}}, []byte{0x70, 9, 0xde, 0xad, 0xbe, 0xef}},
 	{"resync", ClientMessage{Type: Resync}, []byte{0x80}},
 	{"renew", ClientMessage{Type: Renew, Data: []byte("T")}, []byte{0x90, 'T'}},
+	{"remove", ClientMessage{Type: Remove, To: 3}, []byte{0xa3}},
 }
 
 func TestClientWire(t *testing.T) {
@@ -76,7 +77,10 @@ func TestStrict(t *testing.T) {
 	}{
 		"empty":                 {nil, ErrMalformed},
 		"type 0":                {[]byte{0x00}, ErrUnknown},
-		"type 10":               {[]byte{0xa0, 1}, ErrUnknown},
+		"type 11":               {[]byte{0xb0, 1}, ErrUnknown},
+		"remove seat 8":         {[]byte{0xa8}, ErrMalformed},
+		"remove seat 15":        {[]byte{0xaf}, ErrMalformed},
+		"bytes after remove":    {[]byte{0xa1, 0}, ErrMalformed},
 		"low bits on an act":    {[]byte{0x21, 1}, ErrMalformed},
 		"cast to seat 8":        {[]byte{0x38}, ErrMalformed},
 		"cast to 14":            {[]byte{0x3e}, ErrMalformed},
