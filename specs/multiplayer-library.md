@@ -56,7 +56,10 @@ a browser that disagrees asks for the host's game, and gets `load`.
 **A game must not change its state except in `load`, `action` and `cast`.** Anything it draws early, such as its own flyer, is a
 guess to be put right. A real-time game is the one exception: its host runs the world in a loop of its own and casts it.
 
-Two rules that are easy to miss:
+**Check that every action is legal, and ignore one that isn't.** The service can't, and after it has crashed the same action can
+arrive a second time. Every browser holds the same game, so every browser ignores the same ones.
+
+Two more rules that are easy to miss:
 
 - **`load(null)` must make the same new game everywhere.** If a new game has anything random in it, the host sends the set-up, such
   as a seed, as the first action.
@@ -82,8 +85,9 @@ During a game a small line says who is away. "Lost the connection. Trying again�
 
 The room's maker, in seat 0, can put somebody out, from the waiting screen and during a game. During a game a small **Players**
 button by the line opens a list of nicknames, and the maker has **Remove** beside each other one. It asks once to confirm. It sends
-`POST /play/rooms/{code}/remove` with `{"seat": n}`, then the message `remove` (type 10, the low 4 bits the seat, no body), again
-after a reconnection until the players list shows them gone. The one put out gets `bye` `left`, is shown "You’ve left this game."
+`POST /play/rooms/{code}/remove` with `{"seat": n}`, then the message `remove` (type 10, the low 4 bits the seat, no body). The
+service ignores a seat it has never seen, so it is said again after a reconnection, and if that seat then connects, until the players
+list shows them gone. The one put out gets `bye` `left`, is shown "You’ve left this game."
 and the game hears `over('left')`. To everybody else their state is simply `'left'`. The list leaves room for one more button, for
 "Something's wrong" (GS37).
 

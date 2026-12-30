@@ -327,7 +327,9 @@
             gone(c);
             break;
           case 10: {
-            if (i !== 0 || low === 0 || low > 7 || !other(c)) return;
+            // Seat 0 only, never rate limited, and ignored for a seat never seen.
+            if (i !== 0) { c.toClient(error(5)); return; }
+            if (low === 0 || low > 7 || !room.players[low].known || room.players[low].left) return;
             const gonner = seated(low);
             room.players[low].left = true;
             changed();

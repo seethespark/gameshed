@@ -523,7 +523,7 @@
         case 'players': {
           const back = m.players.some(p => p.state === 'here' && !players.some(q => q.seat === p.seat && q.state === 'here'));
           players = m.players;
-          for (const s of removals) if (players.some(p => p.seat === s && p.state === 'left')) removals.delete(s);
+          tellRemovals(); // the service ignores a seat it has never seen, so say again once it has
           tellPlayers();
           update();
           if (back) vouch();
@@ -745,6 +745,14 @@
         });
         post(true);
       },
+      // Seats the web server says are given up. Only the maker's word counts with the service, which
+      // may not have heard: a page that was reloaded, or a player who hadn't connected yet.
+      gone(seats) {
+        const fresh = seats.filter(s => s !== 0 && !removals.has(s) && !players.some(p => p.seat === s && p.state === 'left'));
+        if (over || !fresh.length) return;
+        for (const s of fresh) removals.add(s);
+        tellRemovals();
+      },
       // Only the maker, in seat 0, can put somebody out. The web server is told first, so that they get
       // no more tickets.
       remove(who, done) {
@@ -938,6 +946,7 @@
         waiting();
         seated.start();
       } else {
+        if (room.you.seat === 0) seated.gone(room.players.filter(p => p.left).map(p => p.seat));
         waiting();
         started();
       }
@@ -974,6 +983,7 @@
       const players = seated.players, gone = new Set(room.players.filter(p => p.left).map(p => p.seat));
       for (const p of players) if (p.state === 'left') gone.add(p.seat);
       if (gone.size >= room.seats - 1) return;
+      if (room.you.seat === 0) seated.gone([...gone]);
       for (let seat = 0; seat < room.seats; seat++) {
         const p = players.find(x => x.seat === seat);
         if (!gone.has(seat) && (!p || (!returning && p.state === 'away'))) return;

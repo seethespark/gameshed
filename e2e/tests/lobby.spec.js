@@ -233,3 +233,19 @@ test('no news is asked for while the page is hidden, or once the lobby is closed
   expect(looks()).toBe(before);
   await expect(page.locator('[data-shed-multiplayer]')).toHaveCount(0);
 });
+
+test('putting out somebody who never connected is said again if they do', async ({ page }) => {
+  const world = await stub(page, {
+    'POST remove': w => { w.room.players[1].left = true; return [200, w.room]; },
+  });
+  world.room = view([player(0, 'Sam'), player(1, 'Bo')]);
+  await page.goto('/testgame/');
+  await page.click('#play');
+  await page.getByRole('button', { name: 'Make a game' }).click();
+  await page.getByRole('button', { name: 'Remove Bo' }).click();
+  await page.getByRole('button', { name: 'Yes, remove' }).click();
+  await expect.poll(() => world.sent.filter(b => b === 0xa1).length).toBe(1);
+  world.states = [[0, 1, 'Sam'], [1, 1, 'Bo']]; // the service sees them after all
+  world.tell();
+  await expect.poll(() => world.sent.filter(b => b === 0xa1).length).toBe(2);
+});
