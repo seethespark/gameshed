@@ -136,6 +136,7 @@ func connect(ctx context.Context, hosted bool) (*database, error) {
 			Limits:      &limit.Limiter{Counter: limit.PG{Pool: pool}, Key: limitKey, Now: time.Now},
 			Secure:      hosted,
 			BehindProxy: hosted,
+			Address:     sender.Address,
 			Settle:      1500 * time.Millisecond,
 		}),
 	}, nil

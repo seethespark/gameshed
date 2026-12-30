@@ -15,6 +15,10 @@ var Tables = []db.Table{
 	{Name: "sign_in_event", Class: db.Record},
 	{Name: "attempt_count", Class: db.Ephemeral},
 	{Name: "email_sent", Class: db.Record},
+	{Name: "guardianship", Class: db.Entity},
+	{Name: "player_group", Class: db.Entity},
+	{Name: "player_group_membership", Class: db.Entity},
+	{Name: "player_group_invitation", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
 }
 
 // Functions are the ones the site's own role may call. Every other is for the owner alone.

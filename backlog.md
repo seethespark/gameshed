@@ -24,9 +24,14 @@ A daily job for the limits in `docs/data-design.md` that signing in doesn't alre
 Copied from `plinth`: PKCE, state and nonce, matched on Google's subject, with safe linking to an existing account. The button is hidden until the credentials are set. **Needs from Nick:** a Google OAuth client.
 
 ### GS8 Families and children's logins
-**Status:** todo · **Size:** L · **Plan:** stage 2 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 2 · **For:** person
 
-The `child` sign-in method, guardianship, the parent's page and the generated passphrase (`spec.md` §3).
+Built to `specs/families.md`. **To check:** on your own machine with collecting on, make a login for a child, sign in with it on another device, and read the words on every page as a parent and as a nine-year-old.
+
+### GS40 Handing a login over at 13
+**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
+
+A parent gives the young person's email; they open a link and choose a password, and the login becomes their own (`spec.md` §3). Needs its own short-lived record of the pending address, never an unconfirmed sign-in method, or anyone joining with that address could take the login over.
 
 ### GS9 Roles, passkeys and the admin area
 **Status:** todo · **Size:** L · **Plan:** stage 2 · **For:** agent.claude.opus

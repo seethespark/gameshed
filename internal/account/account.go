@@ -216,19 +216,38 @@ func (s *Service) useLink(ctx context.Context, l Link) error {
 // decoy is hashed against when there is no account, so that a miss takes as long as a hit.
 const decoy = "a password nobody has"
 
-// SignIn checks a password and starts a session.
-func (s *Service) SignIn(ctx context.Context, email, pass string) (session string, err error) {
-	clean, err := CleanEmail(email)
-	var m Method
-	if err == nil {
-		m, err = s.Store.MethodByEmail(ctx, clean)
+// CleanWho is the stored form of what somebody signs in with: an email address, or a child's
+// username.
+func CleanWho(who string) (string, error) {
+	if strings.Contains(who, "@") {
+		return CleanEmail(who)
 	}
-	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrEmail) {
+	return CleanUsername(who)
+}
+
+func (s *Service) methodBy(ctx context.Context, who string) (Method, error) {
+	clean, err := CleanWho(who)
+	switch {
+	case err != nil:
+		return Method{}, ErrNotFound
+	case strings.Contains(clean, "@"):
+		return s.Store.MethodByEmail(ctx, clean)
+	}
+	return s.Store.MethodByUsername(ctx, clean)
+}
+
+// SignIn checks a password, or a child's passphrase, and starts a session.
+func (s *Service) SignIn(ctx context.Context, who, pass string) (session string, err error) {
+	m, err := s.methodBy(ctx, who)
+	if errors.Is(err, ErrNotFound) {
 		_, _ = s.Hash(decoy)
 		s.record(ctx, "sign_in_failed", nil)
 		return "", ErrWrong
 	} else if err != nil {
 		return "", err
+	}
+	if m.Username != "" {
+		pass = spoken(pass)
 	}
 	ok, err := s.Verify(pass, m.SecretHash)
 	if err != nil {
@@ -242,7 +261,7 @@ func (s *Service) SignIn(ctx context.Context, email, pass string) (session strin
 		s.record(ctx, "sign_in_failed", &m.AccountID)
 		return "", ErrWrong
 	}
-	if m.VerifiedAt == nil { // only after the right password, so it gives nothing away
+	if m.VerifiedAt == nil && m.Username == "" { // only after the right password, so it gives nothing away
 		if err := s.sendLink(ctx, m, Verify); err != nil {
 			return "", err
 		}
@@ -400,23 +419,32 @@ func (s *Service) ChangeNickname(ctx context.Context, id ids.UUID, name string) 
 	return s.Store.SetNickname(ctx, id, name)
 }
 
-// Delete removes an account and everything personal in it, for good.
+// Delete removes an account and everything personal in it, for good. Children nobody else looks
+// after go with it.
 func (s *Service) Delete(ctx context.Context, id ids.UUID, pass string) error {
 	if _, err := s.prove(ctx, id, pass); err != nil {
 		return err
 	}
 	return s.Store.InTx(ctx, func(ctx context.Context) error {
-		if err := s.Store.Record(ctx, "deleted", &id, s.Now()); err != nil {
+		after, err := s.leaveFamily(ctx, id)
+		if err != nil {
 			return err
 		}
-		return s.Store.Erase(ctx, id, s.Now())
+		if err := s.erase(ctx, id); err != nil {
+			return err
+		}
+		return after(ctx)
 	})
 }
 
+// prove checks the password of somebody already signed in. A child has none of these powers.
 func (s *Service) prove(ctx context.Context, id ids.UUID, pass string) (Method, error) {
 	m, err := s.Store.MethodOf(ctx, id)
 	if err != nil {
 		return Method{}, err
+	}
+	if m.Username != "" {
+		return Method{}, ErrNotFound
 	}
 	if ok, err := s.Verify(pass, m.SecretHash); err != nil {
 		return Method{}, err

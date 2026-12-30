@@ -3,6 +3,7 @@ package mem
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -19,6 +20,7 @@ type link struct {
 type Event struct {
 	Kind    string
 	Account *ids.UUID
+	at      time.Time
 }
 
 // Store is safe for concurrent use.
@@ -29,11 +31,17 @@ type Store struct {
 	sessions map[[32]byte]account.Session
 	links    map[[32]byte]link
 	events   []Event
+
+	families    map[ids.UUID]family
+	members     map[ids.UUID]ids.UUID // account to family
+	guardians   map[pair]account.Guardianship
+	invitations map[[32]byte]invitation
 }
 
 func New() *Store {
 	return &Store{accounts: map[ids.UUID]account.Account{}, methods: map[ids.UUID]account.Method{},
-		sessions: map[[32]byte]account.Session{}, links: map[[32]byte]link{}}
+		sessions: map[[32]byte]account.Session{}, links: map[[32]byte]link{},
+		families: map[ids.UUID]family{}, members: map[ids.UUID]ids.UUID{}, guardians: map[pair]account.Guardianship{}, invitations: map[[32]byte]invitation{}}
 }
 
 var _ account.Store = (*Store)(nil)
@@ -53,12 +61,14 @@ func (s *Store) InTx(ctx context.Context, fn func(context.Context) error) error 
 		return fn(ctx)
 	}
 	s.mu.Lock()
-	old := &Store{accounts: clone(s.accounts), methods: clone(s.methods), sessions: clone(s.sessions), links: clone(s.links), events: append([]Event(nil), s.events...)}
+	old := &Store{accounts: clone(s.accounts), methods: clone(s.methods), sessions: clone(s.sessions), links: clone(s.links), events: append([]Event(nil), s.events...),
+		families: clone(s.families), members: clone(s.members), guardians: clone(s.guardians), invitations: clone(s.invitations)}
 	s.mu.Unlock()
 	err := fn(context.WithValue(ctx, inTx{}, true))
 	if err != nil {
 		s.mu.Lock()
 		s.accounts, s.methods, s.sessions, s.links, s.events = old.accounts, old.methods, old.sessions, old.links, old.events
+		s.families, s.members, s.guardians, s.invitations = old.families, old.members, old.guardians, old.invitations
 		s.mu.Unlock()
 	}
 	return err
@@ -76,7 +86,7 @@ func (s *Store) Create(_ context.Context, a account.Account, m account.Method) e
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, o := range s.methods {
-		if o.Email == m.Email {
+		if o.Email == m.Email && o.Username == m.Username {
 			return account.ErrTaken
 		}
 	}
@@ -107,7 +117,11 @@ func change[K comparable, V any](s *Store, m map[K]V, k K, fn func(*V)) error {
 }
 
 func (s *Store) Account(_ context.Context, id ids.UUID) (account.Account, error) {
-	return get(s, s.accounts, id)
+	a, err := get(s, s.accounts, id)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a.Child = err == nil && s.isChild(id)
+	return a, err
 }
 func (s *Store) SetNickname(_ context.Context, id ids.UUID, n string) error {
 	return change(s, s.accounts, id, func(a *account.Account) { a.Nickname = n })
@@ -127,6 +141,23 @@ func (s *Store) Erase(ctx context.Context, id ids.UUID, _ time.Time) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	for p := range s.guardians {
+		if p.a == id {
+			delete(s.guardians, p)
+			if !s.isChild(p.b) {
+				return errors.New("a child needs a guardian")
+			}
+		}
+		if p.b == id {
+			delete(s.guardians, p)
+		}
+	}
+	delete(s.members, id)
+	for h, i := range s.invitations {
+		if i.By == id {
+			delete(s.invitations, h)
+		}
+	}
 	delete(s.accounts, id)
 	for k, m := range s.methods {
 		if m.AccountID == id {
@@ -158,6 +189,9 @@ func (s *Store) find(ok func(account.Method) bool) (account.Method, error) {
 }
 func (s *Store) MethodByEmail(_ context.Context, email string) (account.Method, error) {
 	return s.find(func(m account.Method) bool { return m.Email == email })
+}
+func (s *Store) MethodByUsername(_ context.Context, name string) (account.Method, error) {
+	return s.find(func(m account.Method) bool { return m.Username == name })
 }
 func (s *Store) MethodOf(_ context.Context, id ids.UUID) (account.Method, error) {
 	return s.find(func(m account.Method) bool { return m.AccountID == id })
@@ -237,10 +271,10 @@ func (s *Store) EndLinks(_ context.Context, m ids.UUID, p account.Purpose, _ tim
 	return nil
 }
 
-func (s *Store) Record(_ context.Context, kind string, id *ids.UUID, _ time.Time) error {
+func (s *Store) Record(_ context.Context, kind string, id *ids.UUID, at time.Time) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.events = append(s.events, Event{kind, id})
+	s.events = append(s.events, Event{kind, id, at})
 	return nil
 }
 func (s *Store) Tidy(_ context.Context, now time.Time) error {
@@ -254,6 +288,11 @@ func (s *Store) Tidy(_ context.Context, now time.Time) error {
 	for h, l := range s.links {
 		if now.Sub(l.ExpiresAt) > account.KeepLinks {
 			delete(s.links, h)
+		}
+	}
+	for h, i := range s.invitations {
+		if now.Sub(i.ExpiresAt) > account.KeepLinks {
+			delete(s.invitations, h)
 		}
 	}
 	return nil

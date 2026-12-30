@@ -89,13 +89,13 @@ An account is a child's when it has a live `guardianship` row as the child.
 
 ### Groups and gates
 
-**`player_group`**: `player_group_id`, `kind` (`family`, `staff`), `name` (*personal, indirect*), `tier_id` (null, or the
-tier it lifts members to).
+**`player_group`**: `player_group_id`, `kind` (`family`, `staff`), `name` (what administrators call a staff group; null for
+a family, as we don't ask), `tier_id` (null, or the tier it lifts members to).
 
 **`player_group_membership`**: `player_group_membership_id`, `player_group_id`, `account_id`, `role` (`owner`,
 `member`). One live row per account and group. An account belongs to at most one family.
 
-**`player_group_invitation`**: `player_group_invitation_id`, `player_group_id`, `token_hash`, `expires_at` (7 days),
+**`player_group_invitation`**: `player_group_invitation_id`, `player_group_id`, `invited_by_account_id`, `token_hash`, `expires_at` (7 days),
 `accepted_by_account_id`. *Exempt from the log: short-lived.*
 
 **`tier`**: `tier_id`, `name`, `position` (higher includes everything lower), `is_available`.

@@ -1,0 +1,107 @@
+{{define "content"}}
+{{- range .Family.Children}}
+<section class="child">
+<h2>{{.Nickname}}</h2>
+<dl>
+<dt>{{t "members.username"}}</dt><dd>{{.Username}}</dd>
+<dt>{{t "members.family.used"}}</dt><dd>{{.LastUsed}}</dd>
+<dt>{{t "members.family.friends"}}</dt><dd>{{.Friends}}</dd>
+</dl>
+<details>
+<summary>{{t "members.family.rename"}}</summary>
+<form method="post" action="/family/nickname">
+<input type="hidden" name="child" value="{{.ID}}">
+<label for="nickname-{{.ID}}">{{t "members.nickname"}}</label>
+<p class="why" id="nickname-why-{{.ID}}">{{t "members.nickname.why"}}</p>
+<input id="nickname-{{.ID}}" name="nickname" value="{{.Nickname}}" maxlength="{{$.Max}}" autocomplete="off" required aria-describedby="nickname-why-{{.ID}}">
+<button class="plain">{{t "members.account.nickname.go"}}</button>
+</form>
+</details>
+<details>
+<summary>{{t "members.family.words"}}</summary>
+<p>{{t "members.family.words.why"}}</p>
+<form method="post" action="/family/passphrase"><input type="hidden" name="child" value="{{.ID}}"><button class="plain">{{t "members.family.words.go"}}</button></form>
+<form method="post" action="/family/sign-out"><input type="hidden" name="child" value="{{.ID}}"><button class="plain">{{t "members.family.sign_out"}}</button></form>
+</details>
+<details>
+<summary>{{t "members.family.friends"}}</summary>
+<p>{{t "members.family.friends.why"}}</p>
+<form method="post" action="/family/friends">
+<input type="hidden" name="child" value="{{.ID}}">
+{{- if .Agreed}}
+<button class="plain">{{t "members.family.friends.stop"}}</button>
+{{- else}}
+<input type="hidden" name="agree" value="yes">
+<label for="friends-{{.ID}}">{{t "members.your_password"}}</label>
+<input id="friends-{{.ID}}" name="password" type="password" autocomplete="current-password" required>
+<button class="plain">{{t "members.family.friends.go"}}</button>
+{{- end}}
+</form>
+</details>
+<details>
+<summary>{{t "members.family.data"}}</summary>
+<form method="post" action="/family/download"><input type="hidden" name="child" value="{{.ID}}"><button class="plain">{{t "members.download"}}</button></form>
+<p>{{t "members.family.delete.why"}}</p>
+<form method="post" action="/family/delete">
+<input type="hidden" name="child" value="{{.ID}}">
+<label for="delete-{{.ID}}">{{t "members.your_password"}}</label>
+<input id="delete-{{.ID}}" name="password" type="password" autocomplete="current-password" required>
+<button class="grave">{{t "members.family.delete.go"}}</button>
+</form>
+</details>
+</section>
+{{- else}}
+<p>{{t "members.family.intro"}}</p>
+{{- end}}
+{{- if not .Family.Full}}
+<section>
+<h2>{{t "members.family.add"}}</h2>
+<p>{{t "members.family.add.why"}}</p>
+<form method="post" action="/family/add">
+<label for="nickname">{{t "members.family.add.nickname"}}</label>
+<p class="why" id="nickname-why">{{t "members.family.add.nickname.why"}}</p>
+<input id="nickname" name="nickname" value="{{.Nickname}}" maxlength="{{.Max}}" autocomplete="off" required aria-describedby="nickname-why">
+<label for="username">{{t "members.family.add.username"}}</label>
+<p class="why" id="username-why">{{t "members.family.add.username.why"}}</p>
+<input id="username" name="username" value="{{.Username}}" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="username-why">
+<label for="add-password">{{t "members.your_password"}}</label>
+<input id="add-password" name="password" type="password" autocomplete="current-password" required>
+<label class="tick"><input type="checkbox" name="declare" value="yes" required>{{t "members.declare"}}</label>
+<button>{{t "members.family.add.go"}}</button>
+</form>
+</section>
+{{- end}}
+<section>
+<h2>{{t "members.family.other"}}</h2>
+{{- if .Family.Other}}
+<p>{{t "members.family.other.with"}} <strong>{{.Family.Other}}</strong></p>
+{{- if .Family.Owner}}
+<details>
+<summary>{{t "members.family.remove"}}</summary>
+<p>{{t "members.family.remove.why"}}</p>
+<form method="post" action="/family/remove">
+<label for="remove-password">{{t "members.your_password"}}</label>
+<input id="remove-password" name="password" type="password" autocomplete="current-password" required>
+<button class="grave">{{t "members.family.remove"}}</button>
+</form>
+</details>
+{{- else}}
+<details>
+<summary>{{t "members.family.leave"}}</summary>
+<p>{{t "members.family.leave.why"}}</p>
+<form method="post" action="/family/leave"><button class="grave">{{t "members.family.leave"}}</button></form>
+</details>
+{{- end}}
+{{- else}}
+<details>
+<summary>{{t "members.family.invite"}}</summary>
+<p>{{t "members.family.invite.why"}}</p>
+<form method="post" action="/family/invite">
+<label for="invite-password">{{t "members.your_password"}}</label>
+<input id="invite-password" name="password" type="password" autocomplete="current-password" required>
+<button class="plain">{{t "members.family.invite.go"}}</button>
+</form>
+</details>
+{{- end}}
+</section>
+{{end}}
