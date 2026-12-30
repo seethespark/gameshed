@@ -104,7 +104,8 @@ A game must work when `Shed` is missing.
 - **Passwords** are at least 15 characters, with no other rules, checked against known breached passwords.
 - **A line beside each question** says why we ask it.
 - **Nicknames** are the only name anyone else sees. A blocked-word list applies, and administrators can reset one. They needn't be unique, and we say not to use a full name. Everyone
-  chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it.
+  chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it. Signing in with Google is in
+  `specs/google-sign-in.md`.
 - **Email** goes through Postmark, and only to verify an address, reset a password or warn that an unused account will be
   deleted. Postmark's open and click tracking stay off. Its token is a setting; with none, links are written to the log on a
   developer's machine and nothing is sent anywhere else.
@@ -199,7 +200,13 @@ everyone, groups included, for when something is badly wrong.
 feature *inside* a game that has already been sent to the browser is only hidden: someone determined could turn it on.
 Anything worth paying for must be a whole game, a separate file or something the server does.
 
-**Caching.** Only games open to visitors may be cached publicly.
+**Caching.** Only games open to visitors may be cached publicly. The shed itself never is once people can sign in, as its shelf
+depends on who is looking.
+
+**If the database fails,** the last known rules hold, a stop included. With none known, released games are open and nothing else
+is. A change reaches visitors within about a minute and a half.
+
+**Children can't join staff groups:** a parent hasn't agreed to unfinished games.
 
 ## 7. Usage
 

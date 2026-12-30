@@ -88,12 +88,66 @@ func clone[K comparable, V any](m map[K]V) map[K]V {
 func (s *Store) Create(_ context.Context, a account.Account, m account.Method) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, o := range s.methods {
-		if o.Email == m.Email && o.Username == m.Username {
-			return account.ErrTaken
-		}
+	if s.taken(m) {
+		return account.ErrTaken
 	}
 	s.accounts[a.ID], s.methods[m.ID] = a, m
+	return nil
+}
+
+// taken is what the unique indexes in Postgres refuse.
+func (s *Store) taken(m account.Method) bool {
+	for _, o := range s.methods {
+		switch {
+		case m.Subject != "" && o.Subject == m.Subject,
+			m.Username != "" && o.Username == m.Username,
+			m.Subject == "" && m.Email != "" && o.Subject == "" && o.Email == m.Email:
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) AddMethod(_ context.Context, m account.Method) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.taken(m) {
+		return account.ErrTaken
+	}
+	s.methods[m.ID] = m
+	return nil
+}
+
+func (s *Store) MethodByGoogle(_ context.Context, subject string) (account.Method, error) {
+	return s.find(func(m account.Method) bool { return subject != "" && m.Subject == subject })
+}
+func (s *Store) GoogleOf(_ context.Context, id ids.UUID) (account.Method, error) {
+	return s.find(func(m account.Method) bool { return m.Subject != "" && m.AccountID == id })
+}
+func (s *Store) GoogleByEmail(_ context.Context, email string) (newest account.Method, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	err = account.ErrNotFound
+	for _, m := range s.methods {
+		if m.Subject != "" && m.Email == email && (err != nil || bytes.Compare(m.ID[:], newest.ID[:]) > 0) {
+			newest, err = m, nil
+		}
+	}
+	return newest, err
+}
+func (s *Store) EndGoogle(_ context.Context, id ids.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for k, m := range s.methods {
+		if m.AccountID == id && m.Subject != "" {
+			delete(s.methods, k)
+			n++
+		}
+	}
+	if n == 0 {
+		return account.ErrNotFound
+	}
 	return nil
 }
 
@@ -211,16 +265,20 @@ func (s *Store) find(ok func(account.Method) bool) (account.Method, error) {
 	return account.Method{}, account.ErrNotFound
 }
 func (s *Store) MethodByEmail(_ context.Context, email string) (account.Method, error) {
-	return s.find(func(m account.Method) bool { return m.Email == email })
+	return s.find(func(m account.Method) bool { return m.Subject == "" && m.Email == email })
 }
 func (s *Store) MethodByUsername(_ context.Context, name string) (account.Method, error) {
 	return s.find(func(m account.Method) bool { return m.Username == name })
 }
 func (s *Store) MethodOf(_ context.Context, id ids.UUID) (account.Method, error) {
-	return s.find(func(m account.Method) bool { return m.AccountID == id })
+	return s.find(func(m account.Method) bool { return m.Subject == "" && m.AccountID == id })
 }
 func (s *Store) Method(_ context.Context, id ids.UUID) (account.Method, error) {
-	return get(s, s.methods, id)
+	m, err := get(s, s.methods, id)
+	if err == nil && m.Subject != "" {
+		return account.Method{}, account.ErrNotFound
+	}
+	return m, err
 }
 func (s *Store) SetSecret(_ context.Context, id ids.UUID, hash string) error {
 	return change(s, s.methods, id, func(m *account.Method) { m.SecretHash = hash })

@@ -20,6 +20,8 @@ import (
 	"gameshed/internal/admin"
 	"gameshed/internal/audit"
 	"gameshed/internal/collect"
+	"gameshed/internal/gate"
+	gates "gameshed/internal/gate/mem"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
@@ -53,6 +55,8 @@ type world struct {
 	keys    *passkey.Service
 	conf    *settings.Live
 	changes *changes
+	gates   *gate.Live
+	doors   *gates.Store
 	allowed bool
 	now     time.Time
 }
@@ -77,9 +81,12 @@ func newWorld(t *testing.T) *world {
 	if _, err := w.conf.Reconcile(ctx); err != nil {
 		t.Fatal(err)
 	}
+	w.doors = gates.New()
+	w.gates = &gate.Live{Store: w.doors, Now: func() time.Time { return w.now }, Declared: []gate.Declaration{{Key: "game.balloons", Title: "Balloons", Open: true}, {Key: "game.new", Title: "New"}}}
+	w.gates.For(ctx, gate.Viewer{}) // declares them
 	limits := &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: func() time.Time { return w.now }}
 	var m *members.Pages
-	w.pages = admin.New(admin.Pages{Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key},
+	w.pages = admin.New(admin.Pages{Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key}, Gates: w.gates,
 		Who: func(r *http.Request) (account.Account, string, bool, error) { return m.Who(r) }})
 	m = members.New(members.Pages{Accounts: w.people, Limits: limits, HasAdmin: w.pages.HasAny})
 	w.h = site.New(site.Options{Games: fstest.MapFS{}, Members: []site.Pages{m, w.pages}, Collecting: func(context.Context) bool { return w.allowed }})
@@ -103,6 +110,7 @@ func (w *world) person(name string, may ...string) *visitor {
 	hash, _ := password.HashForTests("a long enough password")
 	w.ok(w.people.Store.Create(ctx, v.who, account.Method{ID: ids.New(), AccountID: v.who.ID, Email: strings.ToLower(name) + "@example.com", VerifiedAt: &at, SecretHash: hash}))
 	w.ok(w.people.Store.AddSession(ctx, account.Session{TokenHash: ids.HashToken(v.session), AccountID: v.who.ID, CreatedAt: at, LastSeenAt: at, ExpiresAt: at.Add(account.SessionTTL)}))
+	w.doors.Account(v.who.ID, false)
 	if len(may) > 0 {
 		r := rbac.Role{ID: ids.New(), Name: name, Permissions: may}
 		w.ok(w.rolled.CreateRole(ctx, r))
@@ -326,6 +334,73 @@ func TestRoles(t *testing.T) {
 	}
 }
 
+func TestGatesAndGroups(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	v, moth := w.person("Boss", admin.GatesManage, admin.GroupsManage).prove(), w.person("Moth")
+	see := func(who ids.UUID, key string) gate.Answer {
+		t.Helper()
+		x := gate.Viewer{}
+		if !who.IsZero() {
+			var err error
+			x, err = w.doors.Viewer(ctx, who)
+			w.ok(err)
+		}
+		return w.gates.For(ctx, x)(key, false).Answer
+	}
+	post := func(path string, form ...string) {
+		t.Helper()
+		if code, body := v.do("POST", path, form...); code != 303 {
+			t.Fatalf("%s: %d\n%s", path, code, body)
+		}
+	}
+	code, body := v.do("GET", "/admin/gates")
+	v.want("the gates", code, body, 200, "Balloons")
+	post("/admin/gates", "gate", "game.balloons", "open", "yes", "tier", "1")
+	if a, b := see(ids.UUID{}, "game.balloons"), see(moth.who.ID, "game.balloons"); a != gate.Locked || b != gate.Open {
+		t.Errorf("open to accounts: a visitor %s, a player %s", a, b)
+	}
+
+	post("/admin/groups/make", "name", " Test  pilots ")
+	gs, _ := w.doors.Groups(ctx)
+	if len(gs) != 1 || gs[0].Name != "Test pilots" {
+		t.Fatalf("groups = %+v", gs)
+	}
+	id := gs[0].ID.String()
+	post("/admin/groups/add", "group", id, "email", "moth@example.com")
+	post("/admin/gates/group", "gate", "game.new", "group", id, "on", "yes")
+	if a, b := see(moth.who.ID, "game.new"), see(v.who.ID, "game.new"); a != gate.Open || b != gate.Closed {
+		t.Errorf("a game for a group: in it %s, not in it %s", a, b)
+	}
+	code, body = v.do("GET", "/admin/groups")
+	v.want("the groups", code, body, 200, "Moth")
+	post("/admin/gates/name", "gate", "game.new", "email", "moth@example.com", "allowed", "no")
+	if a := see(moth.who.ID, "game.new"); a != gate.Closed {
+		t.Errorf("kept out by name: %s", a)
+	}
+	code, body = v.do("GET", "/admin/gates")
+	v.want("the gates", code, body, 200, say("admin.gates.kept_out"))
+	post("/admin/gates/unname", "gate", "game.new", "account", moth.who.ID.String())
+	post("/admin/gates", "gate", "game.new", "open", "yes", "tier", "0", "stopped", "yes")
+	if a := see(moth.who.ID, "game.new"); a != gate.Closed {
+		t.Errorf("stopped: %s", a)
+	}
+	post("/admin/groups/tier", "group", id, "tier", "2")
+	post("/admin/groups/remove", "group", id, "account", moth.who.ID.String())
+	post("/admin/groups/delete", "group", id)
+
+	for what, c := range map[string][]string{
+		"a gate that isn't there": {"/admin/gates", "gate.not_found", "gate", "game.nothing", "tier", "0"},
+		"no tier":                 {"/admin/gates", "gate.not_found", "gate", "game.new"},
+		"nobody at a gate":        {"/admin/gates/name", "account.not_found", "gate", "game.new", "email", "nobody@example.com"},
+		"a group with no name":    {"/admin/groups/make", "gate.group_name", "name", " "},
+		"nobody in a group":       {"/admin/groups/add", "gate.not_found", "group", "nonsense", "email", "moth@example.com"},
+	} {
+		code, body := v.do("POST", c[0], c[2:]...)
+		v.want(what, code, body, 422, say(c[1]))
+	}
+}
+
 func TestSettings(t *testing.T) {
 	w := newWorld(t)
 	v := w.person("Boss", admin.SettingsManage).prove()
@@ -411,5 +486,35 @@ func TestAllTheWords(t *testing.T) {
 		if tb.Logged() && !messages.Has("admin.audit.table."+tb.Name) {
 			t.Errorf("no words for changes to %s", tb.Name)
 		}
+	}
+}
+
+// Signing in with Google is no way past the passkey.
+func TestAnAdministratorWithGoogleStillNeedsAPasskey(t *testing.T) {
+	w, ctx := newWorld(t), context.Background()
+	g := account.GoogleIdentity{Subject: "google-ada", Email: "ada@example.com"}
+	session, err := w.people.JoinWithGoogle(ctx, g, "Ada")
+	w.ok(err)
+	who, err := w.people.Named(ctx, g.Email) // as make-admin finds them
+	w.ok(err)
+	r := rbac.Role{ID: ids.New(), Name: "Settings", Permissions: []string{admin.SettingsManage}}
+	w.ok(w.rolled.CreateRole(ctx, r))
+	w.ok(w.rolled.Grant(ctx, who.ID, r.ID))
+	v := &visitor{world: w, who: who, session: session, device: passkeytest.New("gameshed.fun")}
+	for _, path := range []string{"/admin", "/admin/settings"} {
+		if code, _ := v.do("GET", path); code != 303 {
+			t.Errorf("GET %s without a passkey = %d", path, code)
+		}
+	}
+	v.prove()
+	if code, _ := v.do("GET", "/admin/settings"); code != 200 {
+		t.Errorf("with one: %d", code)
+	}
+	// Another Google sign-in is another browser session, and asks again.
+	again, _, err := w.people.FindGoogle(ctx, g)
+	w.ok(err)
+	v.session = again
+	if code, _ := v.do("GET", "/admin/settings"); code != 303 {
+		t.Errorf("a new Google sign-in = %d", code)
 	}
 }

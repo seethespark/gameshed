@@ -17,6 +17,22 @@
 <form method="post" action="/sign-out"><button>{{t "members.account.sign_out"}}</button></form>
 </section>
 <section>
+{{- if .NoPassword}}
+{{- if .GoogleOn}}
+<details{{if .AddOpen}} open{{end}}>
+<summary>{{t "members.account.password.add"}}</summary>
+<p>{{t "members.account.password.add.why"}}</p>
+{{- if .Check}}
+{{template "google-check"}}
+{{- else}}
+<form method="post" action="/account/password/add">
+{{template "new-password" .}}
+<button class="plain">{{t "members.account.password.add.go"}}</button>
+</form>
+{{- end}}
+</details>
+{{- end}}
+{{- else}}
 <details>
 <summary>{{t "members.account.password"}}</summary>
 <form method="post" action="/account/password">
@@ -27,6 +43,25 @@
 <button class="plain">{{t "members.account.password.go"}}</button>
 </form>
 </details>
+{{- end}}
+{{- if .GoogleOn}}
+<details>
+<summary>{{t "members.account.google"}}</summary>
+{{- if not .HasGoogle}}
+<p>{{t "members.account.google.off"}}</p>
+<a class="button" href="/google?for=connect">{{t "members.account.google.connect"}}</a>
+{{- else if .NoPassword}}
+<p>{{t "members.account.google.only"}}</p>
+{{- else}}
+<p>{{t "members.account.google.on"}}</p>
+<form method="post" action="/account/google/disconnect">
+<label for="google-password">{{t "members.password"}}</label>
+<input id="google-password" name="password" type="password" autocomplete="current-password" required>
+<button class="plain">{{t "members.account.google.disconnect"}}</button>
+</form>
+{{- end}}
+</details>
+{{- end}}
 <details>
 <summary>{{t "members.account.everywhere"}}</summary>
 <p>{{t "members.account.everywhere.why"}}</p>
@@ -38,15 +73,23 @@
 </details>
 <details>
 <summary>{{t "members.account.delete"}}</summary>
-<p>{{t "members.account.delete.why"}}</p>
+<p>{{if .NoPassword}}{{t "members.account.delete.why_google"}}{{else}}{{t "members.account.delete.why"}}{{end}}</p>
 {{- if .Children}}
 <p class="problem">{{t "members.account.delete.children"}}</p>
 {{- end}}
+{{- if and .NoPassword .Children}}
+<p>{{t "members.account.delete.needs_password"}}</p>
+{{- else if .Check}}
+{{template "google-check"}}
+{{- else}}
 <form method="post" action="/account/delete">
+{{- if not .NoPassword}}
 <label for="delete-password">{{t "members.password"}}</label>
 <input id="delete-password" name="password" type="password" autocomplete="current-password" required>
+{{- end}}
 <button class="grave">{{t "members.account.delete.go"}}</button>
 </form>
+{{- end}}
 </details>
 </section>
 {{end}}

@@ -1,4 +1,8 @@
 {{define "content"}}
+{{- if .NoPassword}}
+<p>{{t "members.family.needs_password"}}</p>
+<a class="button" href="/account?add=password">{{t "members.account.password.add"}}</a>
+{{- end}}
 {{- range .Family.Children}}
 <section class="child">
 <h2>{{.Nickname}}</h2>
@@ -26,34 +30,43 @@
 <details>
 <summary>{{t "members.family.friends"}}</summary>
 <p>{{t "members.family.friends.why"}}</p>
+{{- if .Agreed}}
 <form method="post" action="/family/friends">
 <input type="hidden" name="child" value="{{.ID}}">
-{{- if .Agreed}}
 <button class="plain">{{t "members.family.friends.stop"}}</button>
+</form>
+{{- else if $.NoPassword}}
+<p>{{t "members.family.password_first"}}</p>
 {{- else}}
+<form method="post" action="/family/friends">
+<input type="hidden" name="child" value="{{.ID}}">
 <input type="hidden" name="agree" value="yes">
 <label for="friends-{{.ID}}">{{t "members.your_password"}}</label>
 <input id="friends-{{.ID}}" name="password" type="password" autocomplete="current-password" required>
 <button class="plain">{{t "members.family.friends.go"}}</button>
-{{- end}}
 </form>
+{{- end}}
 </details>
 <details>
 <summary>{{t "members.family.data"}}</summary>
 <form method="post" action="/family/download"><input type="hidden" name="child" value="{{.ID}}"><button class="plain">{{t "members.download"}}</button></form>
 <p>{{t "members.family.delete.why"}}</p>
+{{- if $.NoPassword}}
+<p>{{t "members.family.password_first"}}</p>
+{{- else}}
 <form method="post" action="/family/delete">
 <input type="hidden" name="child" value="{{.ID}}">
 <label for="delete-{{.ID}}">{{t "members.your_password"}}</label>
 <input id="delete-{{.ID}}" name="password" type="password" autocomplete="current-password" required>
 <button class="grave">{{t "members.family.delete.go"}}</button>
 </form>
+{{- end}}
 </details>
 </section>
 {{- else}}
 <p>{{t "members.family.intro"}}</p>
 {{- end}}
-{{- if not .Family.Full}}
+{{- if and (not .Family.Full) (not .NoPassword)}}
 <section>
 <h2>{{t "members.family.add"}}</h2>
 <p>{{t "members.family.add.why"}}</p>
@@ -71,11 +84,12 @@
 </form>
 </section>
 {{- end}}
+{{- if or .Family.Other (not .NoPassword)}}
 <section>
 <h2>{{t "members.family.other"}}</h2>
 {{- if .Family.Other}}
 <p>{{t "members.family.other.with"}} <strong>{{.Family.Other}}</strong></p>
-{{- if .Family.Owner}}
+{{- if and .Family.Owner (not .NoPassword)}}
 <details>
 <summary>{{t "members.family.remove"}}</summary>
 <p>{{t "members.family.remove.why"}}</p>
@@ -85,14 +99,14 @@
 <button class="grave">{{t "members.family.remove"}}</button>
 </form>
 </details>
-{{- else}}
+{{- else if not .Family.Owner}}
 <details>
 <summary>{{t "members.family.leave"}}</summary>
 <p>{{t "members.family.leave.why"}}</p>
 <form method="post" action="/family/leave"><button class="grave">{{t "members.family.leave"}}</button></form>
 </details>
 {{- end}}
-{{- else}}
+{{- else if not .NoPassword}}
 <details>
 <summary>{{t "members.family.invite"}}</summary>
 <p>{{t "members.family.invite.why"}}</p>
@@ -104,4 +118,5 @@
 </details>
 {{- end}}
 </section>
+{{- end}}
 {{end}}

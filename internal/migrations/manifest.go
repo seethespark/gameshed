@@ -24,6 +24,10 @@ var Tables = []db.Table{
 	{Name: "account_role", Class: db.Link},
 	{Name: "passkey", Class: db.Entity, Secrets: []string{"credential_id", "public_key"}},
 	{Name: "recovery_code", Class: db.Ephemeral, Secrets: []string{"code_hash"}},
+	{Name: "game", Class: db.Entity},
+	{Name: "gate", Class: db.Entity},
+	{Name: "gate_account_exception", Class: db.Link},
+	{Name: "gate_group_grant", Class: db.Link},
 	{Name: "player_group_invitation", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
 }
 

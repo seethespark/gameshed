@@ -18,6 +18,7 @@ import (
 	"embed"
 	"errors"
 	"flag"
+	"io/fs"
 	"log"
 	"log/slog"
 	"net/http"
@@ -29,6 +30,9 @@ import (
 	"gameshed/internal/admin"
 	"gameshed/internal/audit"
 	"gameshed/internal/collect"
+	"gameshed/internal/gate"
+	gates "gameshed/internal/gate/pg"
+	"gameshed/internal/google"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/members"
@@ -46,7 +50,7 @@ import (
 // builtIn holds every game's page and shelf drawing, so a deployed binary needs
 // no other files. A game that adds separate images or scripts must be added here.
 //
-//go:embed */index.html */shed.svg
+//go:embed */index.html */shed.svg */game.json
 var builtIn embed.FS
 
 //go:embed home.html
@@ -71,17 +75,19 @@ func main() {
 
 	port := os.Getenv("PORT")
 	hosted := port != ""
-	d, err := connect(context.Background(), hosted)
-	if err != nil {
-		log.Fatal(messages.ForError(err))
-	}
 	o := site.Options{Games: os.DirFS(*root), Home: home, Icons: icons, Privacy: privacy, Cache: site.CacheNever}
 	if hosted {
 		*addr = ":" + port
 		o.Games, o.Cache = builtIn, site.CacheDay
+		o.Gates = &gate.Live{} // with no database, only released games are open
+	}
+	d, err := connect(context.Background(), hosted, o.Games)
+	if err != nil {
+		log.Fatal(messages.ForError(err))
 	}
 	if d != nil {
-		o.Collecting, o.Members = d.gate.Allowed, []site.Pages{d.members, d.admin}
+		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin}
+		o.Gates, o.Viewer = d.gates, d.viewer
 		if hosted {
 			o.Cache = site.CacheMinute
 		}
@@ -98,7 +104,9 @@ func main() {
 
 // database is everything that needs one.
 type database struct {
-	gate    *collect.Gate
+	collect *collect.Gate
+	gates   *gate.Live
+	viewer  func(*http.Request) (gate.Viewer, error)
 	members *members.Pages
 	admin   *admin.Pages
 }
@@ -107,7 +115,7 @@ type database struct {
 //
 // Most faults are logged and leave the games running with nothing collected. The one that stops
 // the server is a production database role that could rewrite the log (docs/data-design.md).
-func connect(ctx context.Context, hosted bool) (*database, error) {
+func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 	env, err := setup.FromEnviron()
 	if err != nil {
 		slog.Error("no database, so nothing is collected", "problem", messages.ForError(err))
@@ -136,9 +144,22 @@ func connect(ctx context.Context, hosted bool) (*database, error) {
 	if err != nil {
 		return nil, err // can't happen: Open has just read the same key
 	}
+	flowKey, err := env.FlowKey()
+	if err != nil {
+		return nil, err
+	}
 	sender := &mail.Sender{Settings: live, Record: mail.Recorder(pool), Development: env.Development()}
 	people := account.New(accounts.New(pool), sender)
 	limits := &limit.Limiter{Counter: limit.PG{Pool: pool}, Key: limitKey, Now: time.Now}
+	found, err := site.FindGames(games)
+	if err != nil {
+		return nil, err // can't happen: they are built in, or in the folder the server was started in
+	}
+	opens := gates.New(pool)
+	doors := &gate.Live{Store: opens, Now: time.Now}
+	for _, g := range found {
+		doors.Declared = append(doors.Declared, gate.Declaration{Key: gate.GameKey(g.Folder), Title: g.Title, Open: g.Released})
+	}
 	var joining *members.Pages
 	looking := admin.New(admin.Pages{
 		Who:      func(r *http.Request) (account.Account, string, bool, error) { return joining.Who(r) },
@@ -148,9 +169,19 @@ func connect(ctx context.Context, hosted bool) (*database, error) {
 		Settings: live,
 		Changes:  audit.Log{Pool: pool, Tables: migrations.Tables},
 		Limits:   limits,
+		Gates:    doors,
 		Fixed:    []string{collect.Key},
 	})
 	joining = members.New(members.Pages{
+		Google: &google.Provider{},
+		GoogleConfig: func(ctx context.Context) (google.Config, bool) {
+			s, err := live.Snapshot(ctx)
+			if err != nil {
+				return google.Config{}, false
+			}
+			return google.FromSettings(s)
+		},
+		Key:         flowKey,
 		Accounts:    people,
 		Limits:      limits,
 		HasAdmin:    looking.HasAny,
@@ -159,5 +190,13 @@ func connect(ctx context.Context, hosted bool) (*database, error) {
 		Address:     sender.Address,
 		Settle:      1500 * time.Millisecond,
 	})
-	return &database{gate: collect.NewGate(live, ready), members: joining, admin: looking}, nil
+	return &database{collect: collect.NewGate(live, ready), gates: doors,
+		viewer: func(r *http.Request) (gate.Viewer, error) {
+			a, _, ok, err := joining.Who(r)
+			if err != nil || !ok {
+				return gate.Viewer{}, err
+			}
+			return opens.Viewer(r.Context(), a.ID)
+		},
+		members: joining, admin: looking}, nil
 }
