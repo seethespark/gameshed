@@ -6,7 +6,7 @@ L a week or more of agent and review time.
 ### GS4 Privacy: impact assessment and privacy pages
 **Status:** in progress · **Size:** M · **Plan:** stage 1 · **For:** person · **Branch:** `docs/gs4-privacy`
 
-Agent drafts the assessment against the Children's code, a child's privacy page and an adult's one. Nick reviews, decides on the ICO fee, and signs off. **Blocks any public account.**
+Agent drafts the assessment against the Children's code, a child's privacy page and an adult's one. Nick reviews, decides on the ICO fee, and signs off. **Blocks any public account.** Also to add: rooms (30 days) to the page and to a person's downloaded copy.
 
 ### GS38 The production database
 **Status:** in progress · **Size:** S · **Plan:** stage 1 · **For:** person
@@ -104,9 +104,9 @@ Agent drafts the illegal content risk assessment and children's access assessmen
 The service in memory, tested with the race detector.
 
 ### GS20 Multiplayer: tickets and room records
-**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS19, GS8 · **For:** agent.claude.opus
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Both servers, sharing test vectors. The room's maker lets each friend in, and the rules for under-13s are enforced here.
+Built to `multiplayer/SPEC.md` §3, in `internal/rooms`. Nothing uses it until GS22, and `feature.multiplayer` starts closed. **To check:** with GS23, make a game as a child whose parent hasn't agreed, and ask to join as somebody outside the family.
 
 ### GS21 Multiplayer: saving, restarts and limits
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS19 · **For:** agent.claude.opus

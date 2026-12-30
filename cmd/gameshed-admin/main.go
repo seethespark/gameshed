@@ -6,6 +6,7 @@
 //	go run ./cmd/gameshed-admin set postmark_token   # asks for the value
 //	go run ./cmd/gameshed-admin site-login .env.vercel   # a new password for the site's own login
 //	go run ./cmd/gameshed-admin make-admin           # asks for the address they sign in with
+//	go run ./cmd/gameshed-admin multiplayer-keys     # new keys for the multiplayer service
 //	go run ./cmd/gameshed-admin tidy                 # delete what has had its time (specs/deletion.md)
 //
 // With -production first, it reads .env.production and nothing else.
@@ -46,6 +47,7 @@ import (
 	passkeys "gameshed/internal/passkey/pg"
 	"gameshed/internal/rbac"
 	roles "gameshed/internal/rbac/pg"
+	"gameshed/internal/rooms"
 	"gameshed/internal/settings"
 	"gameshed/internal/setup"
 	"gameshed/internal/tidy"
@@ -97,6 +99,8 @@ func run(ctx context.Context, env setup.Env, in io.Reader, out io.Writer, args .
 		return setCollect(ctx, env, args[1], say)
 	case len(args) == 1 && args[0] == "tidy":
 		return tidyUp(ctx, env, say)
+	case len(args) == 1 && args[0] == "multiplayer-keys":
+		return multiplayerKeys(ctx, env, say)
 	case len(args) == 2 && args[0] == "site-login":
 		return siteLogin(ctx, env, args[1], say)
 	case len(args) == 1 && args[0] == "make-admin":
@@ -172,6 +176,26 @@ func set(ctx context.Context, env setup.Env, key string, in io.Reader, say func(
 	} else {
 		say("admin.setting_saved", "key", key)
 	}
+	return nil
+}
+
+// multiplayerKeys makes the pair that tickets are signed with. The private half goes straight into the
+// settings, and the public half is printed for the multiplayer service. Until the service has it,
+// nobody can join a room.
+func multiplayerKeys(ctx context.Context, env setup.Env, say func(string, ...string)) error {
+	pool, live, err := env.OpenAs(ctx, setup.App)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	private, public, err := rooms.NewKeys()
+	if err != nil {
+		return err
+	}
+	if _, err := live.Set(ctx, rooms.KeyTickets, private); err != nil {
+		return err
+	}
+	say("admin.multiplayer_keys", "key", public)
 	return nil
 }
 

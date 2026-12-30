@@ -21,6 +21,7 @@ import (
 	"gameshed/internal/google"
 	"gameshed/internal/mail"
 	"gameshed/internal/migrations"
+	"gameshed/internal/rooms"
 	"gameshed/internal/settings"
 	"gameshed/internal/settings/pg"
 	"gameshed/internal/shadowlog"
@@ -117,7 +118,7 @@ func local(databaseURL string) bool {
 
 // Registry is every setting Game Shed has.
 func Registry() *settings.Registry {
-	return settings.NewRegistry().Declare(collect.Declaration).Declare(mail.Declarations...).Declare(google.Declarations...).Declare(tidy.Declaration)
+	return settings.NewRegistry().Declare(collect.Declaration).Declare(mail.Declarations...).Declare(google.Declarations...).Declare(tidy.Declaration).Declare(rooms.Declarations...)
 }
 
 // Open makes the pool and the settings. It doesn't connect.

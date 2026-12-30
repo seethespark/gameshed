@@ -33,6 +33,8 @@ var Tables = []db.Table{
 	{Name: "player_group_invitation", Class: db.Ephemeral, Secrets: []string{"token_hash"}, Gone: "expires_at < $1::timestamptz - interval '7 days'"},
 	{Name: "deletion_warning", Class: db.Ephemeral, Kept: withAccount},
 	{Name: "login_handover", Class: db.Ephemeral, Secrets: []string{"token_hash", "email"}, Gone: "expires_at <= $1::timestamptz"},
+	{Name: "multiplayer_room", Class: db.Ephemeral, Gone: "least(ended_at, expires_at) < $1::timestamptz - interval '30 days'"},
+	{Name: "multiplayer_room_seat", Class: db.Ephemeral, Kept: "goes with its room"},
 	{Name: "tidy_run", Class: db.Record, Gone: "started_at < $1::timestamptz - interval '2 years'"},
 }
 

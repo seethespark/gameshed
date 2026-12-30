@@ -138,10 +138,9 @@ func TestLookingAfterAChild(t *testing.T) {
 	newt, old, ses := w.kid(mum, "newt")
 	w.is("RenameChild", w.RenameChild(w.ctx, mum.ID, newt.ID, "Toad"), nil)
 	may := func() bool {
-		a, _ := w.store.Account(w.ctx, newt.ID)
-		ok, err := w.MayPlayWithFriends(w.ctx, a)
-		w.is("MayPlayWithFriends", err, nil)
-		return ok
+		c, err := w.Company(w.ctx, newt.ID)
+		w.is("Company", err, nil)
+		return !c.FamilyOnly
 	}
 	if may() {
 		t.Error("a new child could play with friends")
@@ -155,8 +154,11 @@ func TestLookingAfterAChild(t *testing.T) {
 	if may() {
 		t.Error("the parent stopped it, and the child still could")
 	}
-	if ok, err := w.MayPlayWithFriends(w.ctx, mum); err != nil || !ok {
-		t.Errorf("an adult: %v, %v", ok, err)
+	hers, err := w.Company(w.ctx, mum.ID)
+	his, _ := w.Company(w.ctx, newt.ID)
+	alone, _ := w.Company(w.ctx, w.person("alone@example.com").ID)
+	if err != nil || hers.FamilyOnly || !hers.SameFamily(his) || alone.FamilyOnly || alone.SameFamily(his) || alone.SameFamily(alone) {
+		t.Errorf("a parent: %+v, a child: %+v, somebody else: %+v, %v", hers, his, alone, err)
 	}
 	h, err := w.HeldAboutChild(w.ctx, mum.ID, newt.ID)
 	if err != nil || h.Username != "newt" || h.Nickname != "Toad" || h.Email != "" || len(h.Events) == 0 {
@@ -201,12 +203,11 @@ func TestAnotherAdult(t *testing.T) {
 	w.is("Accept again", w.Accept(w.ctx, w.person("other@example.com").ID, secret(link), true), account.ErrLink)
 	_, err = w.Invite(w.ctx, mum.ID, good)
 	w.is("a third adult", err, account.ErrTwoAdults)
-	kid, _ := w.store.Account(w.ctx, newt.ID)
-	if ok, _ := w.MayPlayWithFriends(w.ctx, kid); ok {
+	if c, _ := w.Company(w.ctx, newt.ID); !c.FamilyOnly {
 		t.Error("the second adult hasn't agreed yet")
 	}
 	w.is("LetPlay by the other", w.LetPlay(w.ctx, dad.ID, newt.ID, true, good), nil)
-	if ok, _ := w.MayPlayWithFriends(w.ctx, kid); !ok {
+	if c, _ := w.Company(w.ctx, newt.ID); c.FamilyOnly {
 		t.Error("both agreed")
 	}
 	toad, _, _ := w.kid(dad, "toad") // looked after by both

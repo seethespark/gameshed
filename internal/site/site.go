@@ -88,6 +88,8 @@ type About struct {
 	Players     struct {
 		Min int `json:"min"`
 		Max int `json:"max"`
+		// KeepHours is how long a game played with friends waits for somebody to come back.
+		KeepHours int `json:"keep_hours"`
 	} `json:"players"`
 }
 

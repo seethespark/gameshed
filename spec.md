@@ -73,6 +73,8 @@ A folder with `index.html`, and optionally `shed.svg` and `game.json`:
 { "description": "Eat balloons, stay up.", "released": true, "players": { "min": 1, "max": 2 } }
 ```
 
+`keep_hours` in `players` is how long a game with friends waits for somebody to come back: 1 unless it says otherwise, and at most 168.
+
 With no `game.json`, a game is single-player and **not released**: only groups given access can see it (§6).
 
 ### The shared script

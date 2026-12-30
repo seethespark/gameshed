@@ -322,12 +322,12 @@ func (p *Pages) acceptInvitation(w http.ResponseWriter, r *http.Request, a accou
 
 // childAccount is what a child sees: what their parent can do, and signing out.
 func (p *Pages) childAccount(w http.ResponseWriter, r *http.Request, a account.Account) {
-	may, err := p.Accounts.MayPlayWithFriends(r.Context(), a)
+	company, err := p.Accounts.Company(r.Context(), a.ID)
 	if err != nil {
 		p.failed(w, err)
 		return
 	}
-	p.render(w, http.StatusOK, "child", view{Nickname: a.Nickname, Friends: may})
+	p.render(w, http.StatusOK, "child", view{Nickname: a.Nickname, Friends: !company.FamilyOnly})
 }
 
 func (p *Pages) download(w http.ResponseWriter, r *http.Request, a account.Account) {
