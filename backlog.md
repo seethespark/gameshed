@@ -94,6 +94,13 @@ collecting on, make a token at `/admin/insights`, try the example in `docs/insig
 
 Asked for by Nick, 30 December: the website's files clutter the top folder, so move them into `website/`: the games, `home.html`, the server's `main.go`, `cmd/`, `internal/` and `e2e/`, beside `multiplayer/`. `README.md`, the standard's own files, `docs/`, `specs/` and the `Makefile` stay at the top. Addresses on the site don't change. Vercel's root folder, CI, the Makefile and every link in the documents do. Waits for the branches in progress, as it moves the files they change.
 
+### GS47 Tune South East Asia once people have played it
+**Status:** todo · **Size:** S · **Plan:** stage 6 · **Waiting:** people playing GS31 · **For:** agent.claude.sonnet
+
+A simple test player wins 10 to 34% of wars at Easy and 1 to 10% at Medium, against a fair share of 20%, and Hard is no harder than Medium for it. Rivals
+playing each other are even. It is a poor stand-in for a person, so wait for real play before changing numbers. The Inca are also too strong at Hard when
+rivals play each other (58%).
+
 ### GS37 The "Something's wrong" button
 **Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 
@@ -182,14 +189,15 @@ Its own spec first. One new rule, balanced by simulation as Europe was. **To che
 As GS28. **To check:** play a war in Central Africa. Do the rivers change what you do?
 
 ### GS30 Tactical Command: Americas
-**Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS28 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 6 · **For:** person
 
-As GS28.
+Built to `tacticalcommand/SPEC.md`: Mexica, Maya and Inca, and a harbour on both oceans. **To check:** play one war at Medium. Is it worth fighting for the second ocean?
 
 ### GS31 Tactical Command: SE Asia
-**Status:** todo · **Size:** L · **Plan:** stage 6 · **Waiting:** GS28 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 6 · **For:** person
 
-As GS28, with five powers.
+Built to `tacticalcommand/SPEC.md`: five powers, a monsoon that turns each round, and three capitals to win. **To check:** play one war at Easy. Is the wind
+clear, and can you win? A simple test player seldom does (GS47).
 
 ### GS32 Helium High: characters
 **Status:** built · **Size:** M · **Plan:** stage 6 · **For:** person

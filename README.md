@@ -132,7 +132,7 @@ A change takes up to a minute to reach the site. It can't be turned on in produc
 ## Games
 
 - [Helium High](heliumhigh/): eat balloons, stay airborne, don't fly too close to the sun. [Spec](heliumhigh/SPEC.md)
-- [Tactical Command](tacticalcommand/): pick a nation, read the odds, take every enemy capital. [Spec](tacticalcommand/SPEC.md)
+- [Tactical Command](tacticalcommand/): pick a nation, read the odds, take the capitals. [Spec](tacticalcommand/SPEC.md)
 - [Moth to a Flame](mothtoaflame/): lead a moth through a dark house using only the lights. [Spec](mothtoaflame/SPEC.md)
 - [Shed Golf](shedgolf/): nine holes of crazy golf, built from junk. [Spec](shedgolf/SPEC.md)
 - [Duck Face](duckface/): make a duck out of scraps before the clock runs out, and convince the judge. [Spec](duckface/SPEC.md)
