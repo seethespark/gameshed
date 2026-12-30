@@ -134,17 +134,30 @@ func (s *Store) SetActive(ctx context.Context, id ids.UUID, active bool) error {
 	return s.exec(ctx, true, `UPDATE account SET is_active = $2 WHERE account_id = $1 AND deleted_at IS NULL`, id, active)
 }
 
+const people = `SELECT a.account_id, a.nickname, a.is_active, a.is_nickname_locked, a.last_used_on, a.created_at,
+	       EXISTS (SELECT 1 FROM guardianship AS g WHERE g.child_account_id = a.account_id AND g.deleted_at IS NULL),
+	       coalesce((SELECT max(m.username) FROM sign_in_method AS m WHERE m.account_id = a.account_id AND m.deleted_at IS NULL), '')
+	  FROM account AS a
+	 WHERE a.deleted_at IS NULL AND `
+
+func person(r pgx.CollectableRow) (p account.Person, err error) {
+	return p, r.Scan(&p.ID, &p.Nickname, &p.Active, &p.NicknameLocked, &p.LastUsedOn, &p.JoinedAt, &p.Child, &p.Username)
+}
+
 func (s *Store) People(ctx context.Context, name string, limit int) ([]account.Person, error) {
-	rows, _ := db.Q(ctx, s.pool).Query(ctx, `SELECT a.account_id, a.nickname, a.is_active, a.is_nickname_locked, a.last_used_on, a.created_at,
-		       EXISTS (SELECT 1 FROM guardianship AS g WHERE g.child_account_id = a.account_id AND g.deleted_at IS NULL),
-		       coalesce((SELECT max(m.username) FROM sign_in_method AS m WHERE m.account_id = a.account_id AND m.deleted_at IS NULL), '')
-		  FROM account AS a
-		 WHERE a.deleted_at IS NULL AND (strpos(lower(a.nickname), lower($1)) > 0 OR EXISTS
-		       (SELECT 1 FROM sign_in_method AS m WHERE m.account_id = a.account_id AND m.deleted_at IS NULL AND lower($1) IN (m.email, m.username)))
+	rows, _ := db.Q(ctx, s.pool).Query(ctx, people+`(strpos(lower(a.nickname), lower($1)) > 0 OR EXISTS
+		  (SELECT 1 FROM sign_in_method AS m WHERE m.account_id = a.account_id AND m.deleted_at IS NULL AND lower($1) IN (m.email, m.username)))
 		 ORDER BY a.account_id DESC LIMIT $2`, name, limit)
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (p account.Person, err error) {
-		return p, r.Scan(&p.ID, &p.Nickname, &p.Active, &p.NicknameLocked, &p.LastUsedOn, &p.JoinedAt, &p.Child, &p.Username)
-	})
+	return pgx.CollectRows(rows, person)
+}
+
+func (s *Store) Person(ctx context.Context, id ids.UUID) (account.Person, error) {
+	rows, _ := db.Q(ctx, s.pool).Query(ctx, people+`a.account_id = $1`, id)
+	p, err := pgx.CollectExactlyOneRow(rows, person)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, account.ErrNotFound
+	}
+	return p, err
 }
 
 func (s *Store) SetUsed(ctx context.Context, id ids.UUID, day time.Time) error {

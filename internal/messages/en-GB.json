@@ -633,5 +633,9 @@
   "settings.multiplayer_ticket_key.name": "Multiplayer ticket key",
   "settings.multiplayer_ticket_key.description": "Signs the tickets that let players into a game. Made by gameshed-admin multiplayer-keys.",
   "settings.multiplayer_ticket_key.consequence": "If the multiplayer service doesn't have the matching public key, nobody can play with friends.",
-  "admin.multiplayer_keys": "Saved the new ticket key. Give the multiplayer service this public key, as MULTIPLAYER_TICKET_KEY, and restart it:\n{key}"
+  "admin.multiplayer_keys": "Saved the new ticket key. Give the multiplayer service this public key, as MULTIPLAYER_TICKET_KEY, and restart it:\n{key}",
+  "feedback.empty": "Pick a face, or write something.",
+  "feedback.long": "That's too long. Try saying it in fewer words.",
+  "feedback.not_found": "We can't find that. It may have been dealt with already.",
+  "concern.kind": "Pick what's wrong."
 }
