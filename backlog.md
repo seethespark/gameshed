@@ -150,9 +150,10 @@ Built to `specs/multiplayer-library.md`: the lobby, tickets, reconnecting and pa
 Two or three players; the AI takes the rest. **Success:** a game survives the service restarting halfway.
 
 ### GS24 Shed Golf together
-**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Two to four, taking turns.
+Built to `shedgolf/SPEC.md` §8, for two to four friends. **To check:** press **Play with friends** on two or more phones. Is everybody putting at once better
+than turns? Are 75 seconds after the first ball is in enough for a child? Can you read the name tags?
 
 ### GS25 Helium High together
 **Status:** built · **Size:** L · **Plan:** stage 5 · **For:** person

@@ -300,7 +300,7 @@ the result. If another browser disagrees, it takes the host's snapshot.
 | Game | Players | How |
 |---|---|---|
 | **Tactical Command** | 2–3 | Each takes a nation; the AI plays the rest. Can last for days |
-| **Shed Golf** | 2–4 | Take turns on the same course and see each other's shots. Fewest wins |
+| **Shed Golf** | 2–4 | All putt at once on the same hole. Fewest wins |
 | **Helium High** | 2 | One sky, fighting for balloons. Burps shove. Last one up wins |
 | **Duck Face** | 2–4 | Same scraps, same clock. First duck the judge accepts wins the round |
 | **Moth to a Flame** | 2 | Together: each controls half the lights |

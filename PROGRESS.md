@@ -127,3 +127,5 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS25 part 2 (PR 43) built by an agent, reviewed and merged. The maker's own controls wait up to a tenth of a second, so that making the
   game is no advantage: bots flying as guest win 46% at 80 ms each way. The quick check allows 35 to 65%, as 90 rounds vary that much; the full one 42 to 58%.
   Results can't be trusted from an edited page, and nothing is kept or ranked, so that is accepted.
+- **2026-12-30** GS24 (PR 42) built by an agent, reviewed and merged. Everybody putts at once, where `spec.md` §10 had said turns: nobody waits. Balls pass
+  through each other. Each browser works out only its own ball and sends where it stopped, as browsers' arithmetic can differ in the last digit.
