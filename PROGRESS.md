@@ -107,3 +107,7 @@ don't open to the public until GS4 is accepted.**
   after it is dealt with.
 - **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
   Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
+- **2026-12-30** GS45: the preview has its own database roles (`gameshed_app_preview`), because PostgreSQL's roles belong to the whole server.
+  With shared ones, a preview could have read live records, and resetting its password would have locked the live site out. `make migrate`
+  refuses a database set up for another environment.
+- **2026-12-30** GS45: the multiplayer server asks GitHub for changes instead of being told, so it holds no secret and GitHub has no way in.
