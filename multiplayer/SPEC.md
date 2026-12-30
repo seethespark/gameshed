@@ -281,7 +281,7 @@ side is `/lib/multiplayer.js`, served by the web server to games that ask for it
 |---|---|---|
 | `MULTIPLAYER_ADDR` | `localhost:8090` | Address to listen on |
 | `MULTIPLAYER_TICKET_KEY` | required | Ed25519 public key |
-| `MULTIPLAYER_ORIGINS` | required | Sites allowed to connect |
+| `MULTIPLAYER_ORIGINS` | required | Sites allowed to connect, separated by commas, such as `https://gameshed.fun,https://www.gameshed.fun` |
 | `MULTIPLAYER_DATA` | `./data` | Folder for room files |
 
 These are the environment, not settings in the database, because the service has no database. On the web server the service's address

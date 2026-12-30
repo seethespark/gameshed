@@ -7,8 +7,6 @@ play.gameshed.fun {
 			# The service limits by address. Only what Caddy itself saw is passed on, so a
 			# client can't name its own.
 			header_up X-Forwarded-For {remote_host}
-			# Let games finish their goodbyes when Caddy reloads.
-			stream_close_delay 5m
 		}
 	}
 	handle {

@@ -35,7 +35,11 @@ func TestMain(m *testing.M) {
 
 var testKey = ed25519.NewKeyFromSeed([]byte("gameshed test key, not a secret!"))
 
-const origin = "https://gameshed.test"
+// The site answers at two names, so the list has two.
+const (
+	origin = "https://gameshed.test"
+	www    = "https://www.gameshed.test"
+)
 
 type service struct {
 	t      *testing.T
@@ -50,7 +54,7 @@ func start(t *testing.T, data string) *service {
 	t.Helper()
 	s := &service{t: t, data: data, cmd: exec.Command(os.Args[0]), output: make(chan string, 1)}
 	s.cmd.Env = append(os.Environ(), "MULTIPLAYER_TEST_RUN=1", "MULTIPLAYER_ADDR=127.0.0.1:0", "MULTIPLAYER_DATA="+data,
-		"MULTIPLAYER_ORIGINS="+origin, "MULTIPLAYER_TICKET_KEY="+base64.RawURLEncoding.EncodeToString(testKey.Public().(ed25519.PublicKey)))
+		"MULTIPLAYER_ORIGINS="+origin+","+www, "MULTIPLAYER_TICKET_KEY="+base64.RawURLEncoding.EncodeToString(testKey.Public().(ed25519.PublicKey)))
 	stderr, err := s.cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -129,6 +133,21 @@ func (s *service) hello(roomByte, seat uint8, have uint64) player {
 		s.t.Fatal(err)
 	}
 	return player{s.t, c}
+}
+
+func TestEveryListedOriginAndNoOther(t *testing.T) {
+	t.Parallel()
+	s := start(t, t.TempDir())
+	for o, allowed := range map[string]bool{origin: true, www: true, "https://other.gameshed.test": false, origin + "," + www: false} {
+		c, _, err := client.Dial(ctx(t), "ws://"+s.addr+"/v1", client.Options{Origin: o})
+		if (err == nil) != allowed {
+			t.Errorf("%q: allowed %v", o, err == nil)
+		}
+		if err == nil {
+			c.Close()
+		}
+	}
+	s.stop(syscall.SIGTERM)
 }
 
 // wait reads until a message of a type, discarding others.

@@ -6,8 +6,10 @@ One small Linux VM, in London. Caddy faces the internet and the service listens 
 > nobody can get in without a ticket, and only a web server holding the private key can make one. Don't give the live web
 > server the key and address before GS36.
 
-These steps are for a fresh **Ubuntu 24.04 or Debian 12** (or newer) server, amd64 or arm64. They have been checked as far as
-they can be without the VM: `systemd-analyze verify` and `caddy validate`. They have not been run on a real server.
+These steps are for a fresh **Ubuntu 24.04 or Debian 12** (or newer) server, amd64 or arm64. **They have not been run on a real
+server.** What was checked: the unit passes `systemd-analyze verify`; the Caddy file passes `caddy validate` with Ubuntu 24.04's
+Caddy 2.6.2, and was run with it on one machine, without TLS or the real name. The certificate, the firewall, the unit's
+restrictions while running and the arm64 build have not been tried.
 
 ## What you need
 
@@ -36,7 +38,7 @@ sudo apt install -y caddy          # the distribution's own; https://caddyserver
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin gameshed-multiplayer
 sudo install -m 755 multiplayer-linux-amd64 /usr/local/bin/gameshed-multiplayer
 sudo install -m 644 gameshed-multiplayer.env.example /etc/gameshed-multiplayer.env
-sudo nano /etc/gameshed-multiplayer.env      # paste the public key
+sudo nano /etc/gameshed-multiplayer.env      # paste the public key, and check the sites
 
 sudo install -m 644 gameshed-multiplayer.service /etc/systemd/system/
 sudo systemctl daemon-reload
@@ -48,6 +50,16 @@ sudo install -m 644 Caddyfile /etc/caddy/Caddyfile
 sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 sudo systemctl reload caddy
 ```
+
+The settings file then holds the public key and the sites whose pages may connect. The live site answers at both
+`gameshed.fun` and `www.gameshed.fun` for now, so both are listed. A page from a site that isn't listed is refused:
+
+```bash
+MULTIPLAYER_TICKET_KEY=the-public-key-from-gameshed-admin
+MULTIPLAYER_ORIGINS=https://gameshed.fun,https://www.gameshed.fun
+```
+
+After changing it: `sudo systemctl restart gameshed-multiplayer`.
 
 One kernel setting helps a player on a slow connection: it stops old updates queueing inside the kernel, so that the service can
 replace them with newer ones.
@@ -109,6 +121,7 @@ journalctl -u gameshed-multiplayer -n 20       # "rooms loaded" with after_crash
 ```
 
 If the unit or the Caddy file changed, install it too, then `sudo systemctl daemon-reload` or `sudo systemctl reload caddy`.
+Reloading Caddy also closes the games' connections, which come back by themselves.
 Restarting the VM itself is the same as restarting the service.
 
 ## Backing out
