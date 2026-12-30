@@ -56,6 +56,8 @@ The Codes were due to be laid in Parliament that day, to apply from February 202
 | Blocking, muting, disabling comments, group invitations (J) | Large or higher-risk; no comments or group chats |
 | Category 1 terms (G2) | Not Category 1 |
 
+**If grooming is recorded as medium**, D3 to D6 (information, timeframes, handling and opting out) would also apply [O5].
+
 A user control to remove somebody from a room is not required. It is recommended below anyway.
 
 ## Also required by the Act
