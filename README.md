@@ -10,7 +10,7 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 
 1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
-3. **Database (GS38):** choose where PostgreSQL 18 runs in production.
+3. **Database (GS38):** see [Set up the live database](#set-up-the-live-database). Say when it is done.
 4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
 5. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
    `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
@@ -38,6 +38,7 @@ server's log:
 Playable on the live site now:
 
 - **GS27** Tactical Command: carrying on a saved game, and the three levels.
+- **GS34** Helium High: today's sky, the same for everyone. Compare with a friend.
 - **GS33** Helium High: wind, storm clouds and kites from 600 m. Is it still fair for a nine-year-old?
 - **GS32** Helium High: four flyers. Does one feel stronger than the others?
 
@@ -50,6 +51,26 @@ go run .
 ```
 
 Then open <http://localhost:8080>. To play on a phone on the same network, run `go run . -addr :8080` and open `http://<this machine's IP>:8080`.
+
+## Set up the live database
+
+On the development machine, which can reach it. `.env` is for development and `.env.production` for the live site; neither is
+committed.
+
+```sh
+mv .env .env.production    # only the first time, if .env holds the live DATABASE_URL
+make production            # makes its encryption key, then sets up the database. Run it again after every new migration
+go run ./cmd/gameshed-admin -production site-login .env.vercel
+make .env                  # a new one for development
+```
+
+If it says it may not create a role, a superuser runs `ALTER ROLE gs_owner CREATEROLE;` first.
+
+Then in Vercel, under the project's **Environment Variables**, paste the contents of `.env.vercel` for **Production only**, delete
+the file, and redeploy. Vercel signs in as `gameshed_app`, which can't change tables or the log. The database must accept
+encrypted connections from Vercel, whose addresses change.
+
+Keep a copy of `ENCRYPTION_KEY` in a password manager. `collect_data` stays off, and can't be turned on yet (GS4).
 
 ## Work on it
 

@@ -42,8 +42,11 @@ type Result struct {
 //
 // Absent is not an error: the file holds credentials, is gitignored, and a
 // checkout that has never been configured must still build, test and run.
-func Load(declared ...string) (Result, error) {
-	path, err := find()
+func Load(declared ...string) (Result, error) { return LoadFile(".env", declared...) }
+
+// LoadFile is Load for another file beside go.mod.
+func LoadFile(file string, declared ...string) (Result, error) {
+	path, err := find(file)
 	if err != nil {
 		return Result{}, err
 	}
@@ -81,7 +84,7 @@ func Load(declared ...string) (Result, error) {
 	return r, scanner.Err()
 }
 
-// find locates the .env beside go.mod, walking up from the working directory.
+// find locates the file beside go.mod, walking up from the working directory.
 //
 // Anchoring on go.mod rather than on the working directory matters twice. It
 // makes `go run ./cmd/server` and `go test ./internal/...` find the
@@ -90,14 +93,14 @@ func Load(declared ...string) (Result, error) {
 // stopping at the module root means a checkout nested under some other project
 // can never reach up and read *its* .env, which would be a confusing way to
 // leak configuration between unrelated repositories.
-func find() (string, error) {
+func find(file string) (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
 		return "", err
 	}
 	for {
 		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return filepath.Join(dir, ".env"), nil
+			return filepath.Join(dir, file), nil
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -108,7 +111,7 @@ func find() (string, error) {
 			if err != nil {
 				return "", err
 			}
-			return filepath.Join(cwd, ".env"), nil
+			return filepath.Join(cwd, file), nil
 		}
 		dir = parent
 	}
