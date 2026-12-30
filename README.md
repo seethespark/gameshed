@@ -12,6 +12,11 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** choose where PostgreSQL 18 runs in production.
 4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
+5. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
+   `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
+   scopes. Make a Web application client with the redirect addresses `https://gameshed.fun/google/callback` and
+   `http://localhost:8080/google/callback`. Then `go run ./cmd/gameshed-admin set google_client_id`, and the same for
+   `google_client_secret`. The button appears once both are set.
 
 **On your machine,** when convenient. `intent.md` and `notes.md` are only on bear, and it is behind `main`:
 

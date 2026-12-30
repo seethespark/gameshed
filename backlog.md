@@ -19,9 +19,9 @@ Needed before accounts go live, not before they are built. The always-on VM is o
 A daily job for the limits in `docs/data-design.md` that signing in doesn't already see to: sign-in events and email records at 90 days, accounts never confirmed at 7 days, and accounts unused for a year, after a warning by email. Proved with a clock that can be moved. Must run before accounts go live.
 
 ### GS7 Google sign-in
-**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** S · **Plan:** stage 2 · **Waiting:** a Google OAuth client · **For:** person
 
-Copied from `plinth`: PKCE, state and nonce, matched on Google's subject, with safe linking to an existing account. The button is hidden until the credentials are set. **Needs from Nick:** a Google OAuth client.
+Built to `specs/google-sign-in.md`; never yet run against the real Google. **To check:** make a client (README), then on localhost join, connect, disconnect, add a password, and see that adding a child asks for one.
 
 ### GS8 Families and children's logins
 **Status:** built · **Size:** L · **Plan:** stage 2 · **For:** person

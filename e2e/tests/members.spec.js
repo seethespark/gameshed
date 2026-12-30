@@ -20,6 +20,7 @@ test.describe('an account', () => {
 
   let server;
   let log = '';
+  let google;
   let bin, env;
   const command = (what, typed) => execFileSync(path.join(bin, 'gameshed-admin'), [what], { cwd: root, env, input: typed, encoding: 'utf8' });
 
@@ -32,11 +33,20 @@ test.describe('an account', () => {
     admin('migrate');
     admin('set', 'site_address');
     admin('collect', 'on');
+    // Made-up ones, so the button shows. Nothing here follows it to Google.
+    google = (id, secret) => {
+      execFileSync(path.join(bin, 'gameshed-admin'), ['set', 'google_client_id'], { cwd: root, env, input: id });
+      execFileSync(path.join(bin, 'gameshed-admin'), ['set', 'google_client_secret'], { cwd: root, env, input: secret });
+    };
+    google('e2e.apps.googleusercontent.com', 'made-up');
     server = spawn(path.join(bin, 'gameshed'), ['-addr', `localhost:${port}`], { cwd: root, env });
     server.stderr.on('data', d => { log += d; });
     await expect.poll(() => fetch(base).then(r => r.status, () => 0), { timeout: 15_000 }).toBe(200);
   });
-  test.afterAll(() => server && server.kill());
+  test.afterAll(() => {
+    if (server) server.kill();
+    if (google) google('', '');
+  });
 
   // The newest link emailed to an address. In development, emails go to the log.
   const linkTo = email => {
@@ -92,6 +102,21 @@ test.describe('an account', () => {
     await page.getByRole('button', { name: 'Delete my account' }).click();
     await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
     expect(problems).toEqual([]);
+  });
+
+  test('can set off to Google', async ({ page }, info) => {
+    for (const at of ['/join', '/sign-in']) {
+      await page.goto(at);
+      await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible();
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `e2e${at.replace('/', '-')}-${info.project.name}.png`), fullPage: true });
+    }
+    const away = await page.request.get('/google', { maxRedirects: 0 });
+    expect(away.status()).toBe(303);
+    const to = new URL(away.headers().location);
+    expect(to.origin).toBe('https://accounts.google.com');
+    expect(to.searchParams.get('redirect_uri')).toBe(`${base}/google/callback`);
+    expect(to.searchParams.get('scope')).toBe('openid email');
+    expect(to.searchParams.get('code_challenge_method')).toBe('S256');
   });
 
   test('can look after a child', async ({ page, browser }, info) => {

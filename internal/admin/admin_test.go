@@ -488,3 +488,33 @@ func TestAllTheWords(t *testing.T) {
 		}
 	}
 }
+
+// Signing in with Google is no way past the passkey.
+func TestAnAdministratorWithGoogleStillNeedsAPasskey(t *testing.T) {
+	w, ctx := newWorld(t), context.Background()
+	g := account.GoogleIdentity{Subject: "google-ada", Email: "ada@example.com"}
+	session, err := w.people.JoinWithGoogle(ctx, g, "Ada")
+	w.ok(err)
+	who, err := w.people.Named(ctx, g.Email) // as make-admin finds them
+	w.ok(err)
+	r := rbac.Role{ID: ids.New(), Name: "Settings", Permissions: []string{admin.SettingsManage}}
+	w.ok(w.rolled.CreateRole(ctx, r))
+	w.ok(w.rolled.Grant(ctx, who.ID, r.ID))
+	v := &visitor{world: w, who: who, session: session, device: passkeytest.New("gameshed.fun")}
+	for _, path := range []string{"/admin", "/admin/settings"} {
+		if code, _ := v.do("GET", path); code != 303 {
+			t.Errorf("GET %s without a passkey = %d", path, code)
+		}
+	}
+	v.prove()
+	if code, _ := v.do("GET", "/admin/settings"); code != 200 {
+		t.Errorf("with one: %d", code)
+	}
+	// Another Google sign-in is another browser session, and asks again.
+	again, _, err := w.people.FindGoogle(ctx, g)
+	w.ok(err)
+	v.session = again
+	if code, _ := v.do("GET", "/admin/settings"); code != 303 {
+		t.Errorf("a new Google sign-in = %d", code)
+	}
+}

@@ -104,7 +104,8 @@ A game must work when `Shed` is missing.
 - **Passwords** are at least 15 characters, with no other rules, checked against known breached passwords.
 - **A line beside each question** says why we ask it.
 - **Nicknames** are the only name anyone else sees. A blocked-word list applies, and administrators can reset one. They needn't be unique, and we say not to use a full name. Everyone
-  chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it.
+  chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it. Signing in with Google is in
+  `specs/google-sign-in.md`.
 - **Email** goes through Postmark, and only to verify an address, reset a password or warn that an unused account will be
   deleted. Postmark's open and click tracking stay off. Its token is a setting; with none, links are written to the log on a
   developer's machine and nothing is sent anywhere else.

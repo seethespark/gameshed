@@ -16,5 +16,8 @@
 {{template "new-password" .}}
 <button>{{t "members.join.go"}}</button>
 </form>
+{{- if .GoogleOn}}
+{{template "google-way" .}}
+{{- end}}
 <p class="also"><a href="/sign-in">{{t "members.join.have_one"}}</a><br><a href="/privacy">{{t "members.join.privacy"}}</a></p>
 {{end}}
