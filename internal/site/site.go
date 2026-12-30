@@ -5,6 +5,7 @@ import (
 	"context"
 	"html"
 	"html/template"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -33,9 +34,25 @@ type Options struct {
 	Icons   fs.FS  // favicon.ico and favicon.svg
 	Privacy []byte
 	Cache   string
+	// Members serves the pages for joining and signing in. Nil means there are none.
+	Members Members
 	// Collecting reports whether anything about people may be collected. Nil means never.
 	Collecting func(context.Context) bool
 }
+
+// Members is the pages for joining and signing in, which exist only while collecting is allowed.
+type Members interface {
+	http.Handler
+	Has(*http.Request) bool
+}
+
+// shed is what the home page is drawn from.
+type shed struct {
+	Games   []Game
+	Members bool
+}
+
+type membersOpen struct{}
 
 // Game is one game on the shelf.
 type Game struct {
@@ -93,7 +110,7 @@ func New(o Options) http.Handler {
 		case r.URL.Path == "/":
 			w.Header().Set("Cache-Control", o.Cache)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			if err := landing.Execute(w, games); err != nil {
+			if err := landing.Execute(w, shed{games, r.Context().Value(membersOpen{}) != nil}); err != nil {
 				slog.Error("rendering the shed", "err", err)
 			}
 		case r.URL.Path == "/favicon.ico" || r.URL.Path == "/favicon.svg":
@@ -102,6 +119,12 @@ func New(o Options) http.Handler {
 		case r.URL.Path == "/privacy":
 			w.Header().Set("Cache-Control", o.Cache)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			if r.Context().Value(membersOpen{}) != nil {
+				// Only a test copy can get here: gameshed-admin won't turn collecting on in
+				// production until the real page is written and signed off (GS4).
+				io.WriteString(w, messages.Text("site.privacy_testing", nil))
+				return
+			}
 			w.Write(o.Privacy)
 		case servable(r.URL.Path, games):
 			w.Header().Set("Cache-Control", o.Cache)
@@ -114,6 +137,13 @@ func New(o Options) http.Handler {
 	nothing := collectNothing(pages)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if o.Collecting != nil && o.Collecting(r.Context()) {
+			if o.Members != nil {
+				if o.Members.Has(r) {
+					o.Members.ServeHTTP(w, r)
+					return
+				}
+				r = r.WithContext(context.WithValue(r.Context(), membersOpen{}, true))
+			}
 			pages.ServeHTTP(w, r)
 			return
 		}

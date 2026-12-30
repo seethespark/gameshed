@@ -18,7 +18,7 @@ An account is a player. A sign-in method is one way of proving who they are, and
 | Column | Type | Notes |
 |---|---|---|
 | `account_id` | uuid | Key |
-| `nickname` | text | 1–24 characters, not unique. *Personal, indirect* |
+| `nickname` | text | 1–24 characters, not unique. *Personal, indirect.* Scrubbed from the log too when the account is deleted, by `scrub_account_log`, the only way the site can change a log |
 | `tier_id` | uuid | Their own tier. A group can lift it |
 | `is_active` | boolean | False can't sign in |
 | `last_used_on` | date | The last day they visited while signed in. Set at most once a day |
@@ -36,7 +36,8 @@ An account is a player. A sign-in method is one way of proving who they are, and
 | `google_subject` | text | `google` only. Google's own identifier; we match on this, not the email |
 | `secret_hash` | text | `password` and `child`. Argon2id. Excluded from the log |
 
-Check constraints hold each kind to its own columns. Email (among `password` rows), username and Google subject are each
+The log leaves out the email, username and Google subject as well as the hash. Check constraints hold each kind to its own
+columns, and hold a deleted row to none of them. Email (among `password` rows), username and Google subject are each
 unique among live rows.
 
 **`session`**: `token_hash` (key, SHA-256), `account_id`, `last_seen_at`, `expires_at`, `passkey_confirmed_at` (admin
@@ -179,6 +180,7 @@ when the person who made the room let them in. No ticket is given before that.
 | Visit records | 90 days |
 | Rooms | 30 days after they end |
 | Sign-in events | 90 days |
+| Accounts whose address was never confirmed | 7 days |
 | Unused accounts | One year after `last_used_on`, with a warning by email first. In a family, the latest of anyone's counts for all |
 | Sessions | 90 days after the last visit |
 | Used or expired links and invitations | 7 days |

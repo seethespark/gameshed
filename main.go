@@ -24,7 +24,12 @@ import (
 	"os"
 	"time"
 
+	"gameshed/internal/account"
+	accounts "gameshed/internal/account/pg"
 	"gameshed/internal/collect"
+	"gameshed/internal/limit"
+	"gameshed/internal/mail"
+	"gameshed/internal/members"
 	"gameshed/internal/messages"
 	"gameshed/internal/setup"
 	"gameshed/internal/shadowlog"
@@ -57,15 +62,20 @@ func main() {
 	root := flag.String("root", ".", "folder that holds the games")
 	flag.Parse()
 
-	gate, err := openGate(context.Background())
+	port := os.Getenv("PORT")
+	hosted := port != ""
+	d, err := connect(context.Background(), hosted)
 	if err != nil {
 		log.Fatal(messages.ForError(err))
 	}
-	o := site.Options{Games: os.DirFS(*root), Home: home, Icons: icons, Privacy: privacy, Cache: site.CacheNever, Collecting: gate.Allowed}
-	if port := os.Getenv("PORT"); port != "" {
+	o := site.Options{Games: os.DirFS(*root), Home: home, Icons: icons, Privacy: privacy, Cache: site.CacheNever}
+	if hosted {
 		*addr = ":" + port
 		o.Games, o.Cache = builtIn, site.CacheDay
-		if gate != nil {
+	}
+	if d != nil {
+		o.Collecting, o.Members = d.gate.Allowed, d.members
+		if hosted {
 			o.Cache = site.CacheMinute
 		}
 	}
@@ -79,11 +89,17 @@ func main() {
 	log.Fatal(srv.ListenAndServe())
 }
 
-// openGate connects the setting that allows collecting, or returns nil without a database.
+// database is everything that needs one.
+type database struct {
+	gate    *collect.Gate
+	members *members.Pages
+}
+
+// connect sets up what needs a database, or returns nil without one.
 //
 // Most faults are logged and leave the games running with nothing collected. The one that stops
 // the server is a production database role that could rewrite the log (docs/data-design.md).
-func openGate(ctx context.Context) (*collect.Gate, error) {
+func connect(ctx context.Context, hosted bool) (*database, error) {
 	env, err := setup.FromEnviron()
 	if err != nil {
 		slog.Error("no database, so nothing is collected", "problem", messages.ForError(err))
@@ -108,5 +124,19 @@ func openGate(ctx context.Context) (*collect.Gate, error) {
 	} else if err != nil {
 		slog.Warn("the database isn't ready; the games are unaffected", "problem", err)
 	}
-	return collect.NewGate(live, ready), nil
+	limitKey, err := env.LimitKey()
+	if err != nil {
+		return nil, err // can't happen: Open has just read the same key
+	}
+	sender := &mail.Sender{Settings: live, Record: mail.Recorder(pool), Development: env.Development()}
+	return &database{
+		gate: collect.NewGate(live, ready),
+		members: members.New(members.Pages{
+			Accounts:    account.New(accounts.New(pool), sender),
+			Limits:      &limit.Limiter{Counter: limit.PG{Pool: pool}, Key: limitKey, Now: time.Now},
+			Secure:      hosted,
+			BehindProxy: hosted,
+			Settle:      1500 * time.Millisecond,
+		}),
+	}, nil
 }

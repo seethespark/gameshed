@@ -3,6 +3,8 @@ package setup
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"errors"
 	"os"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"gameshed/internal/collect"
 	"gameshed/internal/db"
 	"gameshed/internal/env"
+	"gameshed/internal/mail"
 	"gameshed/internal/migrations"
 	"gameshed/internal/settings"
 	"gameshed/internal/settings/pg"
@@ -60,7 +63,9 @@ func FromEnviron() (Env, error) {
 }
 
 // Registry is every setting Game Shed has.
-func Registry() *settings.Registry { return settings.NewRegistry().Declare(collect.Declaration) }
+func Registry() *settings.Registry {
+	return settings.NewRegistry().Declare(collect.Declaration).Declare(mail.Declarations...)
+}
 
 // Open makes the pool and the settings. It doesn't connect.
 func (e Env) Open(ctx context.Context) (*pgxpool.Pool, *settings.Live, error) {
@@ -87,6 +92,21 @@ func (e Env) OpenAs(ctx context.Context, role string) (*pgxpool.Pool, *settings.
 	return pool, settings.NewLive(Registry(), pg.New(pool), cipher, time.Now), nil
 }
 
+// LimitKey keys the hashes that attempts are counted under. It comes from the encryption key, so
+// there is no other secret to look after.
+func (e Env) LimitKey() ([]byte, error) {
+	key, err := settings.DecodeKey(e.EncryptionKey)
+	if err != nil {
+		return nil, err
+	}
+	m := hmac.New(sha256.New, key)
+	m.Write([]byte("gameshed attempt limits"))
+	return m.Sum(nil), nil
+}
+
+// Development reports whether this is somebody's own machine.
+func (e Env) Development() bool { return e.Name == "development" }
+
 // Ready reports whether the database is fit to hold anything about people: every migration is
 // applied, and, outside development, the server's role can't rewrite the log.
 func (e Env) Ready(ctx context.Context, q db.Querier) error {
@@ -98,7 +118,7 @@ func (e Env) Ready(ctx context.Context, q db.Querier) error {
 	if err != nil {
 		return err
 	}
-	if e.Name == "development" {
+	if e.Development() {
 		return status.Err()
 	}
 	return errors.Join(role.Err(), status.Err())

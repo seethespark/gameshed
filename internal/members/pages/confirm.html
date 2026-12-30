@@ -1,0 +1,11 @@
+{{define "content"}}
+<p>{{t "members.confirm.intro"}}</p>
+<form method="post" action="/confirm">
+<input type="hidden" name="link" value="{{.Link}}">
+<label for="password">{{t "members.password"}}</label>
+<p class="why" id="password-why">{{t "members.confirm.password.why"}}</p>
+<input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="password-why">
+<button>{{t "members.confirm.go"}}</button>
+</form>
+<p class="also"><a href="/join">{{t "members.confirm.again"}}</a></p>
+{{end}}

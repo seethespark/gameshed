@@ -16,6 +16,7 @@ import (
 	"gameshed/internal/code"
 	"gameshed/internal/messages"
 	"gameshed/internal/pgtest"
+	"gameshed/internal/settings"
 	"gameshed/internal/setup"
 )
 
@@ -49,7 +50,7 @@ func newEnv(t *testing.T) setup.Env {
 func do(t *testing.T, env setup.Env, args ...string) (string, error) {
 	t.Helper()
 	var out bytes.Buffer
-	err := run(context.Background(), env, &out, args...)
+	err := run(context.Background(), env, strings.NewReader("  a-made-up-token-4c1d\n"), &out, args...)
 	return out.String(), err
 }
 
@@ -77,6 +78,21 @@ func TestMigrateAndCollect(t *testing.T) {
 	do(t, env, "migrate")
 	if out, _ := do(t, env, "collect", "status"); strings.TrimSpace(out) != on {
 		t.Errorf("migrate turned collecting off: %q", out)
+	}
+}
+
+func TestSet(t *testing.T) {
+	env := newEnv(t)
+	do(t, env, "migrate")
+	out, err := do(t, env, "set", "postmark_token")
+	if err != nil || !strings.Contains(out, "4c1d") || strings.Contains(out, "made-up") {
+		t.Errorf("set = %q, %v; want only the ending shown", out, err)
+	}
+	if _, err := do(t, env, "set", "nonsense"); !errors.Is(err, settings.ErrUnknownKey) {
+		t.Errorf("an unknown setting = %v", err)
+	}
+	if _, err := do(t, env, "set", "collect_data"); !errors.Is(err, errUsage) {
+		t.Errorf("collect_data went round its own checks: %v", err)
 	}
 }
 

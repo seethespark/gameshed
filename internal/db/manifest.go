@@ -73,7 +73,7 @@ type Roles struct {
 // deployment configuration, and re-running is what keeps "every table" true.
 //
 // The manifest is every table there is.
-func Grant(ctx context.Context, tx pgx.Tx, roles Roles, tables []Table) error {
+func Grant(ctx context.Context, tx pgx.Tx, roles Roles, tables []Table, functions []string) error {
 	var schema string
 	if err := tx.QueryRow(ctx, `SELECT current_schema()`).Scan(&schema); err != nil {
 		return err
@@ -92,6 +92,11 @@ func Grant(ctx context.Context, tx pgx.Tx, roles Roles, tables []Table) error {
 		}
 		if err := exec("GRANT SELECT ON ALL TABLES IN SCHEMA " + logs + " TO " + id(roles.App)); err != nil {
 			return err
+		}
+		for _, fn := range functions {
+			if err := exec("GRANT EXECUTE ON FUNCTION " + app + "." + fn + " TO " + id(roles.App)); err != nil {
+				return err
+			}
 		}
 	}
 	if roles.Extract != "" {

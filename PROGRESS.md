@@ -7,8 +7,8 @@ The plan, and a log of decisions and departures from the standard or the spec.
 | Stage | What people get | Items | State |
 |---|---|---|---|
 | **0 Agree** | This spec and data design approved | GS1 | done, 2026-12-29 |
-| **1 Foundations** | Nothing visible: tests, CI, database, proof it runs on Vercel | GS4, GS5, GS38 (GS35 done) | in progress |
-| **2 Accounts** | Sign in, family logins, roles | GS6–GS9 | todo |
+| **1 Foundations** | Nothing visible: tests, CI, database, proof it runs on Vercel | GS4, GS38 (GS5, GS35 done) | in progress |
+| **2 Accounts** | Sign in, family logins, roles | GS6–GS9, GS39 | in progress |
 | **3 Control** | Tiers, groups and gates. Staff can try games in production | GS10, GS11 | todo |
 | **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17, GS37 | todo |
 | **5 Together** | The multiplayer service, then each game | GS18–GS26, GS36 | todo |
@@ -61,3 +61,5 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-29** GS3 closed. Password hashing works on Vercel. Its questions about Neon no longer apply; the same ones come back
   when a production database is chosen (GS38).
 - **2026-12-29** GS35 merged by Nick (PR 5): the live site collects nothing and says so.
+- **2026-12-29** GS5 merged (PR 6), with the last 4 characters of long settings kept readable, as Nick asked.
+- **2026-12-29** GS6: confirming an address takes the password as well as the link (`specs/sign-in.md`). `spec.md` didn't say so.

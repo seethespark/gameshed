@@ -7,4 +7,15 @@ import "gameshed/internal/db"
 var Tables = []db.Table{
 	{Name: "schema_version", Class: db.Internal},
 	{Name: "setting", Class: db.Reference, Secrets: []string{"value_encrypted"}},
+	{Name: "tier", Class: db.Reference},
+	{Name: "account", Class: db.Entity},
+	{Name: "sign_in_method", Class: db.Entity, Secrets: []string{"secret_hash", "google_subject"}},
+	{Name: "session", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
+	{Name: "sign_in_token", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
+	{Name: "sign_in_event", Class: db.Record},
+	{Name: "attempt_count", Class: db.Ephemeral},
+	{Name: "email_sent", Class: db.Record},
 }
+
+// Functions are the ones the site's own role may call. Every other is for the owner alone.
+var Functions = []string{"scrub_account_log(uuid)"}
