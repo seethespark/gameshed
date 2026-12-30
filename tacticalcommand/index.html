@@ -499,9 +499,9 @@ const THEATRES = {
         name: "Persia", adjective: "Persian", colour: "#e8734a",
         motto: "Every road leads somewhere useful",
         strength: "Horsemen: withdraw from an attack after the first round, and +20% when flanking.",
-        catch: "Levies come from far away: new units can't act on the turn they arrive.",
+        catch: "A long way to defend.",
         mods: { income: 1, startSupply: 1, unitCost: 0.9, attack: 0.1, defence: 0, flank: 0.2, counterAttack: 0, fortStrength: 1, moveRange: 2 },
-        rules: { withdraw: true, slowDeploy: true },
+        rules: { withdraw: true },
         ai: { minWinChance: 0.5, aggression: 1.4, chokeValue: 0.8, counterValue: 1, capitalValue: 1.6, spearhead: 0, stackBefore: 0, fortify: 0.2 }
       }
     },
@@ -518,14 +518,15 @@ const THEATRES = {
       bubastis:   { name: "Bubastis",   x: 295, y: 230, supply: 20, owner: null,      units: 7 },
       tyre:       { name: "Tyre",       x: 420, y: 140, supply: 25, owner: null,      units: 8 },
       carchemish: { name: "Carchemish", x: 545, y: 90,  supply: 10, owner: null,      units: 5, fort: 1 },
-      tayma:      { name: "Tayma",      x: 435, y: 405, supply: 15, owner: null,      units: 5 }
+      tayma:      { name: "Tayma",      x: 435, y: 405, supply: 15, owner: null,      units: 5 },
+      parthia:    { name: "Parthia",    x: 905, y: 110, supply: 20, owner: null,      units: 6 }
     },
     routes: [
       ["sais", "memphis"], ["memphis", "thebes"], ["sais", "bubastis"], ["memphis", "bubastis"],
       ["bubastis", "tyre"], ["tyre", "carchemish"], ["carchemish", "assur"], ["assur", "babylon"],
-      ["babylon", "uruk"], ["babylon", "susa"], ["uruk", "susa"], ["assur", "ecbatana"],
+      ["babylon", "uruk"], ["uruk", "susa"], ["assur", "ecbatana"],
       ["ecbatana", "susa"], ["susa", "pasargadae"], ["ecbatana", "pasargadae"],
-      ["tayma", "bubastis"], ["tayma", "babylon"],
+      ["tayma", "bubastis"], ["tayma", "babylon"], ["parthia", "ecbatana"],
       ["sais", "tyre", "sea"],
       ["bubastis", "uruk", "canal", "M295 230C330 330 320 420 350 520C380 640 560 660 610 600C640 560 660 520 685 490"],
       ["bubastis", "pasargadae", "canal", "M295 230C330 330 310 450 345 540C390 690 700 690 880 540"]
@@ -595,7 +596,8 @@ const THEATRES = {
       kikondja:     { name: "Kikondja",     x: 850, y: 585, supply: 10, owner: "luba",  units: 3 },
       teke:         { name: "Teke",         x: 405, y: 120, supply: 20, owner: null,    units: 6 },
       matamba:      { name: "Matamba",      x: 280, y: 480, supply: 20, owner: null,    units: 6 },
-      kuba:         { name: "Kuba",         x: 505, y: 245, supply: 25, owner: null,    units: 8 }
+      kuba:         { name: "Kuba",         x: 505, y: 245, supply: 25, owner: null,    units: 8 },
+      songye:       { name: "Songye",       x: 850, y: 165, supply: 20, owner: null,    units: 6 }
     },
     routes: [
       ["soyo", "mbanzakongo"], ["mbanzakongo", "nsundi"], ["soyo", "nsundi", "river"],
@@ -604,7 +606,7 @@ const THEATRES = {
       ["nsundi", "teke", "river"], ["teke", "kuba", "river"], ["kuba", "lulua", "river"],
       ["mbanzakongo", "matamba"], ["nsundi", "kuba", "crossing"], ["matamba", "upperkasai", "crossing"],
       ["matamba", "nsundi", "crossing"], ["kuba", "kalundwe", "crossing"], ["lulua", "kalundwe", "crossing"],
-      ["musumba", "kikondja", "crossing"]
+      ["kalundwe", "songye"]
     ],
     backdrop: [
       "M-400 -400H90C70 60 40 140 75 230C90 300 60 380 80 450C110 540 60 640 70 1100H-400Z"
