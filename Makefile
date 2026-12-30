@@ -51,8 +51,8 @@ db-down: ## stop the database and keep its data
 migrate: .env ## apply new migrations to the local database
 	DATABASE_URL="$(DB_ADMIN)" go run ./cmd/gameshed-admin migrate
 
-.env: ## settings for this machine only, never committed
-	@umask 077; printf 'APP_ENV=development\nDATABASE_URL=postgres://gameshed_app:gameshed@localhost:$(DB_PORT)/gameshed?sslmode=disable\nENCRYPTION_KEY=%s\n' "$$(openssl rand -base64 32)" > $@
+.env: | .env.example ## settings for this machine only, never committed
+	@umask 077; sed "s|^ENCRYPTION_KEY=$$|ENCRYPTION_KEY=$$(openssl rand -base64 32)|" .env.example > $@
 	@echo "Made .env for this machine."
 
 test-db: ## every Go test, against a real PostgreSQL 18 (needs make db)
