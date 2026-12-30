@@ -1,0 +1,21 @@
+{{define "content"}}
+<p>{{t "admin.errors.why"}}</p>
+{{- if .Data}}
+<div class="wide"><table>
+<thead><tr><th>{{t "admin.errors.message"}}</th><th>{{t "admin.usage.game"}}</th><th>{{t "admin.errors.position"}}</th><th>{{t "admin.errors.count"}}</th><th>{{t "admin.errors.first"}}</th><th>{{t "admin.errors.last"}}</th><th>{{t "admin.errors.browser"}}</th><th>{{t "admin.errors.build"}}</th></tr></thead>
+<tbody>
+{{- range .Data}}
+<tr><td><strong>{{.Message}}</strong></td>
+<td data-is="{{t "admin.usage.game"}}">{{.Where}}</td>
+<td data-is="{{t "admin.errors.position"}}">{{.Position}}</td>
+<td data-is="{{t "admin.errors.count"}}">{{.Count}}</td>
+<td data-is="{{t "admin.errors.first"}}">{{day .First}}</td>
+<td data-is="{{t "admin.errors.last"}}">{{day .Last}}</td>
+<td data-is="{{t "admin.errors.browser"}}">{{.Browser}}</td>
+<td data-is="{{t "admin.errors.build"}}">{{.Build}}</td></tr>
+{{- end}}
+</tbody></table></div>
+{{- else}}
+<p>{{t "admin.errors.nothing"}}</p>
+{{- end}}
+{{end}}

@@ -43,6 +43,7 @@ server's log:
 - **GS8** a child's login at `/family`, and what the child sees.
 - **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
 - **GS39, GS40** `go run ./cmd/gameshed-admin tidy`, and handing a child's login over from `/family`.
+- **GS12 to GS14** play a game, then look at `/admin/usage` and `/admin/errors`. The off switch is at `/privacy`.
 - **GS10, GS11** closing a game, locking it to accounts, and a staff group that can still see it.
 
 Playable on the live site now:
