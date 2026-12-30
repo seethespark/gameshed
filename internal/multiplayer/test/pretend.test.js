@@ -224,3 +224,30 @@ test('a removal made while the maker is cut off still reaches the service', asyn
   assert.equal(games[1].over === 'left' || games[1].over === 'gone', true);
   assert.equal(games[2].players[1].state, 'left');
 });
+
+test('an action made while the game is being loaded again never overtakes one still waiting', async () => {
+  const { net, games, rooms } = await table({}, { checksum: false });
+  const real = games[1].handlers.action;
+  let answered = false;
+  games[1].handlers.action = (seat, b) => {
+    real(seat, b);
+    if (b[0] === 1 && seat === 0 && !answered) { answered = true; rooms[1].act(bytes(3)); }
+  };
+  net.drop(1);
+  net.tick(1000);
+  rooms[1].act(bytes(2)); // waits for the connection
+  rooms[0].act(bytes(1)); // replayed to player 2 when they come back
+  net.tick(1000);
+  net.back(1);
+  net.tick(20000);
+  agree(games);
+  assert.equal(games[0].counts[1], 2, 'both arrive');
+});
+
+test('over() may open the lobby again', async () => {
+  const { net, games } = await table({ players: 3 });
+  games[2].handlers.over = () => { net.player(2).shed.multiplayer.open(games[2].handlers); };
+  net.remove(2);
+  net.tick(2000);
+  assert.equal(net.player(2).screen.screen, 'start', 'a new lobby, not the old room');
+});

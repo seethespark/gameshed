@@ -443,7 +443,7 @@
 
     function welcome(m) {
       for (const name of ['welcome', 'resync', 'resume', 'note']) clock.cancel(name);
-      paused = false;
+      paused = true; // whatever a handler does now waits its turn, behind what hasn't come back
       resyncing = false;
       welcomed = true;
       welcomedAt = env.now();
@@ -471,6 +471,7 @@
       if (isHost() && !m.seq && !m.actions.length && !m.snapshot.length) saveWanted = true;
       vouch(); // whoever was away while we were has something to compare with
       tellRemovals();
+      paused = false;
       resend();
       settle();
       tellPlayers();
@@ -690,8 +691,8 @@
     function end(reason, words) {
       if (over) return;
       stop();
-      if (resolved) tell('over', reason);
       ended(reason, words);
+      if (resolved) tell('over', reason);
     }
 
     offs.push(env.listen('online', () => { if (lostSince !== null) reconnect(); }));
@@ -994,9 +995,9 @@
 
     function sessionEnded(reason, words) {
       if (!open) {
-        // Somebody put out, or who left on another screen, is told. leave() needs no telling.
-        if (reason === 'left' && !leaving) view.notice(words || WORDS.end_left);
-        else view.destroy();
+        // Whoever didn't ask to leave is told why it stopped.
+        if (leaving) view.destroy();
+        else view.notice(words || WORDS['end_' + reason]);
         options.closed?.();
         return;
       }
@@ -1365,7 +1366,7 @@
         latest = s;
         if (list_.open) drawPlayers();
       },
-      problem(text) { problem.textContent = text; },
+      problem(text) { problem.textContent = text; news.textContent = text; },
       // The room is over for this player: say so, until they press OK.
       notice(text) {
         if (list_.open) closePlayers();

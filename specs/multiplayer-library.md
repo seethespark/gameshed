@@ -87,6 +87,8 @@ after a reconnection until the players list shows them gone. The one put out get
 and the game hears `over('left')`. To everybody else their state is simply `'left'`. The list leaves room for one more button, for
 "Something's wrong" (GS37).
 
+If a game ends for any other reason than `leave()`, the library says why, with an **OK** button, and the game hears `over`.
+
 A seat somebody left is never filled again, so a waiting room doesn't wait for it. If everybody else has left, it says so.
 
 **Nicknames stay the same for the life of a room.**
