@@ -28,6 +28,13 @@ type Method struct {
 	Subject    string // Google's own identifier, for Google alone
 }
 
+// Person is an account as an administrator sees it. Not the address: they rarely need it.
+type Person struct {
+	Account
+	Username string // a child's
+	JoinedAt time.Time
+}
+
 // Session is one signed-in browser. Only the cookie's hash is known.
 type Session struct {
 	TokenHash  [32]byte
@@ -65,9 +72,16 @@ type Store interface {
 	Create(ctx context.Context, a Account, m Method) error
 	Account(ctx context.Context, id ids.UUID) (Account, error)
 	SetNickname(ctx context.Context, id ids.UUID, nickname string) error
+	// SetActive lets somebody sign in, or stops them. It is ErrLastAdmin if nobody would be left to
+	// give out roles.
+	SetActive(ctx context.Context, id ids.UUID, active bool) error
+	// People finds up to limit accounts, newest first: by email address or username if name is
+	// exactly that, or by nickname if it holds name. An empty name finds everyone.
+	People(ctx context.Context, name string, limit int) ([]Person, error)
 	SetUsed(ctx context.Context, id ids.UUID, day time.Time) error
 	// Erase deletes a player and everything personal about them, in the log too. It ends their part
-	// in any family, and is refused if that would leave a child with nobody.
+	// in any family, and is refused if that would leave a child with nobody. It is ErrLastAdmin if
+	// nobody would be left to give out roles.
 	Erase(ctx context.Context, id ids.UUID, at time.Time) error
 
 	// AddMethod adds another way into an account. It is ErrTaken if the address already has a
@@ -80,7 +94,7 @@ type Store interface {
 	Method(ctx context.Context, id ids.UUID) (Method, error)
 	MethodByGoogle(ctx context.Context, subject string) (Method, error)
 	GoogleOf(ctx context.Context, account ids.UUID) (Method, error)
-	// GoogleByEmail is any Google sign-in that came with this address.
+	// GoogleByEmail is the newest Google sign-in that came with this address.
 	GoogleByEmail(ctx context.Context, email string) (Method, error)
 	// EndGoogle removes Google from an account, and everything personal about it.
 	EndGoogle(ctx context.Context, account ids.UUID) error

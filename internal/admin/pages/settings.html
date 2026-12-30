@@ -1,0 +1,30 @@
+{{define "content"}}
+{{- range .Data}}
+<section class="card">
+<h2 id="{{.Key}}-name">{{.Name}}</h2>
+<p id="{{.Key}}-why">{{.Description}}</p>
+{{- with .Consequence}}
+<p class="problem">{{.}}</p>
+{{- end}}
+<form method="post" action="/admin/settings">
+<input type="hidden" name="key" value="{{.Key}}">
+{{- if .Bool}}
+<p><strong>{{if .On}}{{t "admin.settings.on"}}{{else}}{{t "admin.settings.off"}}{{end}}</strong></p>
+{{- if .On}}
+<input type="hidden" name="value" value="false"><button class="grave">{{t "admin.settings.turn_off"}}</button>
+{{- else if not .OffOnly}}
+<input type="hidden" name="value" value="true"><button>{{t "admin.settings.turn_on"}}</button>
+{{- end}}
+{{- else}}
+{{- if .Sensitive}}
+<p>{{if .IsSet}}{{t "admin.settings.set"}}{{with .Ending}} {{t "admin.settings.ending"}} <strong>{{.}}</strong>{{end}}{{else}}{{t "admin.settings.unset"}}{{end}}</p>
+<input name="value" type="password" autocomplete="off" aria-labelledby="{{.Key}}-name" aria-describedby="{{.Key}}-why">
+{{- else}}
+<input name="value" value="{{.Value}}" autocapitalize="none" spellcheck="false" aria-labelledby="{{.Key}}-name" aria-describedby="{{.Key}}-why">
+{{- end}}
+<button>{{t "admin.settings.save"}}</button>
+{{- end}}
+</form>
+</section>
+{{- end}}
+{{end}}

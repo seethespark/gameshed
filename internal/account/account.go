@@ -47,6 +47,9 @@ var (
 	// ErrSignedOut is a missing, unknown or expired session.
 	ErrSignedOut = code.New("account.signed_out")
 
+	// ErrLastAdmin is stopping or deleting the only account that can give out roles.
+	ErrLastAdmin = code.New("account.last_admin")
+
 	ErrTaken    = code.New("account.taken")
 	ErrNotFound = code.New("account.not_found")
 )
@@ -445,10 +448,70 @@ func (s *Service) ChangeNickname(ctx context.Context, id ids.UUID, name string) 
 	return s.Store.SetNickname(ctx, id, name)
 }
 
+// People finds accounts, for administrators.
+func (s *Service) People(ctx context.Context, name string, limit int) ([]Person, error) {
+	return s.Store.People(ctx, strings.TrimSpace(name), limit)
+}
+
+// Named finds the account that signs in with an address, for administrators.
+func (s *Service) Named(ctx context.Context, email string) (Account, error) {
+	email, err := CleanEmail(email)
+	if err != nil {
+		return Account{}, err
+	}
+	// A confirmed password account first, then Google's.
+	m, err := s.passwordFor(ctx, email)
+	if errors.Is(err, ErrNotFound) {
+		m, err = s.Store.GoogleByEmail(ctx, email)
+	}
+	if err != nil {
+		return Account{}, err
+	}
+	return s.Store.Account(ctx, m.AccountID)
+}
+
+// Stop signs somebody out everywhere and refuses them from then on.
+func (s *Service) Stop(ctx context.Context, id ids.UUID) error {
+	return s.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Store.SetActive(ctx, id, false); err != nil {
+			return err
+		}
+		if err := s.Store.EndSessions(ctx, id); err != nil {
+			return err
+		}
+		return s.Store.Record(ctx, "stopped", &id, s.Now())
+	})
+}
+
+// Allow undoes Stop.
+func (s *Service) Allow(ctx context.Context, id ids.UUID) error {
+	return s.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Store.SetActive(ctx, id, true); err != nil {
+			return err
+		}
+		return s.Store.Record(ctx, "allowed", &id, s.Now())
+	})
+}
+
+// PlainNickname is what somebody is called until they choose, or when a name had to go.
+const PlainNickname = "New player"
+
+// ResetNickname takes away an unsuitable name.
+func (s *Service) ResetNickname(ctx context.Context, id ids.UUID) error {
+	return s.Store.SetNickname(ctx, id, PlainNickname)
+}
+
 // Delete removes an account and everything personal in it, for good. Children nobody else looks
 // after go with it.
 func (s *Service) Delete(ctx context.Context, id ids.UUID, pass string) error {
-	if _, err := s.prove(ctx, id, pass); err != nil {
+	// Deleting an account also deletes the children only they look after, so that needs a password.
+	proof := s.prove
+	if n, err := s.OnlyAdult(ctx, id); err != nil {
+		return err
+	} else if n > 0 {
+		proof = s.provePassword
+	}
+	if _, err := proof(ctx, id, pass); err != nil {
 		return err
 	}
 	return s.Store.InTx(ctx, func(ctx context.Context) error {

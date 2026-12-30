@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"gameshed/internal/account"
+	"gameshed/internal/actor"
 	"gameshed/internal/google"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
@@ -44,7 +45,7 @@ const (
 
 // pending is what the cookie holds.
 type pending struct {
-	Step, For, Back string
+	Step, For string
 	google.Flow
 	Account ids.UUID // who started it, or whose password is wanted
 	google.Identity
@@ -163,20 +164,10 @@ func (p *Pages) endedBy(w http.ResponseWriter, r *http.Request, err error) {
 	p.failed(w, err)
 }
 
-// visitor is who is signed in, if anybody.
-func (p *Pages) visitor(r *http.Request) (a account.Account, session string, err error) {
-	session = p.session(r)
-	a, err = p.Accounts.Who(r.Context(), session)
-	if errors.Is(err, account.ErrSignedOut) {
-		return account.Account{}, "", nil
-	}
-	return a, session, err
-}
-
 // startGoogle sends the browser to Google.
 func (p *Pages) startGoogle(w http.ResponseWriter, r *http.Request) {
 	c, _ := p.googleConfig(r.Context())
-	a, _, err := p.visitor(r)
+	a, _, _, err := p.Who(r)
 	if err != nil {
 		p.failed(w, err)
 		return
@@ -195,9 +186,6 @@ func (p *Pages) startGoogle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.Account = a.ID
-		if r.URL.Query().Get("back") == "family" {
-			f.Back = "family"
-		}
 	}
 	if f.For == forConnect {
 		if err := p.Accounts.CanLink(r.Context(), a.ID); errors.Is(err, account.ErrNotFound) || errors.Is(err, account.ErrHasGoogle) {
@@ -236,7 +224,7 @@ func (p *Pages) fromGoogle(w http.ResponseWriter, r *http.Request) {
 		p.note(w, http.StatusOK, "members.google_cancelled")
 		return
 	}
-	a, session, err := p.visitor(r)
+	a, session, _, err := p.Who(r)
 	if err != nil {
 		p.endedBy(w, r, err)
 		return
@@ -266,11 +254,7 @@ func (p *Pages) fromGoogle(w http.ResponseWriter, r *http.Request) {
 			p.endedBy(w, r, err)
 			return
 		}
-		to := "/account?done=checked"
-		if f.Back == "family" {
-			to = "/family?done=checked"
-		}
-		p.signedInWith(w, r, fresh, to)
+		p.signedInWith(w, r, fresh, "/account?done=checked")
 		return
 	case forConnect:
 		next.Step = toLink
@@ -332,7 +316,7 @@ func (p *Pages) linkGoogle(w http.ResponseWriter, r *http.Request) {
 	// The same counts as signing in, so this is no second place to guess a password.
 	var err error
 	if f.For == forConnect {
-		a, _, werr := p.visitor(r)
+		a, _, _, werr := p.Who(r)
 		if werr != nil {
 			p.failed(w, werr)
 			return
@@ -352,6 +336,7 @@ func (p *Pages) linkGoogle(w http.ResponseWriter, r *http.Request) {
 	}
 	var session string
 	if err == nil {
+		ctx := actor.With(ctx, f.Account) // theirs once the password is right, which is when anything changes
 		session, err = p.Accounts.LinkGoogle(ctx, f.Account, r.PostFormValue("password"), account.GoogleIdentity(f.Identity))
 	}
 	switch {

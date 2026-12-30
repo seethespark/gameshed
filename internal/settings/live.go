@@ -38,6 +38,9 @@ func NewLive(reg *Registry, store Store, cipher *Cipher, now func() time.Time) *
 	return &Live{reg: reg, store: store, cipher: cipher, now: now, snap: reg.Snapshot(nil)}
 }
 
+// Registry is what may be set.
+func (l *Live) Registry() *Registry { return l.reg }
+
 // Snapshot returns the configuration, read within the last minute. On an error it returns the
 // last good configuration, or the defaults, with the error: the caller decides whether a
 // possibly stale answer will do. For anything about collecting information, it won't.

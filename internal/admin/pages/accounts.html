@@ -1,0 +1,37 @@
+{{define "content"}}
+<form method="post" action="/admin/accounts" role="search">
+<label for="name">{{t "admin.accounts.find"}}</label>
+<p class="why" id="name-why">{{t "admin.accounts.find.why"}}</p>
+<input id="name" name="name" value="{{.Data.Name}}" autocapitalize="none" spellcheck="false" aria-describedby="name-why">
+<button>{{t "admin.accounts.find.go"}}</button>
+</form>
+<br>
+{{- if .Data.People}}
+<table>
+<thead><tr><th>{{t "members.nickname"}}</th><th>{{t "admin.accounts.kind"}}</th><th>{{t "admin.accounts.joined"}}</th><th>{{t "admin.accounts.used"}}</th><th></th></tr></thead>
+<tbody>
+{{- range .Data.People}}
+<tr>
+<td><strong>{{.Nickname}}</strong>{{if not .Active}} <span class="off">{{t "admin.accounts.stopped"}}</span>{{end}}</td>
+<td>{{if .Child}}{{t "admin.accounts.child"}} ({{.Username}}){{else}}{{t "admin.accounts.adult"}}{{end}}</td>
+<td data-is="{{t "admin.accounts.joined"}}">{{day .JoinedAt}}</td>
+<td data-is="{{t "admin.accounts.used"}}">{{day .LastUsedOn}}</td>
+<td><div class="acts">
+<form method="post" action="/admin/accounts/nickname"><input type="hidden" name="account" value="{{.ID}}"><button>{{t "admin.accounts.nickname"}}</button></form>
+{{- if .Active}}{{if ne .ID $.Data.Me}}
+<form method="post" action="/admin/accounts/stop"><input type="hidden" name="account" value="{{.ID}}"><button class="grave">{{t "admin.accounts.stop"}}</button></form>
+{{- end}}{{else}}
+<form method="post" action="/admin/accounts/allow"><input type="hidden" name="account" value="{{.ID}}"><button>{{t "admin.accounts.allow"}}</button></form>
+{{- end}}
+</div></td>
+</tr>
+{{- end}}
+</tbody>
+</table>
+{{- if .Data.Full}}
+<p><br>{{t "admin.accounts.more"}}</p>
+{{- end}}
+{{- else}}
+<p>{{t "admin.accounts.none"}}</p>
+{{- end}}
+{{end}}

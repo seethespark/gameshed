@@ -11,6 +11,7 @@ button isn't shown and the addresses are "not found".
 | Address | For |
 |---|---|
 | `/google` | Sends the browser to Google. `?for=connect` adds Google to the account; `?for=confirm` checks it is still you |
+| `/account?add=password` | The account page with the add-password form open, linked from `/family` |
 | `/google/callback` | Where Google sends the browser back. It only checks, then moves on |
 | `/google/finish` | Asks for what is still needed: a password to join the two, or age and a nickname for somebody new |
 | `POST /google/link`, `POST /google/join` | Those two forms |
@@ -59,14 +60,22 @@ an account" email. Asking for a new password for it sends an email saying to use
 
 ### Where a password used to be asked for
 
-Deleting the account, changing the password, and everything in a family that needs a parent's password:
+| Change | An account with a password | An account with only Google |
+|---|---|---|
+| Add a child, allow friends, invite or remove an adult, delete a child's login | Types it | Refused: add a password first (`account.needs_password`) |
+| Delete their own account, and they are the only adult looking after some children | Types it | Refused: add a password first |
+| Delete their own account otherwise | Types it | A Google sign-in in the last 5 minutes |
+| Change the password | Types it | There isn't one. Adding one takes a Google sign-in in the last 5 minutes |
 
-- **An account with a password** types it, as before, whether or not Google is connected. Google is not another way past it.
-- **An account with no password** needs a session made by signing in with Google in the last 5 minutes. A link, "Check it's
-  you with Google", does that. It must be the same Google account, and it replaces the session the browser had.
+Connecting Google doesn't change anything for an account with a password: Google is not another way past it.
 
-No new record is needed: an account with no password can only get a session from Google, so the session's age is the age of
-the Google check.
+**Why a family never rests on a Google check.** It shows that the browser is signed in to somebody's Google account, not that
+they are the one at it. Google doesn't promise to ask for its password again, so a child at an unlocked computer could click
+through. `/family` says so and links to adding a password.
+
+For the Google check there is a link, "Check it's you with Google". It must be the same Google account, and it replaces the
+session the browser had. No new record is needed: an account with no password can only get a session from Google, so the
+session's age is the age of the Google check.
 
 ## Limits
 
@@ -88,15 +97,19 @@ the Google check.
 | **Repudiation** | `sign_in_event` records joining, signing in, connecting and disconnecting |
 | **Information disclosure** | No tokens, addresses or names in the log. The cookie is encrypted. Whether an address has an account is only said to somebody Google says owns it |
 | **Denial of service:** making us fetch from Google | Returns are limited, a bad `state` fetches nothing, and unknown keys refetch once a minute at most. Ten second timeout |
-| **Elevation:** a child at a parent's computer | A parent with a password types it. See below for a parent without one |
+| **Elevation:** a child at a parent's computer | Changes to a family take a typed password. A Google check is never enough |
 
-**Accepted risk, for Nick to judge.** For a parent with no password, "a fresh Google check" shows that the browser is signed
-in to their Google account, not that the parent is the one at it. Google doesn't promise to ask for its password again, so a
-child at an unlocked computer could click through and add a login, allow friends or delete. The family page says to add a
-password if children use the computer. The stricter choice would be to require a password before anyone can have a family.
+**What is left.** A child at a computer signed in to their parent's Google account can pass the Google check, add a password
+of their own choosing, and then type it. The parent can take the account back with "I've forgotten my password", which ends
+every session, but isn't told that it happened. Emailing the owner when a password is added would tell them.
 
-An address Google has verified counts as verified here, which is what lets a parent who joined with Google make children's
-logins.
+An address Google has verified counts as verified here, so a parent who joined with Google and added a password can make
+children's logins.
+
+## Administrators
+
+An administrator who signs in with Google still needs their passkey before any admin page opens. Administrators, and
+`make-admin`, find a Google account by its address: a confirmed password account first, then the newest Google one.
 
 ## Not in this item
 

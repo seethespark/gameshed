@@ -4,27 +4,37 @@
 //	go run ./cmd/gameshed-admin collect status   # is anything about people collected?
 //	go run ./cmd/gameshed-admin collect on|off
 //	go run ./cmd/gameshed-admin set postmark_token   # asks for the value
+//	go run ./cmd/gameshed-admin make-admin           # asks for the address they sign in with
 //
 // migrate needs a DATABASE_URL that may create roles and schemas. The site itself runs as
 // gameshed_app, which may not.
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/term"
 
+	"gameshed/internal/account"
+	accounts "gameshed/internal/account/pg"
+	"gameshed/internal/admin"
 	"gameshed/internal/code"
 	"gameshed/internal/collect"
 	"gameshed/internal/db"
 	"gameshed/internal/messages"
 	"gameshed/internal/migrations"
+	"gameshed/internal/passkey"
+	passkeys "gameshed/internal/passkey/pg"
+	"gameshed/internal/rbac"
+	roles "gameshed/internal/rbac/pg"
 	"gameshed/internal/settings"
 	"gameshed/internal/setup"
 )
@@ -66,6 +76,8 @@ func run(ctx context.Context, env setup.Env, in io.Reader, out io.Writer, args .
 		return migrate(ctx, env, say)
 	case len(args) == 2 && args[0] == "collect":
 		return setCollect(ctx, env, args[1], say)
+	case len(args) == 1 && args[0] == "make-admin":
+		return makeAdmin(ctx, env, in, say)
 	case len(args) == 2 && args[0] == "set" && args[1] != collect.Key: // that one has its own checks
 		return set(ctx, env, args[1], in, say)
 	}
@@ -138,6 +150,40 @@ func set(ctx context.Context, env setup.Env, key string, in io.Reader, say func(
 	return nil
 }
 
+// makeAdmin gives somebody who has joined the administrator's role, and a code for adding their
+// first passkey. It is how the first administrator is made, and the way back in for one who has lost
+// their passkeys and codes.
+func makeAdmin(ctx context.Context, env setup.Env, in io.Reader, say func(string, ...string)) error {
+	pool, _, err := env.Open(ctx)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := env.Ready(ctx, pool); err != nil {
+		return err
+	}
+	if f, ok := in.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
+		say("admin.address_prompt")
+	}
+	line, err := bufio.NewReader(io.LimitReader(in, 1<<10)).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	a, err := account.New(accounts.New(pool), nil).Named(ctx, strings.TrimSpace(line))
+	if err != nil {
+		return err
+	}
+	if err := rbac.NewService(admin.Roles(), roles.New(pool)).Bootstrap(ctx, a.ID, admin.Administrator); err != nil {
+		return err
+	}
+	c, err := (&passkey.Service{Store: passkeys.New(pool), Now: time.Now}).RescueCode(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	say("admin.promoted", "code", c)
+	return nil
+}
+
 // migrate makes the roles and schemas if they are missing, applies new migrations as the owner,
 // gives each role its rights, and stores any new settings at their defaults. It can be run again
 // at any time.
@@ -206,6 +252,9 @@ func migrate(ctx context.Context, env setup.Env, say func(string, ...string)) er
 		return err
 	}
 	if _, err := live.Reconcile(ctx); err != nil {
+		return err
+	}
+	if err := rbac.NewService(admin.Roles(), roles.New(pool)).Reconcile(ctx); err != nil {
 		return err
 	}
 	say("admin.up_to_date")

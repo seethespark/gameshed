@@ -19,7 +19,7 @@ of accounts, none of it exists while `collect_data` is off.
   want. Four of them make nearly a hundred billion combinations.
 - **They are shown once,** in the answer to the form. A parent can get new ones, which signs the child out everywhere.
 - **A parent's password** is needed to add a child, allow friends, delete a login, or invite or remove an adult, because a child
-  may be sitting at a parent's computer. Stopping friends, renaming and signing out don't need it.
+  may be sitting at a parent's computer. Somebody who signs in with Google adds a password first (`specs/google-sign-in.md`). Stopping friends, renaming and signing out don't need it.
 - **A child's login has no powers.** It can't change its nickname or words, delete itself, or open the family page.
 - **A family** has one or two adults and up to 10 children. Nobody belongs to two families.
 - **The other adult** joins with a link the first one passes on, so we never ask for somebody else's address. It works once, for

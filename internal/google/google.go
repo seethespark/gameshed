@@ -38,7 +38,7 @@ const (
 
 // Declarations declares them.
 var Declarations = []settings.Declaration{
-	{Key: KeyClientID, Scope: settings.ScopeWeb, Kind: settings.KindString},
+	{Key: KeyClientID, Scope: settings.ScopeWeb, Kind: settings.KindString, HasConsequence: true},
 	{Key: KeyClientSecret, Scope: settings.ScopeWeb, Kind: settings.KindString, Sensitive: true},
 }
 

@@ -1,9 +1,7 @@
 {{define "content"}}
 {{- if .NoPassword}}
-<p>{{t "members.family.google_only"}}</p>
-{{- end}}
-{{- if .Check}}
-{{template "google-check" "family"}}
+<p>{{t "members.family.needs_password"}}</p>
+<a class="button" href="/account?add=password">{{t "members.account.password.add"}}</a>
 {{- end}}
 {{- range .Family.Children}}
 <section class="child">
@@ -32,46 +30,43 @@
 <details>
 <summary>{{t "members.family.friends"}}</summary>
 <p>{{t "members.family.friends.why"}}</p>
+{{- if .Agreed}}
 <form method="post" action="/family/friends">
 <input type="hidden" name="child" value="{{.ID}}">
-{{- if .Agreed}}
 <button class="plain">{{t "members.family.friends.stop"}}</button>
+</form>
+{{- else if $.NoPassword}}
+<p>{{t "members.family.password_first"}}</p>
 {{- else}}
+<form method="post" action="/family/friends">
+<input type="hidden" name="child" value="{{.ID}}">
 <input type="hidden" name="agree" value="yes">
-{{- if not $.NoPassword}}
 <label for="friends-{{.ID}}">{{t "members.your_password"}}</label>
 <input id="friends-{{.ID}}" name="password" type="password" autocomplete="current-password" required>
-{{- end}}
-{{- if $.Check}}
-<p>{{t "members.family.check_first"}}</p>
-{{- else}}
 <button class="plain">{{t "members.family.friends.go"}}</button>
-{{- end}}
-{{- end}}
 </form>
+{{- end}}
 </details>
 <details>
 <summary>{{t "members.family.data"}}</summary>
 <form method="post" action="/family/download"><input type="hidden" name="child" value="{{.ID}}"><button class="plain">{{t "members.download"}}</button></form>
 <p>{{t "members.family.delete.why"}}</p>
+{{- if $.NoPassword}}
+<p>{{t "members.family.password_first"}}</p>
+{{- else}}
 <form method="post" action="/family/delete">
 <input type="hidden" name="child" value="{{.ID}}">
-{{- if not $.NoPassword}}
 <label for="delete-{{.ID}}">{{t "members.your_password"}}</label>
 <input id="delete-{{.ID}}" name="password" type="password" autocomplete="current-password" required>
-{{- end}}
-{{- if $.Check}}
-<p>{{t "members.family.check_first"}}</p>
-{{- else}}
 <button class="grave">{{t "members.family.delete.go"}}</button>
-{{- end}}
 </form>
+{{- end}}
 </details>
 </section>
 {{- else}}
 <p>{{t "members.family.intro"}}</p>
 {{- end}}
-{{- if and (not .Family.Full) (not .Check)}}
+{{- if and (not .Family.Full) (not .NoPassword)}}
 <section>
 <h2>{{t "members.family.add"}}</h2>
 <p>{{t "members.family.add.why"}}</p>
@@ -82,29 +77,25 @@
 <label for="username">{{t "members.family.add.username"}}</label>
 <p class="why" id="username-why">{{t "members.family.add.username.why"}}</p>
 <input id="username" name="username" value="{{.Username}}" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="username-why">
-{{- if not .NoPassword}}
 <label for="add-password">{{t "members.your_password"}}</label>
 <input id="add-password" name="password" type="password" autocomplete="current-password" required>
-{{- end}}
 <label class="tick"><input type="checkbox" name="declare" value="yes" required>{{t "members.declare"}}</label>
 <button>{{t "members.family.add.go"}}</button>
 </form>
 </section>
 {{- end}}
-{{- if or .Family.Other (not .Check)}}
+{{- if or .Family.Other (not .NoPassword)}}
 <section>
 <h2>{{t "members.family.other"}}</h2>
 {{- if .Family.Other}}
 <p>{{t "members.family.other.with"}} <strong>{{.Family.Other}}</strong></p>
-{{- if and .Family.Owner (not .Check)}}
+{{- if and .Family.Owner (not .NoPassword)}}
 <details>
 <summary>{{t "members.family.remove"}}</summary>
 <p>{{t "members.family.remove.why"}}</p>
 <form method="post" action="/family/remove">
-{{- if not .NoPassword}}
 <label for="remove-password">{{t "members.your_password"}}</label>
 <input id="remove-password" name="password" type="password" autocomplete="current-password" required>
-{{- end}}
 <button class="grave">{{t "members.family.remove"}}</button>
 </form>
 </details>
@@ -115,15 +106,13 @@
 <form method="post" action="/family/leave"><button class="grave">{{t "members.family.leave"}}</button></form>
 </details>
 {{- end}}
-{{- else if not .Check}}
+{{- else if not .NoPassword}}
 <details>
 <summary>{{t "members.family.invite"}}</summary>
 <p>{{t "members.family.invite.why"}}</p>
 <form method="post" action="/family/invite">
-{{- if not .NoPassword}}
 <label for="invite-password">{{t "members.your_password"}}</label>
 <input id="invite-password" name="password" type="password" autocomplete="current-password" required>
-{{- end}}
 <button class="plain">{{t "members.family.invite.go"}}</button>
 </form>
 </details>

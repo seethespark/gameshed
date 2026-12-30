@@ -160,7 +160,7 @@ func (s *Service) MayPlayWithFriends(ctx context.Context, a Account) (bool, erro
 }
 
 // AddChild makes a login for a child and returns its passphrase, which can't be seen again. It
-// takes the parent's password, as a child may be sitting at a parent's computer.
+// takes the parent's password, typed, as a child may be sitting at a parent's computer.
 func (s *Service) AddChild(ctx context.Context, parent ids.UUID, pass, nick, username string, declared bool) (passphrase string, err error) {
 	if nick, err = nickname.Clean(nick); err != nil {
 		return "", err
@@ -171,7 +171,7 @@ func (s *Service) AddChild(ctx context.Context, parent ids.UUID, pass, nick, use
 	if !declared {
 		return "", ErrDeclare
 	}
-	if _, err := s.prove(ctx, parent, pass); err != nil {
+	if _, err := s.provePassword(ctx, parent, pass); err != nil {
 		return "", err
 	}
 	passphrase, hash, err := s.newPassphrase()
@@ -295,7 +295,7 @@ func (s *Service) LetPlay(ctx context.Context, parent, child ids.UUID, agree boo
 	event := "friends_stopped"
 	if agree {
 		event = "friends_allowed"
-		if _, err := s.prove(ctx, parent, pass); err != nil {
+		if _, err := s.provePassword(ctx, parent, pass); err != nil {
 			return err
 		}
 	}
@@ -312,7 +312,7 @@ func (s *Service) DeleteChild(ctx context.Context, parent, child ids.UUID, pass 
 	if _, err := s.childOf(ctx, parent, child); err != nil {
 		return err
 	}
-	if _, err := s.prove(ctx, parent, pass); err != nil {
+	if _, err := s.provePassword(ctx, parent, pass); err != nil {
 		return err
 	}
 	return s.Store.InTx(ctx, func(ctx context.Context) error { return s.erase(ctx, child) })
@@ -356,7 +356,7 @@ func (s *Service) leaveFamily(ctx context.Context, id ids.UUID) (after func(cont
 // Invite makes a link for another adult who looks after the same children. Whoever made it passes
 // it on: we don't ask for the other person's address.
 func (s *Service) Invite(ctx context.Context, parent ids.UUID, pass string) (link string, err error) {
-	if _, err := s.prove(ctx, parent, pass); err != nil {
+	if _, err := s.provePassword(ctx, parent, pass); err != nil {
 		return "", err
 	}
 	secret, now := ids.Token(), s.Now()
@@ -466,7 +466,7 @@ func (s *Service) RemoveAdult(ctx context.Context, owner ids.UUID, pass string) 
 	if !f.Owns(owner) {
 		return ErrNotFound
 	}
-	if _, err := s.prove(ctx, owner, pass); err != nil {
+	if _, err := s.provePassword(ctx, owner, pass); err != nil {
 		return err
 	}
 	for _, a := range f.Adults() {

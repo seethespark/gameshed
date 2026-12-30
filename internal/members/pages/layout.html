@@ -45,6 +45,7 @@
   dd { margin: 0; overflow-wrap: anywhere; }
   ul { margin: 0 0 1rem; padding-left: 1.25rem; }
   form + form { margin-top: .75rem; }
+  form + p { margin-top: .75rem; }
   section.child:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
   .also { margin: 1.25rem 0 0; }
   .or { margin: 1rem 0 .5rem; text-align: center; }
@@ -79,5 +80,5 @@
 {{end}}
 {{define "google-check"}}
 <p>{{t "members.google.check"}}</p>
-<a class="button" href="/google?for=confirm{{if .}}&amp;back={{.}}{{end}}">{{t "members.google.check.go"}}</a>
+<a class="button" href="/google?for=confirm">{{t "members.google.check.go"}}</a>
 {{end}}

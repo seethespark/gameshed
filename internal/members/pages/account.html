@@ -10,17 +10,20 @@
 <p>{{t "members.account.family"}}</p>
 <p><a href="/family">{{t "members.account.family.go"}}</a></p>
 </section>
+{{- if .Admin}}
+<section><p><a href="/admin">{{t "members.account.admin"}}</a></p></section>
+{{- end}}
 <section>
 <form method="post" action="/sign-out"><button>{{t "members.account.sign_out"}}</button></form>
 </section>
 <section>
 {{- if .NoPassword}}
 {{- if .GoogleOn}}
-<details>
+<details{{if .AddOpen}} open{{end}}>
 <summary>{{t "members.account.password.add"}}</summary>
 <p>{{t "members.account.password.add.why"}}</p>
 {{- if .Check}}
-{{template "google-check" ""}}
+{{template "google-check"}}
 {{- else}}
 <form method="post" action="/account/password/add">
 {{template "new-password" .}}
@@ -74,8 +77,10 @@
 {{- if .Children}}
 <p class="problem">{{t "members.account.delete.children"}}</p>
 {{- end}}
-{{- if .Check}}
-{{template "google-check" ""}}
+{{- if and .NoPassword .Children}}
+<p>{{t "members.account.delete.needs_password"}}</p>
+{{- else if .Check}}
+{{template "google-check"}}
 {{- else}}
 <form method="post" action="/account/delete">
 {{- if not .NoPassword}}

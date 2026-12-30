@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gameshed/internal/account"
+	"gameshed/internal/ids"
 	"gameshed/internal/nickname"
 	"gameshed/internal/password"
 )
@@ -60,7 +61,7 @@ func TestJoiningWithGoogle(t *testing.T) {
 	w.is("a password on a Google account", err, account.ErrWrong)
 
 	w.is("a bad nickname", second2(w.JoinWithGoogle(w.ctx, account.GoogleIdentity{Subject: "x", Email: "x@example.com"}, "<b>")), nickname.ErrShape)
-	w.store.SetActive(a.ID, false)
+	w.is("SetActive", w.store.SetActive(w.ctx, a.ID, false), nil)
 	_, _, err = w.FindGoogle(w.ctx, sam)
 	w.is("a switched-off account", err, account.ErrWrong)
 }
@@ -140,30 +141,21 @@ func TestAFreshGoogleSignInStandsForAPassword(t *testing.T) {
 	other := account.GoogleIdentity{Subject: "google-pat", Email: "pat@example.com"}
 	_, pats := w.googler(other)
 
-	add := func(ctx context.Context, name string) error {
-		_, err := w.AddChild(ctx, a.ID, "", "Newt", name, true)
-		return err
+	for what, c := range map[string]struct {
+		ctx  context.Context
+		want error
+	}{
+		"no session":              {w.ctx, account.ErrCheckGoogle},
+		"somebody else's session": {w.in(pats), account.ErrCheckGoogle},
+		"a made-up session":       {w.in("nonsense"), account.ErrCheckGoogle},
+	} {
+		w.is(what, w.Delete(c.ctx, a.ID, ""), c.want)
 	}
-	w.is("fresh", add(w.in(ses), "newt-one"), nil)
-	w.is("no session", add(w.ctx, "newt-two"), account.ErrCheckGoogle)
-	w.is("somebody else's session", add(w.in(pats), "newt-two"), account.ErrCheckGoogle)
-	w.is("a made-up session", add(w.in("nonsense"), "newt-two"), account.ErrCheckGoogle)
-
-	w.now = w.now.Add(account.GoogleFresh - time.Second)
-	w.is("just under five minutes", add(w.in(ses), "newt-three"), nil)
-	w.now = w.now.Add(time.Second)
+	w.now = w.now.Add(account.GoogleFresh)
 	_, err := w.Who(w.ctx, ses) // using the session doesn't make it fresh
 	w.is("Who", err, nil)
-	kid, _ := w.Family(w.ctx, a.ID)
-	child := kid.Children()[0].ID
-	w.is("adding", add(w.in(ses), "newt-four"), account.ErrCheckGoogle)
-	w.is("friends", w.LetPlay(w.in(ses), a.ID, child, true, ""), account.ErrCheckGoogle)
-	w.is("deleting a child", w.DeleteChild(w.in(ses), a.ID, child, ""), account.ErrCheckGoogle)
-	w.is("inviting", second2(w.Invite(w.in(ses), a.ID, "")), account.ErrCheckGoogle)
-	w.is("removing", w.RemoveAdult(w.in(ses), a.ID, ""), account.ErrCheckGoogle)
-	w.is("adding a password", second2(w.AddPassword(w.in(ses), a.ID, next)), account.ErrCheckGoogle)
-	w.is("deleting", w.Delete(w.in(ses), a.ID, ""), account.ErrCheckGoogle)
-	w.is("stopping friends needs nothing", w.LetPlay(w.ctx, a.ID, child, false, ""), nil)
+	w.is("deleting late", w.Delete(w.in(ses), a.ID, ""), account.ErrCheckGoogle)
+	w.is("adding a password late", second2(w.AddPassword(w.in(ses), a.ID, next)), account.ErrCheckGoogle)
 
 	// Checking again must be the same Google account.
 	w.is("another Google account", second2(w.ConfirmWithGoogle(w.ctx, a.ID, ses, other)), account.ErrOtherGoogle)
@@ -172,9 +164,88 @@ func TestAFreshGoogleSignInStandsForAPassword(t *testing.T) {
 	if w.signedIn(ses) || !w.signedIn(again) {
 		t.Error("the old session wasn't replaced")
 	}
+	w.now = w.now.Add(account.GoogleFresh - time.Second)
 	w.is("deleting, checked", w.Delete(w.in(again), a.ID, ""), nil)
 	_, err = w.store.MethodByGoogle(w.ctx, sam.Subject)
 	w.is("the subject afterwards", err, account.ErrNotFound)
+}
+
+// A child at a computer signed in to Google can pass a Google check, so nothing about a family
+// rests on one.
+func TestChangesToAFamilyNeedAPassword(t *testing.T) {
+	w := newWorld(t)
+	mum := w.person(addr)
+	child, _, _ := w.kid(mum, "newt")
+	dad, ses := w.googler(account.GoogleIdentity{Subject: "google-dad", Email: "dad@example.com"})
+	fresh := func() context.Context { return w.in(ses) }
+
+	w.is("adding", second2(w.AddChild(fresh(), dad.ID, "", "Vee", "vee", true)), account.ErrNeedsPassword)
+	w.is("inviting", second2(w.Invite(fresh(), dad.ID, "")), account.ErrNeedsPassword)
+	_, err := w.Family(w.ctx, dad.ID)
+	w.is("no family was made", err, account.ErrNotFound)
+
+	link, err := w.Invite(w.ctx, mum.ID, good)
+	w.is("Invite", err, nil)
+	w.is("joining a family needs no password", w.Accept(fresh(), dad.ID, secret(link), true), nil)
+	w.is("friends", w.LetPlay(fresh(), dad.ID, child.ID, true, ""), account.ErrNeedsPassword)
+	w.is("stopping friends needs nothing", w.LetPlay(w.ctx, dad.ID, child.ID, false, ""), nil)
+	w.is("deleting a child", w.DeleteChild(fresh(), dad.ID, child.ID, ""), account.ErrNeedsPassword)
+	w.is("SetOwner", w.store.SetOwner(w.ctx, familyOf(w, dad.ID), dad.ID), nil)
+	w.is("removing", w.RemoveAdult(fresh(), dad.ID, ""), account.ErrNeedsPassword)
+
+	// Looking after them with somebody else, deleting yourself deletes nobody else.
+	other, theirs := w.googler(account.GoogleIdentity{Subject: "google-gran", Email: "gran@example.com"})
+	w.is("nobody's children", w.Delete(w.in(theirs), other.ID, ""), nil)
+
+	// The other adult goes, and the children are dad's alone: deleting him would delete them.
+	w.is("Delete", w.Delete(w.ctx, mum.ID, good), nil)
+	w.is("deleting with children only theirs", w.Delete(fresh(), dad.ID, ""), account.ErrNeedsPassword)
+	if _, err := w.store.Account(w.ctx, child.ID); err != nil {
+		t.Fatal("the child has gone")
+	}
+	now, err := w.AddPassword(fresh(), dad.ID, next)
+	w.is("AddPassword", err, nil)
+	w.is("a password, but not typed", w.Delete(w.in(now), dad.ID, ""), account.ErrWrong)
+	w.is("typed", w.Delete(w.ctx, dad.ID, next), nil)
+}
+
+func familyOf(w *world, id ids.UUID) ids.UUID {
+	f, err := w.Family(w.ctx, id)
+	w.is("Family", err, nil)
+	return f.ID
+}
+
+// A shared adult with only Google can delete their own account: the children stay with the other.
+func TestAGoogleAdultWhoSharesChildrenCanLeave(t *testing.T) {
+	w := newWorld(t)
+	mum := w.person(addr)
+	child, _, _ := w.kid(mum, "newt")
+	dad, ses := w.googler(account.GoogleIdentity{Subject: "google-dad", Email: "dad@example.com"})
+	link, err := w.Invite(w.ctx, mum.ID, good)
+	w.is("Invite", err, nil)
+	w.is("Accept", w.Accept(w.ctx, dad.ID, secret(link), true), nil)
+	w.is("Delete", w.Delete(w.in(ses), dad.ID, ""), nil)
+	if _, err := w.store.Account(w.ctx, child.ID); err != nil {
+		t.Error("the child went too")
+	}
+}
+
+// Administrators find people by address, however they sign in.
+func TestNamedFindsGoogleAccounts(t *testing.T) {
+	w := newWorld(t)
+	a, _ := w.googler(sam)
+	got, err := w.Named(w.ctx, " SAM@example.com ")
+	if err != nil || got.ID != a.ID {
+		t.Errorf("Named = %+v, %v", got, err)
+	}
+	// An unconfirmed password account at the address doesn't hide it.
+	m := account.Method{ID: ids.New(), AccountID: ids.New(), Email: addr, SecretHash: "h"}
+	w.is("Create", w.store.Create(w.ctx, account.Account{ID: m.AccountID, Nickname: "Stranger", Active: true}, m), nil)
+	if got, err := w.Named(w.ctx, addr); err != nil || got.ID != a.ID {
+		t.Errorf("with a planted account: %+v, %v", got, err)
+	}
+	_, err = w.Named(w.ctx, "nobody@example.com")
+	w.is("nobody", err, account.ErrNotFound)
 }
 
 // Where there is a password, Google is no way round it.

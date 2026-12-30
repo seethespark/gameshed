@@ -3,13 +3,16 @@ package members_test
 import (
 	"bytes"
 	"encoding/base64"
+	"html"
 	"log/slog"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"gameshed/internal/account"
+	"gameshed/internal/messages"
 )
 
 const flowCookie = "__Host-google"
@@ -298,42 +301,87 @@ func TestAPlantedAccountFromThePages(t *testing.T) {
 
 func TestAnAccountWithNoPasswordChecksWithGoogle(t *testing.T) {
 	v := open(t)
-	mum := v.googler("192.0.2.1", "s1", addr)
-	code, body, _ := mum.do("GET", "/family")
-	mum.want("the family page", code, body, 200, "members.family.intro")
-	if strings.Contains(body, `type="password"`) || strings.Contains(body, "/google?for=confirm") {
-		t.Error("just signed in, and asked for a password or another check")
+	sam := v.googler("192.0.2.1", "s1", addr)
+	sam.later(account.GoogleFresh)
+	_, body, _ := sam.do("GET", "/account")
+	if !strings.Contains(body, `href="/google?for=confirm"`) || strings.Contains(body, `action="/account/delete"`) {
+		t.Errorf("no way to check again, or a form that would be refused: %s", trim(body))
 	}
-	code, body, _ = mum.do("POST", "/family/add", "nickname", "Newt", "username", "newt", "declare", "yes")
-	if code != 200 || secretWords.FindStringSubmatch(body) == nil {
-		t.Fatalf("adding a child while fresh: %d %s", code, trim(body))
-	}
+	code, body, _ := sam.do("POST", "/account/delete")
+	sam.want("deleting later", code, body, 422, "account.check_google")
+	code, body, _ = sam.do("POST", "/account/password/add", "password", good)
+	sam.want("adding a password later", code, body, 422, "account.check_google")
 
-	mum.later(account.GoogleFresh)
-	_, body, _ = mum.do("GET", "/family")
-	if !strings.Contains(body, `href="/google?for=confirm&amp;back=family"`) {
-		t.Errorf("no way to check again: %s", trim(body))
-	}
-	code, body, _ = mum.do("POST", "/family/add", "nickname", "Vee", "username", "vee", "declare", "yes")
-	mum.want("adding a child later", code, body, 422, "account.check_google")
-	code, body, _ = mum.do("POST", "/account/delete")
-	mum.want("deleting later", code, body, 422, "account.check_google")
-	code, body, _ = mum.do("POST", "/account/password/add", "password", good)
-	mum.want("adding a password later", code, body, 422, "account.check_google")
+	code, body, _ = sam.withGoogle("/google?for=confirm", "somebody-else", addr)
+	sam.want("checking with another Google account", code, body, 422, "account.other_google")
+	sam.flowGone("another Google account")
 
-	code, body, _ = mum.withGoogle("/google?for=confirm&back=family", "somebody-else", addr)
-	mum.want("checking with another Google account", code, body, 422, "account.other_google")
-	mum.flowGone("another Google account")
-
-	old := mum.cookies["__Host-session"]
-	if code, _, to := mum.withGoogle("/google?for=confirm&back=family", "s1", addr); code != 303 || to != "/family?done=checked" {
+	old := sam.cookies["__Host-session"]
+	if code, _, to := sam.withGoogle("/google?for=confirm", "s1", addr); code != 303 || to != "/account?done=checked" {
 		t.Fatalf("checking: %d %q", code, to)
 	}
-	if mum.cookies["__Host-session"] == old {
+	if sam.cookies["__Host-session"] == old {
 		t.Error("the same session")
 	}
-	code, body, _ = mum.do("POST", "/account/delete")
-	mum.want("deleting, checked", code, body, 200, "members.deleted.title")
+	code, body, _ = sam.do("POST", "/account/delete")
+	sam.want("deleting, checked", code, body, 200, "members.deleted.title")
+}
+
+func TestAFamilyAsksForAPasswordFirst(t *testing.T) {
+	v := open(t)
+	mum := v.googler("192.0.2.1", "s1", addr)
+	code, body, _ := mum.do("GET", "/family") // just signed in, which is not enough
+	mum.want("the family page", code, body, 200, "members.family.needs_password")
+	for _, form := range []string{"/family/add", "/family/invite", "/google?for=confirm"} {
+		if strings.Contains(body, form) {
+			t.Errorf("the family page offers %s", form)
+		}
+	}
+	if !strings.Contains(body, `href="/account?add=password"`) {
+		t.Error("no way to add one")
+	}
+	_, body, _ = mum.do("GET", "/account?add=password")
+	if !regexp.MustCompile(`<details open>\s*<summary>Add a password`).MatchString(body) {
+		t.Error("the add-password form isn't open")
+	}
+	for _, path := range []string{"/family/add", "/family/invite"} {
+		code, body, _ = mum.do("POST", path, "nickname", "Newt", "username", "newt", "declare", "yes")
+		mum.want(path, code, body, 422, "account.needs_password")
+	}
+	if code, _, _ := mum.do("POST", "/account/password/add", "password", good); code != 303 {
+		t.Fatalf("adding a password: %d", code)
+	}
+	mum.addChild("newt")
+}
+
+// An adult with only Google who looks after children, having joined somebody's family.
+func TestAGoogleAdultInAFamily(t *testing.T) {
+	v := open(t)
+	mum := v.adult("192.0.2.1", addr)
+	_, child := mum.addChild("newt")
+	_, body, _ := mum.do("POST", "/family/invite", "password", good)
+	link := secretLink.FindStringSubmatch(body)[2]
+	dad := v.googler("192.0.2.2", "s2", "dad@example.com")
+	if code, _, _ := dad.do("POST", "/family/join", "link", link, "declare", "yes"); code != 303 {
+		t.Fatalf("joining the family: %d", code)
+	}
+	_, body, _ = dad.do("GET", "/family")
+	for _, form := range []string{"/family/add", "/family/friends", "/family/delete"} {
+		if strings.Contains(body, `action="`+form+`"`) {
+			t.Errorf("offered %s", form)
+		}
+	}
+	for path, form := range map[string][]string{"/family/friends": {"child", child, "agree", "yes"}, "/family/delete": {"child", child}} {
+		code, body, _ := dad.do("POST", path, form...)
+		dad.want(path, code, body, 422, "account.needs_password")
+	}
+	mum.do("POST", "/account/delete", "password", good)
+	_, body, _ = dad.do("GET", "/account")
+	if strings.Contains(body, `action="/account/delete"`) || !strings.Contains(html.UnescapeString(body), messages.Text("members.account.delete.needs_password", nil)) {
+		t.Error("offered to delete the children's only adult without a password")
+	}
+	code, body, _ := dad.do("POST", "/account/delete")
+	dad.want("deleting", code, body, 422, "account.needs_password")
 }
 
 func TestAddingAPasswordFromThePages(t *testing.T) {

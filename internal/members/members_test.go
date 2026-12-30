@@ -80,7 +80,7 @@ func open(t *testing.T) *visitor {
 		GoogleConfig: func(context.Context) (google.Config, bool) {
 			return google.Config{ClientID: googletest.ClientID, ClientSecret: googletest.ClientSecret}, configured
 		}})
-	h := site.New(site.Options{Games: fstest.MapFS{}, Home: "{{if .Members}}members{{end}}", Privacy: []byte("nothing"), Members: m,
+	h := site.New(site.Options{Games: fstest.MapFS{}, Home: "{{if .Members}}members{{end}}", Privacy: []byte("nothing"), Members: []site.Pages{m},
 		Collecting: func(context.Context) bool { return allowed }})
 	return &visitor{t: t, h: h, post: p, allowed: &allowed, cookies: map[string]string{}, ip: "192.0.2.1", origin: "same-origin",
 		accounts: svc, store: store, google: fake, configured: &configured}

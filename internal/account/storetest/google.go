@@ -1,7 +1,9 @@
 package storetest
 
 import (
+	"crypto/rand"
 	"testing"
+	"time"
 
 	"gameshed/internal/account"
 	"gameshed/internal/ids"
@@ -63,6 +65,15 @@ func google(t *testing.T, s account.Store) {
 		t.Errorf("EndGoogle took the password too: %v", err)
 	}
 	ok(t, "the subject is free again", s.AddMethod(ctx, account.Method{ID: ids.New(), AccountID: third.ID, Email: "c@example.com", Subject: "sub-1", VerifiedAt: &at}))
+
+	newer, _ := player(t, s, "d@example.com")
+	latest := account.Method{ID: ids.NewAt(at.Add(time.Minute), rand.Reader), AccountID: newer.ID, Email: "other@example.com", Subject: "sub-3", VerifiedAt: &at}
+	ok(t, "another Google account at an address", s.AddMethod(ctx, latest))
+	for range 5 {
+		if got, err := s.GoogleByEmail(ctx, "other@example.com"); err != nil || got.ID != latest.ID {
+			t.Fatalf("GoogleByEmail = %+v, %v, want the newest", got, err)
+		}
+	}
 
 	ok(t, "Erase", s.Erase(ctx, both.ID, at))
 	is(t, "a deleted account's subject", second(s.MethodByGoogle(ctx, "sub-2")), account.ErrNotFound)

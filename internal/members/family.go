@@ -95,7 +95,7 @@ func (p *Pages) drawFamily(w http.ResponseWriter, r *http.Request, a account.Acc
 func (p *Pages) family(w http.ResponseWriter, r *http.Request, a account.Account) {
 	var v view
 	switch d := r.URL.Query().Get("done"); d {
-	case "nickname", "sign-out", "friends", "delete", "join", "remove", "leave", "checked":
+	case "nickname", "sign-out", "friends", "delete", "join", "remove", "leave":
 		v.Done = words("members.family.done." + d)
 	}
 	p.drawFamily(w, r, a, http.StatusOK, v)

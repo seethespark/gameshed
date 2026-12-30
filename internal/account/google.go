@@ -33,6 +33,9 @@ var (
 	ErrHasGoogle = code.New("account.has_google")
 	// ErrHasPassword is an account that has a password, which must be typed first.
 	ErrHasPassword = code.New("account.has_password")
+	// ErrNeedsPassword is a change to a family, or one that would delete a child, by somebody with
+	// no password. A Google sign-in isn't enough: a child at their computer could pass one.
+	ErrNeedsPassword = code.New("account.needs_password")
 	// ErrOnlyWayIn is removing the only way into an account.
 	ErrOnlyWayIn = code.New("account.only_way_in")
 )
@@ -91,6 +94,32 @@ func (s *Service) Ways(ctx context.Context, id ids.UUID) (w Ways, err error) {
 		}
 	}
 	return w, nil
+}
+
+// provePassword is prove where only a typed password will do.
+func (s *Service) provePassword(ctx context.Context, id ids.UUID, pass string) (Method, error) {
+	if _, err := s.Store.MethodOf(ctx, id); errors.Is(err, ErrNotFound) {
+		return Method{}, ErrNeedsPassword
+	} else if err != nil {
+		return Method{}, err
+	}
+	return s.prove(ctx, id, pass)
+}
+
+// OnlyAdult counts the children somebody alone looks after, who go if they do.
+func (s *Service) OnlyAdult(ctx context.Context, id ids.UUID) (n int, err error) {
+	f, err := s.Store.FamilyOf(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return 0, nil
+	} else if err != nil {
+		return 0, err
+	}
+	for _, c := range f.Children() {
+		if gs := f.Guardians(c.ID); len(gs) == 1 && gs[0].Guardian == id {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // signInGoogle starts a session for an account that Google has just vouched for.

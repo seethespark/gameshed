@@ -17,8 +17,10 @@ import (
 	"time"
 
 	"gameshed/internal/account"
+	"gameshed/internal/actor"
 	"gameshed/internal/code"
 	"gameshed/internal/google"
+	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/messages"
@@ -57,6 +59,8 @@ type Pages struct {
 	Google       *google.Provider
 	GoogleConfig func(context.Context) (google.Config, bool)
 	Key          []byte
+	// HasAdmin reports whether somebody has any administrator's page to go to. Optional.
+	HasAdmin func(ctx context.Context, account ids.UUID) bool
 	// Settle is the least time joining and asking for a new password take, so that how long the
 	// answer took doesn't say whether an email was sent.
 	Settle time.Duration
@@ -147,6 +151,7 @@ type view struct {
 	Min, Max int
 
 	Family   *familyView // on the family page
+	Admin    bool        // whether they have an administrator's page to go to
 	Children int         // who would go with a deleted account
 	Friends  bool        // whether a child may play with them
 	Shown    []shown     // on the page that shows something once
@@ -155,6 +160,7 @@ type view struct {
 	HasGoogle  bool // this account uses it
 	NoPassword bool // and has no password, so don't ask for one
 	Check      bool // and must sign in with Google again before a change that would have
+	AddOpen    bool // came to add one
 }
 
 func (p *Pages) render(w http.ResponseWriter, status int, page string, v view) {
@@ -197,7 +203,7 @@ func init() {
 	for _, e := range []*code.Error{account.ErrWrong, account.ErrUnconfirmed, account.ErrLink, account.ErrEmail,
 		password.ErrTooShort, password.ErrKnown, nickname.ErrShape, nickname.ErrBlocked,
 		account.ErrUsername, account.ErrUsernameTaken, account.ErrDeclare, account.ErrFull, account.ErrTwoAdults, account.ErrInFamily, account.ErrOwnLink,
-		account.ErrCheckGoogle, account.ErrOtherGoogle, account.ErrGoogleTaken, account.ErrHasGoogle, account.ErrHasPassword, account.ErrOnlyWayIn, account.ErrTaken, google.ErrFailed} {
+		account.ErrLastAdmin, account.ErrCheckGoogle, account.ErrNeedsPassword, account.ErrOtherGoogle, account.ErrGoogleTaken, account.ErrHasGoogle, account.ErrHasPassword, account.ErrOnlyWayIn, account.ErrTaken, google.ErrFailed} {
 		expected[e.Code] = true
 	}
 }
@@ -405,6 +411,16 @@ func (p *Pages) session(r *http.Request) string {
 	return c.Value
 }
 
+// Who is somebody signed in, and their session, for pages elsewhere. ok is false for a visitor.
+func (p *Pages) Who(r *http.Request) (a account.Account, session string, ok bool, err error) {
+	session = p.session(r)
+	a, err = p.Accounts.Who(r.Context(), session)
+	if errors.Is(err, account.ErrSignedOut) {
+		return a, "", false, nil
+	}
+	return a, session, err == nil, err
+}
+
 func (p *Pages) signedIn(h func(http.ResponseWriter, *http.Request, account.Account)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		session := p.session(r)
@@ -417,7 +433,8 @@ func (p *Pages) signedIn(h func(http.ResponseWriter, *http.Request, account.Acco
 			return
 		}
 		p.setCookie(w, session) // so the browser keeps it for another 90 days too
-		h(w, r.WithContext(account.WithSession(r.Context(), session)), a)
+		ctx := account.WithSession(r.Context(), session)
+		h(w, r.WithContext(actor.With(ctx, a.ID)), a) // the log says who made each change
 	}
 }
 
@@ -438,18 +455,9 @@ func (p *Pages) accountView(ctx context.Context, a account.Account) (v view, err
 	if err := p.ways(ctx, a.ID, &v); err != nil {
 		return v, err
 	}
-	f, err := p.Accounts.Family(ctx, a.ID)
-	if errors.Is(err, account.ErrNotFound) {
-		return v, nil
-	} else if err != nil {
-		return v, err
-	}
-	for _, c := range f.Children() {
-		if len(f.Guardians(c.ID)) == 1 {
-			v.Children++
-		}
-	}
-	return v, nil
+	v.Admin = p.HasAdmin != nil && p.HasAdmin(ctx, a.ID)
+	v.Children, err = p.Accounts.OnlyAdult(ctx, a.ID)
+	return v, err
 }
 
 func (p *Pages) account(w http.ResponseWriter, r *http.Request, a account.Account) {
@@ -466,6 +474,7 @@ func (p *Pages) account(w http.ResponseWriter, r *http.Request, a account.Accoun
 	case "confirm", "reset", "nickname", "password", "google", "joined", "checked", "disconnected", "password_added":
 		v.Done = messages.Text("members.done."+d, nil)
 	}
+	v.AddOpen = r.URL.Query().Get("add") == "password"
 	p.render(w, http.StatusOK, "account", v)
 }
 

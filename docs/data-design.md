@@ -41,15 +41,17 @@ columns, and hold a deleted row to none of them. Email (among `password` rows), 
 unique among live rows.
 
 **`session`**: `token_hash` (key, SHA-256), `account_id`, `last_seen_at`, `expires_at`, `passkey_confirmed_at` (admin
-pages need this within the last 12 hours). *Exempt from
+pages need this within the last 12 hours), `passkey_challenge` and `passkey_challenge_expires_at` (what a passkey was asked
+to sign, used once). *Exempt from
 the log* and really deleted on expiry. An ordinary durable table, not `UNLOGGED`: Postgres empties those after a crash, which
 would sign everyone out.
 
 **`sign_in_token`**: single-use links to verify an address (48 hours) or reset a password (1 hour): `token_hash` (key),
 `sign_in_method_id`, `purpose`, `expires_at`, `used_at`. *Exempt from the log.*
 
-**`passkey`**: `passkey_id`, `account_id`, `credential_id`, `public_key`, `sign_count`, `label`. **`recovery_code`**:
-`recovery_code_id`, `account_id`, `code_hash`, `used_at`.
+**`passkey`**: `passkey_id`, `account_id`, `credential_id`, `public_key`, `sign_count`, `label`,
+`is_backup_eligible`, `is_backed_up`. A deleted one keeps neither key nor credential. **`recovery_code`**:
+`recovery_code_id`, `account_id`, `code_hash`, `used_at`. *Exempt from the log*, and really deleted when replaced.
 
 **`sign_in_event`**: append-only record of sign-ins, failures, resets and sign-outs: `sign_in_event_id`, `account_id` (null
 if unknown), `kind`, `occurred_at`. No address or browser details, and never the name that was tried.
@@ -59,8 +61,9 @@ if unknown), `kind`, `occurred_at`. No address or browser details, and never the
 
 ### Roles
 
-**`permission`** (`permission_code`, `is_retired`), filled from the code at start-up. **`role`** (`role_id`, `name`,
-`is_system`). **`role_permission`** and **`account_role`** link them. A deferred trigger stops the last holder of
+**`permission`** (`permission_code`, `is_retired`), filled from the code. **`role`** (`role_id`, `name`,
+`is_system`). **`role_permission`** and **`account_role`** link them: rows are
+really deleted, and the log keeps them. Copied into the database by `gameshed-admin migrate`. A deferred trigger stops the last holder of
 `roles.assign` being removed.
 
 ### Settings and email
