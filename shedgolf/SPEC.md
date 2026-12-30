@@ -82,6 +82,8 @@ Two to four, each on their own screen. `specs/multiplayer-library.md` has the lo
 
 **How browsers agree.** `Math.sin` and friends may differ in the last digit between browsers, and replacing them would change the game played alone. So browsers don't have to agree about physics. Each browser simulates only its own ball and **sends where it came to rest**, which is what counts. A putt is sent too, so that friends can watch it roll; if their picture ends somewhere else, the ball slides to the true place. Every message is an action, checked against the shared record, and ignored if it is late, repeated or impossible. A friend with a doctored browser could lie about their own ball. These are friends, let in by name, so that is accepted.
 
+**STRIDE**, beyond the library's own. Spoofing: the seat comes from the library, never from the game's bytes. Tampering: every action is checked and ignored if wrong; only the clock's and the host's actions (time up, next hole, a player gone) can be sent early by a doctored browser, and any action from a player undoes "gone". Repudiation: nothing kept. Information: nicknames, balls and scores, seen only by the room. Denial of service: a hole and a round end by themselves. Elevation: nicknames are only ever drawn as text.
+
 **Success signal:** finished rooms (`finished_at`) for this game.
 
 ## 9. Later
