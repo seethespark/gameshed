@@ -68,15 +68,15 @@ func Clean(name string) (string, error) {
 	if digits > MaxDigits {
 		return "", ErrDigits
 	}
-	if blocked(name) {
+	if Blocked(name) {
 		return "", ErrBlocked
 	}
 	return name, nil
 }
 
-// blocked looks for a word on its own, the whole name with its spaces and dots removed, and longer
+// Blocked reports whether a name has a word we don't allow, for a nickname or a username. It looks for a word on its own, the whole name with its spaces and dots removed, and longer
 // words anywhere. Short words are only matched whole: otherwise nobody could be from Scunthorpe.
-func blocked(name string) bool {
+func Blocked(name string) bool {
 	all := squash(name)
 	if words[all] {
 		return true

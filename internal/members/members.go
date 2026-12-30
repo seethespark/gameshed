@@ -26,6 +26,7 @@ import (
 	"gameshed/internal/messages"
 	"gameshed/internal/nickname"
 	"gameshed/internal/password"
+	"gameshed/internal/usage"
 )
 
 //go:embed pages/*.html
@@ -62,6 +63,8 @@ type Pages struct {
 	Key          []byte
 	// HasAdmin reports whether somebody has any administrator's page to go to. Optional.
 	HasAdmin func(ctx context.Context, account ids.UUID) bool
+	// Played are the game visits linked to an account, for its download. Optional.
+	Played func(ctx context.Context, account ids.UUID) ([]usage.Played, error)
 	// Settle is the least time joining and asking for a new password take, so that how long the
 	// answer took doesn't say whether an email was sent.
 	Settle time.Duration
@@ -417,6 +420,20 @@ func (p *Pages) session(r *http.Request) string {
 	}
 	return c.Value
 }
+
+// Seen is Who for a page that isn't one of these but is part of using the site, such as a game
+// asking who is playing. It moves the cookie on too, or somebody whose pages all come from a cache
+// would be signed out (specs/usage.md).
+func (p *Pages) Seen(w http.ResponseWriter, r *http.Request) (account.Account, bool, error) {
+	a, session, ok, err := p.Who(r)
+	if ok {
+		p.setCookie(w, session)
+	}
+	return a, ok, err
+}
+
+// From is who is asking, for limits only.
+func (p *Pages) From(r *http.Request) string { return p.from(r) }
 
 // Who is somebody signed in, and their session, for pages elsewhere. ok is false for a visitor.
 func (p *Pages) Who(r *http.Request) (a account.Account, session string, ok bool, err error) {

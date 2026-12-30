@@ -147,7 +147,7 @@ func CleanUsername(name string) (string, error) {
 	if !usernameShape.MatchString(name) {
 		return "", ErrUsername
 	}
-	if _, err := nickname.Clean(name); err != nil {
+	if nickname.Blocked(name) { // its digits are fine: only the family sees it
 		return "", ErrUsername
 	}
 	return name, nil

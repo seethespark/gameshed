@@ -46,9 +46,9 @@ Contract with a child also depends on whether the child can make one. Nick decid
 | Allow or block for one account (`gate_account_exception`) | Control access to a game | Legitimate interests | As the account |
 | Stars (`game_vote`) | Order the games on the shelf | Contract | As the account |
 | Feedback: face, comment, page, build (`game_feedback`). Under-13s send a face only | Improve games | Legitimate interests | Two years, then comment scrubbed and score kept. If the account is deleted first, the comment is scrubbed then |
-| Visit records: game, time played, load time, error flag (`play_visit`). Linked to an account for players 13+ only | See what is played and what breaks | Legitimate interests | 90 days, then deleted |
-| Daily totals (`game_usage_daily`) | Trends | Not personal data if nobody can be picked out [CHECK] | Kept |
-| Error reports: message, place in file, browser family (`client_error`) | Fix faults | Legitimate interests | 90 days after last seen |
+| Visit records: game, time played, load time, error flag (`play_visit`). Only the day is kept. Linked to an account for players 13+ only | See what is played and what breaks | Legitimate interests | 90 days, then deleted |
+| Daily totals (`game_usage`) | Trends | Not personal data if nobody can be picked out [CHECK] | Kept |
+| Error reports: message, place in file, browser family (`client_error`). Quoted text, numbers and addresses are removed | Fix faults | Legitimate interests | 90 days after last seen |
 | Room and seat records: who made it, who asked to join, who was let in (`multiplayer_room`, `multiplayer_room_seat`) | Let friends play | Contract (13+); parent's consent (under 13) | 30 days after the room ends |
 | Room files on the multiplayer server: nicknames, game state, seats | Survive a restart ([multiplayer spec](../../multiplayer/SPEC.md)) | As above | Deleted when all leave, or after the empty-room time (7 days at most) |
 | IP addresses at the web and multiplayer servers | Deliver pages and messages; rate limits | Legitimate interests | [TO DECIDE: hosting and server log periods] |
