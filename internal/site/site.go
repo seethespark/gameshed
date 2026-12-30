@@ -3,6 +3,7 @@ package site
 
 import (
 	"context"
+	"encoding/json"
 	"html"
 	"html/template"
 	"io"
@@ -11,8 +12,10 @@ import (
 	"net/http"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 
+	"gameshed/internal/gate"
 	"gameshed/internal/messages"
 )
 
@@ -27,6 +30,9 @@ const (
 	CacheMinute = "public, max-age=0, s-maxage=60, must-revalidate"
 )
 
+// cacheNobody is for anything that depends on who is asking.
+const cacheNobody = "private, no-store"
+
 // Options is what the site is made of.
 type Options struct {
 	Games   fs.FS  // folders, each a game if it has an index.html
@@ -36,6 +42,11 @@ type Options struct {
 	Cache   string
 	// Members serves the pages for joining, signing in and looking after the site.
 	Members []Pages
+	// Gates decide who may open each game. Nil opens every game to everybody, for a developer's
+	// machine with no database.
+	Gates *gate.Live
+	// Viewer is who is asking, once collecting is allowed. Nil, or an error, is a visitor.
+	Viewer func(*http.Request) (gate.Viewer, error)
 	// Collecting reports whether anything about people may be collected. Nil means never.
 	Collecting func(context.Context) bool
 }
@@ -48,8 +59,14 @@ type Pages interface {
 
 // shed is what the home page is drawn from.
 type shed struct {
-	Games   []Game
+	Games   []shelved
 	Members bool
+}
+
+// shelved is a game as one visitor sees it on the shelf.
+type shelved struct {
+	Game
+	Locked string // why it can't be opened, in words, if it can't
 }
 
 type membersOpen struct{}
@@ -59,6 +76,17 @@ type Game struct {
 	Folder string
 	Title  string
 	HasArt bool // has a shed.svg to stand on the shelf in place of a plain box
+	About
+}
+
+// About is a game's game.json. Without one, a game isn't released.
+type About struct {
+	Description string `json:"description"`
+	Released    bool   `json:"released"` // whether its gate starts open
+	Players     struct {
+		Min int `json:"min"`
+		Max int `json:"max"`
+	} `json:"players"`
 }
 
 var titleTag = regexp.MustCompile(`(?is)<title>(.*?)</title>`)
@@ -85,7 +113,14 @@ func FindGames(root fs.FS) ([]Game, error) {
 			}
 		}
 		_, err = fs.Stat(root, path.Join(e.Name(), "shed.svg"))
-		games = append(games, Game{Folder: e.Name(), Title: title, HasArt: err == nil})
+		g := Game{Folder: e.Name(), Title: title, HasArt: err == nil}
+		if b, err := fs.ReadFile(root, path.Join(e.Name(), "game.json")); err == nil {
+			if err := json.Unmarshal(b, &g.About); err != nil {
+				slog.Error("a game.json can't be read, so its game isn't released", "game", g.Folder, "err", err)
+				g.About = About{}
+			}
+		}
+		games = append(games, g)
 	}
 	return games, nil
 }
@@ -106,11 +141,29 @@ func New(o Options) http.Handler {
 			fail(w, http.StatusInternalServerError, "site.games_unavailable")
 			return
 		}
+		signedInPossible := r.Context().Value(membersOpen{}) != nil
+		decide := func(Game) gate.Decision { return gate.Decision{Answer: gate.Open} }
+		if o.Gates != nil {
+			answer := o.Gates.For(r.Context(), o.viewer(r, signedInPossible))
+			decide = func(g Game) gate.Decision { return answer(gate.GameKey(g.Folder), g.Released) }
+		}
 		switch {
 		case r.URL.Path == "/":
 			w.Header().Set("Cache-Control", o.Cache)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			if err := landing.Execute(w, shed{games, r.Context().Value(membersOpen{}) != nil}); err != nil {
+			if signedInPossible {
+				w.Header().Set("Cache-Control", cacheNobody) // what is on the shelf depends on who is looking
+			}
+			view := shed{Members: signedInPossible}
+			for _, g := range games {
+				switch d := decide(g); d.Answer {
+				case gate.Open:
+					view.Games = append(view.Games, shelved{Game: g})
+				case gate.Locked:
+					view.Games = append(view.Games, shelved{g, why(d.Needs)})
+				}
+			}
+			if err := landing.Execute(w, view); err != nil {
 				slog.Error("rendering the shed", "err", err)
 			}
 		case r.URL.Path == "/favicon.ico" || r.URL.Path == "/favicon.svg":
@@ -119,18 +172,33 @@ func New(o Options) http.Handler {
 		case r.URL.Path == "/privacy":
 			w.Header().Set("Cache-Control", o.Cache)
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			if r.Context().Value(membersOpen{}) != nil {
+			if signedInPossible {
 				// Only a test copy can get here: gameshed-admin won't turn collecting on in
 				// production until the real page is written and signed off (GS4).
 				io.WriteString(w, messages.Text("site.privacy_testing", nil))
 				return
 			}
 			w.Write(o.Privacy)
-		case servable(r.URL.Path, games):
-			w.Header().Set("Cache-Control", o.Cache)
-			files.ServeHTTP(w, r)
 		default:
-			fail(w, http.StatusNotFound, "site.not_found")
+			g, ok := gameAt(r.URL.Path, games)
+			if !ok {
+				fail(w, http.StatusNotFound, "site.not_found")
+				return
+			}
+			// Only what every visitor may have goes in a shared cache.
+			cache := o.Cache
+			if o.Gates != nil && o.Gates.For(r.Context(), gate.Viewer{})(gate.GameKey(g.Folder), g.Released).Answer != gate.Open {
+				cache = cacheNobody
+			}
+			w.Header().Set("Cache-Control", cache)
+			switch d := decide(g); {
+			case d.Answer == gate.Open, d.Answer == gate.Locked && r.URL.Path == "/"+g.Folder+"/shed.svg":
+				files.ServeHTTP(w, r)
+			case d.Answer == gate.Locked:
+				lockedPage(w, g, why(d.Needs), signedInPossible)
+			default:
+				fail(w, http.StatusNotFound, "site.not_found")
+			}
 		}
 	})
 
@@ -153,6 +221,39 @@ func New(o Options) http.Handler {
 	})
 }
 
+func (o Options) viewer(r *http.Request, signedInPossible bool) gate.Viewer {
+	if !signedInPossible || o.Viewer == nil {
+		return gate.Viewer{}
+	}
+	v, err := o.Viewer(r)
+	if err != nil {
+		slog.Warn("can't tell who this is, so they are a visitor", "err", err)
+		return gate.Viewer{}
+	}
+	return v
+}
+
+// Tiers' names are in the catalogue, by position.
+func why(tier int) string { return messages.Text("site.needs."+strconv.Itoa(tier), nil) }
+
+var locked = template.Must(template.New("locked").Parse(`<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{.Title}} · Game Shed</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;color:#2b1710;background:#7d5231;font:1.125rem/1.5 "Trebuchet MS",Verdana,sans-serif}
+main{max-width:22rem;margin:1rem;padding:2rem 1.5rem;text-align:center;background:#f7ecd6;border:3px solid #2b1710;border-radius:.25rem}
+h1{margin:0 0 .5rem;font-size:1.5rem}a{color:#7a2e12;display:inline-block;padding:.75rem}</style></head>
+<body><main><h1>{{.Title}}</h1><p>{{.Why}}</p>{{if .SignIn}}<a href="/sign-in">{{.SignIn}}</a>{{end}}<a href="/">{{.Back}}</a></main></body></html>
+`))
+
+func lockedPage(w http.ResponseWriter, g Game, why string, signedInPossible bool) {
+	v := struct{ Title, Why, SignIn, Back string }{Title: g.Title, Why: why, Back: messages.Text("members.back", nil)}
+	if signedInPossible {
+		v.SignIn = messages.Text("members.sign-in.go", nil)
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusForbidden)
+	_ = locked.Execute(w, v)
+}
+
 // refuseMethod answers anything but a plain page request, and reports whether it did.
 func refuseMethod(w http.ResponseWriter, r *http.Request) bool {
 	if r.Method == http.MethodGet || r.Method == http.MethodHead {
@@ -167,18 +268,18 @@ func fail(w http.ResponseWriter, status int, message string) {
 	http.Error(w, messages.Text(message, nil), status)
 }
 
-// servable reports whether urlPath is inside a game folder and has no dotfiles.
-func servable(urlPath string, games []Game) bool {
+// gameAt is the game whose folder a path is in. Dotfiles are nobody's.
+func gameAt(urlPath string, games []Game) (Game, bool) {
 	parts := strings.Split(strings.TrimPrefix(urlPath, "/"), "/")
 	for _, p := range parts {
 		if strings.HasPrefix(p, ".") {
-			return false
+			return Game{}, false
 		}
 	}
 	for _, g := range games {
 		if parts[0] == g.Folder {
-			return true
+			return g, true
 		}
 	}
-	return false
+	return Game{}, false
 }

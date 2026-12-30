@@ -1,0 +1,42 @@
+{{define "content"}}
+<p>{{t "admin.groups.why"}}</p>
+{{- range .Data}}
+{{- $g := .}}
+<section class="card">
+<h2>{{.Name}}</h2>
+{{- range .In}}
+<form method="post" action="/admin/groups/remove" class="acts">
+<input type="hidden" name="group" value="{{$g.ID}}"><input type="hidden" name="account" value="{{.ID}}">
+<span class="tick">{{.Nickname}}</span><button>{{t "admin.groups.remove"}}</button>
+</form>
+{{- else}}
+<p>{{t "admin.roles.nobody"}}</p>
+{{- end}}
+<form method="post" action="/admin/groups/add">
+<input type="hidden" name="group" value="{{.ID}}">
+<label for="add-{{.ID}}">{{t "admin.groups.add"}}</label>
+<input id="add-{{.ID}}" name="email" type="email" autocomplete="off" required>
+<button class="main">{{t "admin.groups.add.go"}}</button>
+</form>
+<details>
+<summary>{{t "admin.groups.more"}}</summary>
+<form method="post" action="/admin/groups/tier">
+<input type="hidden" name="group" value="{{.ID}}">
+<label for="tier-{{.ID}}">{{t "admin.groups.tier"}}</label>
+<select id="tier-{{.ID}}" name="tier">{{range .Tiers}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+<button>{{t "admin.settings.save"}}</button>
+</form>
+<br>
+<form method="post" action="/admin/groups/delete"><input type="hidden" name="group" value="{{.ID}}"><button class="grave">{{t "admin.groups.delete"}}</button></form>
+</details>
+</section>
+{{- end}}
+<section class="card">
+<h2>{{t "admin.groups.make"}}</h2>
+<form method="post" action="/admin/groups/make">
+<label for="group-name">{{t "admin.groups.name"}}</label>
+<input id="group-name" name="name" maxlength="60" required>
+<button class="main">{{t "admin.groups.make.go"}}</button>
+</form>
+</section>
+{{end}}

@@ -12,6 +12,11 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** choose where PostgreSQL 18 runs in production.
 4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
+5. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
+   `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
+   scopes. Make a Web application client with the redirect addresses `https://gameshed.fun/google/callback` and
+   `http://localhost:8080/google/callback`. Then `go run ./cmd/gameshed-admin set google_client_id`, and the same for
+   `google_client_secret`. The button appears once both are set.
 
 **On your machine,** when convenient. `intent.md` and `notes.md` are only on bear, and it is behind `main`:
 
@@ -27,10 +32,12 @@ server's log:
 - **GS6** joining, signing in, a forgotten password and deleting.
 - **GS8** a child's login at `/family`, and what the child sees.
 - **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
+- **GS10, GS11** closing a game, locking it to accounts, and a staff group that can still see it.
 
 Playable on the live site now:
 
 - **GS27** Tactical Command: carrying on a saved game, and the three levels.
+- **GS33** Helium High: wind, storm clouds and kites from 600 m. Is it still fair for a nine-year-old?
 - **GS32** Helium High: four flyers. Does one feel stronger than the others?
 
 **Small things:** delete the branch `spike/gs3-throwaway`; decide on GSB1 in `bugs.md`.

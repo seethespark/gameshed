@@ -225,6 +225,45 @@ test.describe('an account', () => {
       await shot(`admin-${name.split(' ').at(-1).toLowerCase()}`);
     }
 
+    // A game only staff can see (GS11's measure of success).
+    const visitor = await (await context.browser().newContext({ baseURL: base })).newPage();
+    const onShelf = async p => { await p.goto('/'); return p.locator('.shelves a[href="/duckface/"]').count(); };
+    await page.getByRole('navigation').getByRole('link', { name: 'Staff groups' }).click();
+    const group = `Testers ${stamp} ${info.project.name}`;
+    await page.getByLabel('Its name').fill(group);
+    await page.getByRole('button', { name: 'Make the group' }).click();
+    const card = page.locator('section', { has: page.getByRole('heading', { name: group }) });
+    await card.getByLabel('The address somebody signs in with').fill(email);
+    await card.getByRole('button', { name: 'Add them' }).click();
+    await expect(card.getByText('Shed Keeper')).toBeVisible();
+    await shot('admin-groups');
+    await page.getByRole('navigation').getByRole('link', { name: 'Games and features' }).click();
+    const duck = page.locator('section', { has: page.getByRole('heading', { name: 'Duck Face' }) });
+    expect(await onShelf(visitor)).toBe(1);
+    await duck.getByLabel('Open', { exact: true }).uncheck();
+    await duck.getByRole('button', { name: 'Save' }).click();
+    await duck.getByText('Let somebody in').click();
+    await duck.locator('form', { hasText: group }).getByRole('button').click();
+    await duck.getByText('Let somebody in').click();
+    await shot('admin-gates');
+    expect(await onShelf(visitor)).toBe(0);
+    expect((await visitor.goto('/duckface/')).status()).toBe(404);
+    expect(await onShelf(page)).toBe(1);
+    expect((await page.goto('/duckface/')).status()).toBe(200);
+    await page.goto('/admin/gates');
+    await duck.getByLabel('Open', { exact: true }).check();
+    await duck.getByLabel('Who it is open to').selectOption('1');
+    await duck.getByRole('button', { name: 'Save' }).click();
+    await visitor.goto('/');
+    await visitor.getByRole('button', { name: 'Open the shed door' }).click();
+    await expect(visitor.getByText('Needs an account')).toBeVisible();
+    await visitor.waitForTimeout(1500);
+    if (process.env.SHOTS) await visitor.screenshot({ path: path.join(process.env.SHOTS, `locked-${info.project.name}.png`) });
+    expect((await visitor.goto('/duckface/')).status()).toBe(403);
+    await duck.getByLabel('Who it is open to').selectOption('0');
+    await duck.getByRole('button', { name: 'Save' }).click();
+    await visitor.context().close();
+
     // Signing in again elsewhere asks for the passkey.
     await page.goto('/account');
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
