@@ -80,13 +80,13 @@ All sound is synthesised with Web Audio. Screen shake is off for people who pref
 
 One `<script>` in sections: `CONFIG`, simulation, scenery, actors and effects, audio, input, and the shell. The simulation knows nothing about drawing. It takes input and emits events, so it can be tested without a browser. It runs on a fixed timestep, so feel does not depend on frame rate.
 
-All tunable numbers live in `CONFIG` at the top.
+All tunable numbers live in `CONFIG` at the top. `test/flybot.js` proves the balance; CI runs it with `--quick`, and in full when this folder changes.
 
 ## 7. Later iterations
 
 1. **World tour:** landmarks in order as stages, each with its own sky, bonus and hazard.
 2. **Thermals:** rising air to ride. Gusts are built (§9).
-3. **Daily run:** a shared seed, so everyone flies the same course.
+3. **Daily run:** built (§10).
 4. **More hazards:** passing planes. Storm clouds and kites are built (§9).
 5. **Missions and hats:** small goals ("three near misses in one run") that unlock looks, not power.
 6. **Music** that thickens with chain and heat.
@@ -146,3 +146,35 @@ A strike or a tangle is a knock like a bird's: you drop and lose some helium, an
 **Always a way through.** While a cloud or kite is due, no new birds set off, and it waits for the sky to
 clear. So there is never more than one danger in the way. `test/flybot.js` checks this over many runs, and
 checks that each cloud and kite can be avoided by every flyer, from any height and helium, at both widths.
+
+## 10. Today's sky
+
+One sky a day, the same for everyone, so friends can compare. It sits quietly beside the ordinary game on the
+start screen. As many goes as you like. The ordinary game is unchanged.
+
+**The day** is the date in the UK (`Europe/London`), whatever the device's time zone. It seeds every random
+choice. A run keeps the sky it started with, even past midnight.
+
+**What is the same.** Balloons, gulls, gusts, clouds and kites are placed by distance flown, not by time, so
+at any distance each is in the same place whoever is flying, and on any screen. Hawks set off at the same
+distance. What answers to you still does: a hawk aims at you, a storm cloud stops over you, and a burp
+blasts a gull away.
+
+**To make that true**
+- The view is always 720 wide. A wider screen has bars at the sides.
+- The simulation runs in fixed steps of 1/60 s, so frame rate does not matter.
+- Nothing is added or changed to suit the player: no rescue balloon, and no extra ice when hot.
+- Gulls are not held back by balloons or by a limit on how many are about.
+- Birds are kept off the stretches where a cloud or kite is due, so there is still one danger at a time.
+
+**The best today** is one number, whichever flyer, kept only on the device (`heliumhigh.today`). A best from
+an earlier day is deleted when the page next opens. "Copy result" puts one line of text on the clipboard. It
+has no link, and nothing is sent anywhere. The button is left out where the browser has no clipboard.
+
+**Deliberately absent:** streaks, countdowns, calendars, reminders, past days, and anything that makes a
+missed day matter. Children play here.
+
+**Proved by** `test/flybot.js`: the sky is flown by every flyer, at both ends of the screen and at several
+frame rates, and everything that appears must match.
+
+A new version of the game may change the day's sky, so two friends should both have reloaded the page.

@@ -330,6 +330,127 @@ function wayThrough(game) {
   return { faults, tried };
 }
 
+/* Today's sky. A "ghost" is carried through a day's course, untouched, at a set place on the
+ * screen, and writes down everything as it appears. Ghosts of every flyer, near either edge (so
+ * travelling at different speeds), at different frame rates and on different screens must write
+ * the same list. */
+const FRAMES = {
+  '60 fps': () => 1 / 60,
+  '30 fps': () => 1 / 30,
+  '144 fps': () => 1 / 144,
+  uneven: n => [0.004, 0.09, 0.017, 0.05][n % 4]
+};
+const FAR = 4000; // m of each day's sky compared
+
+function ghost({ CONFIG, Sim }, day, { flyer, across, frames, screen, helium = 0.6, heat = 0 }) {
+  const g = Sim.create(screen, Math.random, flyer, day);
+  Sim.start(g);
+  const seen = new Set(), list = [], faults = [];
+  const about = t => Math.round(t * 1000) / 1000;
+  const look = () => {
+    for (const thing of [...g.balloons, ...g.birds, g.sky.now]) {
+      if (!thing || seen.has(thing)) continue;
+      seen.add(thing);
+      const at = thing.at ?? thing.setOff;
+      const what = thing.kind || thing.type;
+      // Where it is and what it is, for anything whose place is fixed by the course.
+      const fixed = thing.kind ? [about(thing.y), thing.dir || 0] : thing.ratio ? [about(thing.x0), about(thing.y0), about(thing.ratio), about(thing.phase0)] : [];
+      list.push({ at, line: [what, about(at), ...fixed].join(' ') });
+      const late = g.scrollX - at;
+      if (!(late >= 0 && late < 12)) faults.push(`${what} due at ${Math.round(at)} px appeared ${Math.round(late)} px late`);
+      if (thing.kind && at < 500 * CONFIG.WORLD.PX_PER_METRE) faults.push(`${what} before 500 m`);
+    }
+    for (const b of [...g.balloons, ...g.birds]) {
+      if (b.ratio && b.state !== 'blasted' && Math.abs(b.x - (b.x0 - b.ratio * (g.scrollX - b.at))) > 1e-6) faults.push('a thing has left its place on the course');
+    }
+    if (crowded(g)) faults.push('a bird beside a cloud or kite');
+  };
+  look();
+  for (let frame = 0, n = 0; g.distance < FAR && g.mode === 'playing'; frame++) {
+    for (let due = Sim.due(g, frames(frame)); due > 0; due--, n++) {
+      Object.assign(g.player, { x: across * g.viewW, y: 360 + 220 * Math.sin(n / 97), vx: 0, vy: 0, buoyancy: helium, invuln: 1 });
+      g.heat = heat;
+      Sim.update(g, { x: 0, y: 0, burp: n % 500 === 0 }, STEP);
+      g.events.length = 0;
+      look();
+    }
+  }
+  if (g.distance < FAR) faults.push(`the ghost stopped at ${Math.round(g.distance)} m`);
+  return { list: list.filter(t => t.at < FAR * CONFIG.WORLD.PX_PER_METRE).map(t => t.line).sort(), faults, width: g.viewW };
+}
+
+// A real run of the day's sky, played with the given frame lengths.
+function played({ CONFIG, Sim }, day, flyer, frames) {
+  const g = Sim.create(1280, Math.random, flyer, day);
+  Sim.start(g);
+  const rand = random(7);
+  let input = { x: 0, y: 0, burp: false }, n = 0;
+  for (let frame = 0; n < LIMIT / STEP && g.mode !== 'over'; frame++) {
+    for (let due = Sim.due(g, frames(frame)); due > 0 && g.mode !== 'over'; due--, n++) {
+      if (n % SKILLS.average.every === 0 && g.mode === 'playing') input = decide(CONFIG, g, SKILLS.average, rand);
+      Sim.update(g, input, STEP);
+      input.burp = false;
+      g.events.length = 0;
+    }
+  }
+  return JSON.stringify([g.score, g.distance, g.balloonsEaten, n, g.deathReason, g.player.x, g.player.y]);
+}
+
+function dailyRules(game, days) {
+  const { CONFIG, Sim } = game;
+  const faults = new Set();
+  const check = (ok, what) => { if (!ok) faults.add(what); };
+
+  // The day is the UK's, whatever the device thinks, summer time and all.
+  const zone = process.env.TZ;
+  for (const tz of ['UTC', 'Pacific/Auckland', 'America/Los_Angeles']) {
+    process.env.TZ = tz;
+    check(Sim.ukDay(new Date('2026-06-30T23:30:00Z')) === '2026-07-01', `the day is wrong in summer on a ${tz} device`);
+    check(Sim.ukDay(new Date('2026-12-30T23:30:00Z')) === '2026-12-30', `the day is wrong in winter on a ${tz} device`);
+    check(Sim.ukDay(new Date('2027-01-01T00:00:00Z')) === '2027-01-01', `the day is wrong at new year on a ${tz} device`);
+  }
+  if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone;
+
+  const flyers = Object.keys(CONFIG.CHARACTERS);
+  const unseeded = Math.random;
+  Math.random = () => { throw new Error("today's sky used Math.random"); };
+  try {
+    const skies = new Set();
+    for (let d = 0; d < days; d++) {
+      const day = new Date(Date.UTC(2027, 0, 1 + d)).toISOString().slice(0, 10);
+      const first = ghost(game, day, { flyer: 'puffer', across: 0.3, frames: FRAMES['60 fps'], screen: 1280 });
+      const others = flyers.flatMap((flyer, i) => [
+        // Starving near the left, and hot near the right: states the ordinary game would answer.
+        { flyer, across: 0.1, frames: Object.values(FRAMES)[i], screen: 390, helium: 0.1 },
+        { flyer, across: 0.9, frames: Object.values(FRAMES)[(i + 1) % 4], screen: 1700, heat: 80 }
+      ]);
+      for (const fault of first.faults) faults.add(`${day}: ${fault}`);
+      check(first.width === CONFIG.DAILY.WIDTH, 'the view is not the set width');
+      for (const o of others) {
+        const other = ghost(game, day, o);
+        for (const fault of other.faults) faults.add(`${day}: ${fault}`);
+        const at = first.list.findIndex((line, i) => line !== other.list[i]);
+        check(at < 0 && other.list.length === first.list.length, `${day}: ${o.flyer} at ${o.across} sees a different sky (${first.list[at]} / ${other.list[at]})`);
+      }
+      check(first.list.some(l => l.startsWith('cloud')) && first.list.some(l => l.startsWith('kite')) && first.list.some(l => l.startsWith('gust')), `${day}: a kind of weather never comes`);
+      skies.add(first.list.join('\n'));
+      for (const flyer of flyers) {
+        const at60 = played(game, day, flyer, FRAMES['60 fps']);
+        check(Object.values(FRAMES).every(f => played(game, day, flyer, f) === at60), `${day}: ${flyer} flies differently at another frame rate`);
+      }
+    }
+    check(skies.size === days, 'two days share a sky');
+    const again = Sim.create(720, Math.random, 'puffer', '2027-01-01');
+    Sim.start(again);
+    const before = JSON.stringify(again.balloons);
+    Sim.start(again);
+    check(JSON.stringify(again.balloons) === before, 'another go gets a different sky');
+  } finally {
+    Math.random = unseeded;
+  }
+  return [...faults];
+}
+
 function main(args) {
   if (args[0] === '--record') {
     if (!args[1]) throw new Error('--record needs the old index.html');
@@ -358,6 +479,12 @@ function main(args) {
   for (const fault of way.faults.slice(0, 10)) console.log(`FAIL ${fault}`);
   if (way.faults.length) failed++;
   console.log(`${way.faults.length ? 'FAIL' : 'ok  '} a way past: ${way.tried - way.faults.length} of ${way.tried} clouds and kites can be avoided`);
+
+  const days = quick ? 4 : 40;
+  const daily = dailyRules(game, days);
+  for (const fault of daily.slice(0, 10)) console.log(`FAIL today's sky: ${fault}`);
+  if (daily.length) failed++;
+  else console.log(`ok   today's sky is the same for every flyer, screen and frame rate (${days} days)`);
 
   const flyers = Object.keys(game.CONFIG.CHARACTERS);
   for (const width of WIDTHS) {
