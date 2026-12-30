@@ -51,7 +51,16 @@
     again: 'Try again',
     reload: 'Reload the page',
     noNews: 'Something went wrong. Check your connection and try again.',
-    end_left: 'You have left that game.',
+    end_left: 'You’ve left this game.',
+    playersButton: 'Players',
+    playersTitle: 'Players',
+    remove: 'Remove',
+    removeLabel: 'Remove {name}',
+    removeSure: 'Remove {name} from this game?',
+    removeYes: 'Yes, remove',
+    removeNo: 'No, keep them',
+    ok: 'OK',
+    allGone: 'Everyone else has left. Close this and make a new game.',
     end_gone: 'That game has finished.',
     end_refused: 'You can’t play in that game now. You may have it open somewhere else.',
     end_reload: 'The game has changed. Reload the page to carry on.',
@@ -187,7 +196,7 @@
 
   // ---------- messages (multiplayer/SPEC.md §4) ----------
 
-  const HELLO = 1, ACT = 2, CAST = 3, SAVE = 4, RESTORE = 5, LEAVE = 6, CHECK = 7, RESYNC = 8, RENEW = 9;
+  const HELLO = 1, ACT = 2, CAST = 3, SAVE = 4, RESTORE = 5, LEAVE = 6, CHECK = 7, RESYNC = 8, RENEW = 9, REMOVE = 10;
   const WELCOME = 1, PLAYERS = 4, HOST = 5, WANT = 6, BYE = 8, ERROR = 9;
   const BAD_TICKET = 1, EXPIRED = 2, WRONG_BUILD = 3, RECOVERING = 4, SLOW_DOWN = 7, LOG_FULL = 8, REPLACED = 12, LEFT = 14;
   const EVERYONE = 15;
@@ -206,6 +215,7 @@
     check: (seq, sum) => message(CHECK).varint(seq).u32(sum).done(),
     resync: () => message(RESYNC).done(),
     renew: ticket => message(RENEW).raw(ticket).done(),
+    remove: seat => message(REMOVE, seat).done(),
   };
 
   function readPlayers(r) {
@@ -321,6 +331,7 @@
     let tries = 0, lostSince = null, welcomedAt = 0, stopped = false, resyncing = false;
     let savedSeq = 0, unsaved = 0, inHandler = 0, saveWanted = false, finishedOnce = false;
     const sums = new Map();       // this game's checksum after each recent action
+    const removals = new Set();   // seats the maker has put out, to tell the service
     const told = { host: false, connected: true };
     const offs = [];
 
@@ -458,6 +469,7 @@
       // A new game's host saves at once, so that whoever comes next starts from the same one.
       if (isHost() && !m.seq && !m.actions.length && !m.snapshot.length) saveWanted = true;
       vouch(); // whoever was away while we were has something to compare with
+      tellRemovals();
       resend();
       settle();
       tellPlayers();
@@ -509,6 +521,7 @@
         case 'players': {
           const back = m.players.some(p => p.state === 'here' && !players.some(q => q.seat === p.seat && q.state === 'here'));
           players = m.players;
+          for (const s of removals) if (players.some(p => p.seat === s && p.state === 'left')) removals.delete(s);
           tellPlayers();
           update();
           if (back) vouch();
@@ -521,6 +534,14 @@
           vouch();
           settle();
           break;
+      }
+    }
+
+    // Tells the service until its list of players shows them gone.
+    function tellRemovals() {
+      for (const s of removals) {
+        if (players.some(p => p.seat === s && p.state === 'left')) removals.delete(s);
+        else if (welcomed) send(encode.remove(s));
       }
     }
 
@@ -722,6 +743,19 @@
         });
         post(true);
       },
+      // Only the maker, in seat 0, can put somebody out. The web server is told first, so that they get
+      // no more tickets.
+      remove(who, done) {
+        if (over || seat !== 0 || who === 0) return;
+        call(env, 'POST', url + '/remove', { seat: who }, (status, body) => {
+          if (over) return;
+          if (status === 200) {
+            removals.add(who);
+            tellRemovals();
+          }
+          done?.(status, body);
+        });
+      },
       leave() {
         if (over) return;
         send(encode.leave());
@@ -740,7 +774,7 @@
     const fewest = options.seats?.[0] ?? 2, most = options.seats?.[1] ?? fewest;
     const clock = timers(env);
     let screen = { screen: 'loading' }, room = null, code = null, seated = null;
-    let returning = false, open = true, news = 0, busy = false;
+    let returning = false, open = true, news = 0, busy = false, leaving = false;
 
     const address = c => '/play/rooms/' + encodeURIComponent(c);
     const fromHash = () => (/^#room=([A-Za-z0-9]{1,16})$/.exec(env.hash()) || [])[1]?.toUpperCase() || null;
@@ -754,6 +788,12 @@
       again() { env.setHash(code ? '#room=' + code : ''); begin(); },
       reconnect() { seated?.reconnect(); },
       close: () => finish(null),
+      remove(seat) {
+        seated?.remove(seat, (status, body) => {
+          if (status !== 200) view.problem(body.message || WORDS.noNews);
+          else if (open && polls()) poll();
+        });
+      },
     });
     const offVisible = env.listen('visibilitychange', () => {
       if (!open || !polls()) return;
@@ -770,7 +810,7 @@
       cast: (bytes, to) => seated.cast(bytes, to),
       save: () => seated.save(),
       finished: () => seated.finished(),
-      leave: () => seated.leave(),
+      leave: () => { leaving = true; seated.leave(); },
     };
 
     function show(next) {
@@ -918,7 +958,8 @@
         });
       }
       show({
-        screen: 'waiting', link: env.link(code), seats,
+        screen: 'waiting', link: env.link(code), seats, maker: room.you.seat === 0,
+        alone: seats.every(s => s.you || s.state === 'left'),
         asking: (room.asking || []).map(a => ({ id: a.id, nickname: a.nickname })),
         trouble: seated.trouble, stopped: seated.stopped,
       });
@@ -927,9 +968,14 @@
     // Everybody is in their seat and connected. A game gone back to needn't wait for them all.
     function started() {
       if (!open || !seated?.welcomed) return;
-      const players = seated.players;
-      if (players.length < room.seats) return;
-      if (!returning && players.some(p => p.state === 'away')) return;
+      // A seat somebody left, or was put out of, is never filled again, so it isn't waited for.
+      const players = seated.players, gone = new Set(room.players.filter(p => p.left).map(p => p.seat));
+      for (const p of players) if (p.state === 'left') gone.add(p.seat);
+      if (gone.size >= room.seats - 1) return;
+      for (let seat = 0; seat < room.seats; seat++) {
+        const p = players.find(x => x.seat === seat);
+        if (!gone.has(seat) && (!p || (!returning && p.state === 'away'))) return;
+      }
       finish(handle);
     }
 
@@ -938,12 +984,21 @@
         if (polls()) { waiting(); started(); }
       } else if (seated && !seated.over) {
         const others = state => seated.players.filter(p => p.state === state && p.seat !== seated.seat).map(p => p.nickname);
-        view.status({ away: others('away'), left: others('left'), trouble: seated.trouble, stopped: seated.stopped });
+        view.status({
+          away: others('away'), left: others('left'), trouble: seated.trouble, stopped: seated.stopped,
+          seat: seated.seat, players: seated.players,
+        });
       }
     }
 
     function sessionEnded(reason, words) {
-      if (!open) { view.destroy(); options.closed?.(); return; }
+      if (!open) {
+        // Somebody put out, or who left on another screen, is told. leave() needs no telling.
+        if (reason === 'left' && !leaving) view.notice(words || WORDS.end_left);
+        else view.destroy();
+        options.closed?.();
+        return;
+      }
       clock.cancel('poll');
       seated = null;
       env.setHash('');
@@ -1082,7 +1137,8 @@
     width: max-content; max-width: calc(100vw - 16px); font-size: .9rem; background: #f8e7bd; border: 2px solid #2b1710;
     border-radius: 8px; padding: .2rem .7rem; display: flex; gap: .5rem; align-items: center; pointer-events: none; overflow-wrap: anywhere;
   }
-  .line button { pointer-events: auto; }
+  .line button { pointer-events: auto; min-height: 32px; padding: .1rem .6rem; border-width: 2px; }
+  .line.quiet { background: none; border: 0; padding: 0; }
   `;
 
   // Draws the lobby and the line a game shows. Everything from elsewhere is set as text.
@@ -1114,8 +1170,51 @@
     dialog.addEventListener('cancel', e => { e.preventDefault(); actions.close(); });
     const lineText = el('span', { role: 'status' });
     const lineButton = button(WORDS.again, () => actions.reconnect(), { hidden: '' });
-    const line = el('div', { class: 'line', hidden: '' }, lineText, lineButton);
-    shadow.append(el('style', { text: STYLE }), dialog, line);
+    const who = button(WORDS.playersButton, () => openPlayers(), { 'aria-haspopup': 'dialog' });
+    const line = el('div', { class: 'line', hidden: '' }, lineText, lineButton, who);
+
+    // The list of players, during a game. `more` is for a later button (GS37).
+    const names = el('ul');
+    const problem = el('p', { role: 'alert' });
+    const more = el('div', { class: 'row', 'data-more': '' });
+    const playersTitle = el('h2', { id: 'players', tabindex: '-1', text: WORDS.playersTitle });
+    const list_ = el('dialog', { 'aria-labelledby': 'players' },
+      el('header', null, playersTitle, button('✕', () => closePlayers(), { 'aria-label': WORDS.close })), names, problem, more);
+    list_.addEventListener('cancel', e => { e.preventDefault(); closePlayers(); });
+    let latest = null, sure = null;
+    function openPlayers() {
+      sure = null;
+      problem.textContent = '';
+      drawPlayers();
+      if (list_.showModal) list_.showModal(); else list_.setAttribute('open', '');
+      playersTitle.focus();
+    }
+    function closePlayers() {
+      if (list_.close) list_.close(); else list_.removeAttribute('open');
+      who.focus();
+    }
+
+    // Remove, which asks once before it does.
+    function removing(seat, name, redraw) {
+      if (sure !== seat) {
+        return button(WORDS.remove, () => { sure = seat; redraw(); }, { 'data-remove': String(seat), 'aria-label': say('removeLabel', { name }) });
+      }
+      return el('span', { class: 'row', role: 'group' }, el('span', { text: say('removeSure', { name }) }),
+        button(WORDS.removeYes, () => { sure = null; actions.remove(seat); redraw(); }, { class: 'main', 'data-yes': '' }),
+        button(WORDS.removeNo, () => { sure = null; redraw(); names.querySelector('[data-remove]')?.focus(); }));
+    }
+    const redrawPlayers = () => { drawPlayers(); (names.querySelector('[data-yes]') || playersTitle).focus(); };
+    function drawPlayers() {
+      if (!latest) return;
+      keyed(names, latest.players.map(p => ({
+        ...p, you: p.seat === latest.seat, sure: sure === p.seat, maker: latest.seat === 0,
+      })), p => String(p.seat), p => el('li', null,
+        el('span', { text: p.you ? say('you', { name: p.nickname }) : p.nickname }),
+        el('span', { class: 'state', text: WORDS[p.state === 'here' ? 'here' : p.state === 'left' ? 'gone' : 'notHere'] }),
+        p.maker && !p.you && p.state !== 'left' && removing(p.seat, p.nickname, redrawPlayers)));
+    }
+    shadow.append(el('style', { text: STYLE }), dialog, list_, line);
+    for (const old of doc.querySelectorAll('[data-shed-multiplayer]')) old.remove();
     const before = doc.activeElement;
     doc.body.append(host);
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', '');
@@ -1162,12 +1261,18 @@
       const retry = button(WORDS.again, () => actions.reconnect());
       body.append(el('p', { text: WORDS.send }), input, el('div', { class: 'row' }, copy, share), note,
         el('h3', { text: WORDS.who }), seats, askers, el('p', { class: 'note', text: WORDS.known }), trouble, retry);
-      let asked = new Set(), ready = null;
-      return s => {
+      let asked = new Set(), ready = null, last = null;
+      const draw = s => {
+        last = s;
         if (input.value !== s.link) input.value = s.link;
-        keyed(seats, s.seats, x => String(x.seat), x => el('li', x.state === 'empty' ? { class: 'empty' } : null,
-          el('span', { text: seatText(x) }),
-          x.state !== 'empty' && el('span', { class: 'state', text: WORDS[x.state === 'here' ? 'here' : x.state === 'left' ? 'gone' : 'notHere'] })));
+        keyed(seats, s.seats.map(x => ({ ...x, maker: s.maker, sure: sure === x.seat })), x => String(x.seat),
+          x => el('li', x.state === 'empty' ? { class: 'empty' } : null,
+            el('span', { text: seatText(x) }),
+            x.state !== 'empty' && el('span', { class: 'state', text: WORDS[x.state === 'here' ? 'here' : x.state === 'left' ? 'gone' : 'notHere'] }),
+            x.maker && !x.you && x.state !== 'empty' && x.state !== 'left' && removing(x.seat, x.nickname, () => {
+              draw(last);
+              (seats.querySelector('[data-yes]') || heading).focus();
+            })));
         keyed(askers, s.asking, a => a.id, a => el('li', null,
           el('span', { text: say('asking', { name: a.nickname }) }),
           el('span', { class: 'row' },
@@ -1180,10 +1285,11 @@
         if (newcomers.length || arrived.length) news.textContent = [...newcomers, ...arrived].join(' ');
         asked = new Set(s.asking.map(a => a.id));
         ready = here;
-        trouble.textContent = s.stopped ? WORDS.stopped : s.trouble ? WORDS.lost : '';
-        trouble.hidden = !s.trouble && !s.stopped;
+        trouble.textContent = s.alone ? WORDS.allGone : s.stopped ? WORDS.stopped : s.trouble ? WORDS.lost : '';
+        trouble.hidden = !s.alone && !s.trouble && !s.stopped;
         retry.hidden = !s.stopped;
       };
+      return draw;
     }
 
     const screens = {
@@ -1251,8 +1357,23 @@
         }
         const text = words.join(' ');
         if (lineText.textContent !== text) lineText.textContent = text;
-        line.hidden = !text;
+        lineText.hidden = !text;
+        line.hidden = false;
+        line.classList.toggle('quiet', !text);
         lineButton.hidden = !s.stopped;
+        latest = s;
+        if (list_.open) drawPlayers();
+      },
+      problem(text) { problem.textContent = text; },
+      // The room is over for this player: say so, until they press OK.
+      notice(text) {
+        if (list_.open) closePlayers();
+        lineText.textContent = text;
+        lineText.hidden = false;
+        line.hidden = false;
+        line.classList.remove('quiet');
+        who.remove();
+        lineButton.replaceWith(button(WORDS.ok, () => host.remove()));
       },
       destroy() { host.remove(); },
     };

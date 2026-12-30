@@ -78,6 +78,19 @@ table in the file: plain British English for a nine-year-old.
 
 During a game a small line says who is away. "Lost the connection. Trying again…" shows after a second without one.
 
+## Putting somebody out
+
+The room's maker, in seat 0, can put somebody out, from the waiting screen and during a game. During a game a small **Players**
+button by the line opens a list of nicknames, and the maker has **Remove** beside each other one. It asks once to confirm. It sends
+`POST /play/rooms/{code}/remove` with `{"seat": n}`, then the message `remove` (type 10, the low 4 bits the seat, no body), again
+after a reconnection until the players list shows them gone. The one put out gets `bye` `left`, is shown "You’ve left this game."
+and the game hears `over('left')`. To everybody else their state is simply `'left'`. The list leaves room for one more button, for
+"Something's wrong" (GS37).
+
+A seat somebody left is never filled again, so a waiting room doesn't wait for it. If everybody else has left, it says so.
+
+**Nicknames stay the same for the life of a room.**
+
 ## Packing numbers
 
 `Shed.pack` keeps messages small. `Shed.pack.writer()` has `u8 u16 u32 varint bits(value, n) fixed(value, scale, bytes) text`, which
@@ -113,6 +126,7 @@ net.tick(1000);                     // synchronous from here on
 | `drop(i)`, `back(i)` | The player's network goes and comes back |
 | `changeHost(i?)` | The host's job moves |
 | `restart({ crash, down })` | The service restarts, or is killed and has only what it wrote to disk |
+| `remove(i)` | The maker puts player `i` out |
 | `wrong(i, bytes?)` | Loads a wrong game behind the library's back, for `checksum()` to catch. In the host's hands it becomes everyone's |
 | `service`, `largest` | What the service holds, and the largest `act`, `cast` and `save` message seen, in bytes with headers |
 | `hide(i)`, `show(i)`, `close()` | The page is hidden and shown; stop everything |
@@ -133,5 +147,6 @@ casts is let be from its first cast, and `checkState: false` turns the check off
 | **Information disclosure:** the code reaching a log | It is after the `#`, and is taken out of the address once you are in. Tickets are never logged or stored |
 | **Denial of service:** a tab hammering the servers | Growing, varied waits. Stops for good when told to |
 | **Elevation:** nicknames as markup | Only ever set as text |
+| **Elevation:** a guest putting others out | Only seat 0 is offered it, and the web server and service each check for themselves |
 
 **Success signal:** `finished_at` on a room, and reconnections that succeed.

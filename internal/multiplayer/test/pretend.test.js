@@ -196,3 +196,31 @@ test("a game's own play() works unchanged", async () => {
   agree(both.map(x => x.g));
   assert.equal(total(both[0].g), 1);
 });
+
+test('the maker puts somebody out, and nobody else can', async () => {
+  const { net, games, rooms } = await table({ players: 3 });
+  net.player(1).actions.remove(2);
+  net.tick(1000);
+  assert.equal(games[2].over, null);
+  net.remove(2);
+  net.tick(2000);
+  assert.equal(games[2].over, 'left');
+  assert.equal(net.player(2).message, 'You’ve left this game.');
+  for (const i of [0, 1]) assert.equal(rooms[i].players[2].state, 'left');
+  rooms[0].act(bytes(1));
+  net.tick(1000);
+  agree(games.slice(0, 2));
+  assert.equal(net.player(2).timers.size, 0);
+});
+
+test('a removal made while the maker is cut off still reaches the service', async () => {
+  const { net, games } = await table({ players: 3 });
+  net.remove(1);
+  net.tick(200); // the web server has heard, and maybe not the service
+  net.drop(0);
+  net.tick(3000);
+  net.back(0);
+  net.tick(20000);
+  assert.equal(games[1].over === 'left' || games[1].over === 'gone', true);
+  assert.equal(games[2].players[1].state, 'left');
+});
