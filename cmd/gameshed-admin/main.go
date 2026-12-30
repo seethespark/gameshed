@@ -4,8 +4,11 @@
 //	go run ./cmd/gameshed-admin collect status   # is anything about people collected?
 //	go run ./cmd/gameshed-admin collect on|off
 //	go run ./cmd/gameshed-admin set postmark_token   # asks for the value
+//	go run ./cmd/gameshed-admin site-login .env.vercel   # a new password for the site's own login
 //	go run ./cmd/gameshed-admin make-admin           # asks for the address they sign in with
 //	go run ./cmd/gameshed-admin tidy                 # delete what has had its time (specs/deletion.md)
+//
+// With -production first, it reads .env.production and nothing else.
 //
 // migrate needs a DATABASE_URL that may create roles and schemas. The site itself runs as
 // gameshed_app, which may not.
@@ -18,6 +21,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net/url"
 	"os"
 	"slices"
 	"strconv"
@@ -34,6 +38,7 @@ import (
 	"gameshed/internal/code"
 	"gameshed/internal/collect"
 	"gameshed/internal/db"
+	"gameshed/internal/ids"
 	"gameshed/internal/mail"
 	"gameshed/internal/messages"
 	"gameshed/internal/migrations"
@@ -53,12 +58,18 @@ var (
 	errNotReady = code.New("admin.collect_not_ready")
 	errManifest = code.New("admin.manifest")
 	errBusy     = code.New("admin.tidy_busy")
+	// errFileExists protects a password that may be in use.
+	errFileExists = code.New("admin.file_exists")
 )
 
 func main() {
-	env, err := setup.FromEnviron()
+	args, from := os.Args[1:], setup.FromEnviron
+	if len(args) > 0 && args[0] == "-production" {
+		args, from = args[1:], setup.ForProduction
+	}
+	env, err := from()
 	if err == nil {
-		err = run(context.Background(), env, os.Stdin, os.Stdout, os.Args[1:]...)
+		err = run(context.Background(), env, os.Stdin, os.Stdout, args...)
 	}
 	if err != nil {
 		var coded *code.Error
@@ -86,6 +97,8 @@ func run(ctx context.Context, env setup.Env, in io.Reader, out io.Writer, args .
 		return setCollect(ctx, env, args[1], say)
 	case len(args) == 1 && args[0] == "tidy":
 		return tidyUp(ctx, env, say)
+	case len(args) == 2 && args[0] == "site-login":
+		return siteLogin(ctx, env, args[1], say)
 	case len(args) == 1 && args[0] == "make-admin":
 		return makeAdmin(ctx, env, in, say)
 	case len(args) == 2 && args[0] == "set" && args[1] != collect.Key: // that one has its own checks
@@ -94,11 +107,13 @@ func run(ctx context.Context, env setup.Env, in io.Reader, out io.Writer, args .
 	return errUsage
 }
 
+// Every command but migrate and site-login acts as the site's own role, so none can do what the site
+// may not.
 func setCollect(ctx context.Context, env setup.Env, to string, say func(string, ...string)) error {
 	if to == "on" && env.Production() {
 		return errNotReady
 	}
-	pool, live, err := env.Open(ctx)
+	pool, live, err := env.OpenAs(ctx, setup.App)
 	if err != nil {
 		return err
 	}
@@ -130,7 +145,7 @@ func setCollect(ctx context.Context, env setup.Env, to string, say func(string, 
 // set changes any other setting. The value is typed or piped in, never an argument: those are kept
 // in the shell's history and shown to everyone on the machine.
 func set(ctx context.Context, env setup.Env, key string, in io.Reader, say func(string, ...string)) error {
-	pool, live, err := env.Open(ctx)
+	pool, live, err := env.OpenAs(ctx, setup.App)
 	if err != nil {
 		return err
 	}
@@ -162,7 +177,7 @@ func set(ctx context.Context, env setup.Env, key string, in io.Reader, say func(
 
 // tidyUp deletes what has had its time, as the daily job does.
 func tidyUp(ctx context.Context, env setup.Env, say func(string, ...string)) error {
-	pool, live, err := env.Open(ctx)
+	pool, live, err := env.OpenAs(ctx, setup.App)
 	if err != nil {
 		return err
 	}
@@ -192,11 +207,43 @@ func sender(env setup.Env, pool *pgxpool.Pool, live *settings.Live) *mail.Sender
 	return &mail.Sender{Settings: live, Record: mail.Recorder(pool), Development: env.Development()}
 }
 
+// siteLogin gives the site's own role a new random password, and writes the variables the site's
+// host needs to a file only its owner can read. The old password stops working at once, so an existing
+// file is never replaced: somebody has to mean it.
+func siteLogin(ctx context.Context, env setup.Env, file string, say func(string, ...string)) error {
+	pool, _, err := env.Open(ctx) // checks the key too
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	u, err := url.Parse(env.DatabaseURL)
+	if err != nil || u.Host == "" {
+		return setup.ErrNoDatabase
+	}
+	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return errFileExists.With("file", file)
+	} else if err != nil {
+		return err
+	}
+	defer f.Close()
+	pass := ids.Token() // letters, digits, - and _, so it needs no quoting
+	if _, err := pool.Exec(ctx, "ALTER ROLE "+pgx.Identifier{setup.App}.Sanitize()+" LOGIN PASSWORD '"+pass+"'"); err != nil {
+		return errors.Join(err, os.Remove(file))
+	}
+	u.User = url.UserPassword(setup.App, pass)
+	if _, err := fmt.Fprintf(f, "APP_ENV=%s\nDATABASE_URL=%s\nENCRYPTION_KEY=%s\n", env.Name, u, env.EncryptionKey); err != nil {
+		return err
+	}
+	say("admin.site_login", "file", file)
+	return nil
+}
+
 // makeAdmin gives somebody who has joined the administrator's role, and a code for adding their
 // first passkey. It is how the first administrator is made, and the way back in for one who has lost
 // their passkeys and codes.
 func makeAdmin(ctx context.Context, env setup.Env, in io.Reader, say func(string, ...string)) error {
-	pool, live, err := env.Open(ctx)
+	pool, live, err := env.OpenAs(ctx, setup.App)
 	if err != nil {
 		return err
 	}
@@ -256,6 +303,7 @@ func migrate(ctx context.Context, env setup.Env, say func(string, ...string)) er
 		 END $$`,
 		`DO $$ BEGIN
 		   IF NOT pg_has_role(current_user, '` + setup.Owner + `', 'SET') THEN GRANT ` + owner + ` TO CURRENT_USER WITH INHERIT FALSE, SET TRUE; END IF;
+		   IF NOT pg_has_role(current_user, '` + setup.App + `', 'SET') THEN GRANT ` + app + ` TO CURRENT_USER WITH INHERIT FALSE, SET TRUE; END IF;
 		 END $$`,
 		`CREATE SCHEMA IF NOT EXISTS ` + schema + ` AUTHORIZATION ` + owner,
 		`CREATE SCHEMA IF NOT EXISTS ` + logs + ` AUTHORIZATION ` + owner,

@@ -77,3 +77,5 @@ don't open to the public until GS4 is accepted.**
   links with no id of their own, unlike the first data design.
 - **2026-12-30** GS7 (PR 14) built by an agent, reviewed and merged. The lead agent chose the stricter rule: anything that gives a child
   more freedom, or deletes one, needs a typed password, never only a Google sign-in, as a child may be at a parent's computer.
+- **2026-12-30** GS38: Nick provided the production database. Its variables live in `.env.production`, apart from `.env`, and development
+  refuses a database on another machine: in development collecting can be turned on, so pointing it at live data would get round GS4.

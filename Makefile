@@ -2,7 +2,7 @@
 
 GITLEAKS ?= gitleaks
 
-.PHONY: dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
+.PHONY: production dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
 
 dev: ## run the server on http://localhost:8080
 	go run .
@@ -51,9 +51,18 @@ db-down: ## stop the database and keep its data
 migrate: .env ## apply new migrations to the local database
 	DATABASE_URL="$(DB_ADMIN)" go run ./cmd/gameshed-admin migrate
 
-.env: ## settings for this machine only, never committed
-	@umask 077; printf 'APP_ENV=development\nDATABASE_URL=postgres://gameshed_app:gameshed@localhost:$(DB_PORT)/gameshed?sslmode=disable\nENCRYPTION_KEY=%s\n' "$$(openssl rand -base64 32)" > $@
+.env: | .env.example ## settings for this machine only, never committed
+	@umask 077; sed "s|^ENCRYPTION_KEY=$$|ENCRYPTION_KEY=$$(openssl rand -base64 32)|" .env.example > $@
 	@echo "Made .env for this machine."
+
+production: ## set up or update the live database, from .env.production
+	@test -f .env.production || { echo "Put the live DATABASE_URL in .env.production first."; exit 1; }
+	@chmod 600 .env.production
+	@test -z "$$(tail -c1 .env.production)" || echo >> .env.production
+	@grep -q '^APP_ENV=' .env.production || echo 'APP_ENV=production' >> .env.production
+	@grep -q '^ENCRYPTION_KEY=.' .env.production || { echo "ENCRYPTION_KEY=$$(openssl rand -base64 32)" >> .env.production; \
+		echo "Made a key in .env.production. Keep a copy somewhere safe: without it, stored settings can't be read."; }
+	go run ./cmd/gameshed-admin -production migrate
 
 test-db: ## every Go test, against a real PostgreSQL 18 (needs make db)
 	GAMESHED_TEST_DATABASE_URL="$${GAMESHED_TEST_DATABASE_URL:-$(DB_ADMIN)}" go test -count=1 ./...
