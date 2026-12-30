@@ -19,7 +19,9 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
 5. **Deleting old records (GS41):** something must run `gameshed-admin -production tidy` once a day before accounts go live. The simplest is
    a timer on a server of yours that can reach the database. The other ways are in `backlog.md`.
-6. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
+6. **Online safety (GS36, GS43):** read `docs/online-safety/README.md`. An agent drafted the papers and couldn't read every page of the
+   law's guidance, so check those it lists. Then decide, sign, and choose an address people can report to.
+7. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
    `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
    scopes. Make a Web application client with the redirect addresses `https://gameshed.fun/google/callback` and
    `http://localhost:8080/google/callback`. Then `go run ./cmd/gameshed-admin set google_client_id`, and the same for
