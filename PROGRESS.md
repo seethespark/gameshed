@@ -105,3 +105,5 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS15 and GS37 (PR 35) built by an agent, reviewed and merged with their tables. None of the three is in the shadow log,
   which would keep comments past their two years. A concern keeps the names it was about after an account is deleted, until two years
   after it is dealt with.
+- **2026-12-30** GS22 (PR 37) built by an agent, reviewed and merged. Somebody joining isn't told whose game it is until they have asked, as
+  the server tells a stranger nothing. Reconnections that succeed aren't counted anywhere yet, so half its success signal waits for GS17.

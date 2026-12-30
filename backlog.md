@@ -129,9 +129,9 @@ Built to `multiplayer/SPEC.md` §3, in `internal/rooms`. Nothing uses it until G
 Built with GS19. Nick installs it from `multiplayer/deploy/README.md`, then runs the load test there: 99% within 5 ms on the real VM.
 
 ### GS22 Multiplayer: the browser library
-**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS20 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 5 · **For:** person
 
-`Shed.multiplayer`: lobby, reconnecting, packing, checksums, and the fake network for tests.
+Built to `specs/multiplayer-library.md`: the lobby, tickets, reconnecting and packing, with a pretend network for tests. No game uses it until GS23 to GS26. **To check:** with the first of those, play a friend on two phones, and turn one's connection off and on.
 
 ### GS23 Tactical Command together
 **Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet
