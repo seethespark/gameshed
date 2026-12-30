@@ -173,10 +173,15 @@ time, visits with errors, rooms started and finished. Weeks and months are worke
 ### Multiplayer
 
 **`multiplayer_room`**: `multiplayer_room_id`, `room_code` (unique among live rows), `game_id`, `created_by_account_id`,
-`seats`, `expires_at`, `finished_at`. The game itself lives in the multiplayer service, never here.
+`seats`, `expires_at` (put off by each ticket), `finished_at` (when a game was first played to its end), `ended_at` (when everybody
+had left). The game itself lives in the multiplayer service, never here.
 
-**`multiplayer_room_seat`**: `multiplayer_room_seat_id`, `multiplayer_room_id`, `account_id`, `seat` (0 is the maker's, null until let
-in), `refused_at`. Who asked to join, and `admitted_at`, when the person who made the room let them in. No ticket is given before that.
+**`multiplayer_room_seat`**: `multiplayer_room_seat_id` (what others in the room are told, instead of the account),
+`multiplayer_room_id`, `account_id`, `seat` (0 is the maker's, and null until let in), `asked_at`, `admitted_at`, `refused_at`,
+`left_at`. No ticket is given before the person who made the room lets them in. A seat is never given to a second person.
+
+Neither is logged: a room changes every few minutes while it is played, and is really deleted 30 days after it ends. When an
+account is erased, its places stay with no account, so that the others can finish their game.
 
 ## What is kept, and for how long
 

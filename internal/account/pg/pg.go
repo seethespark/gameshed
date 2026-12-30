@@ -156,6 +156,8 @@ func (s *Store) Erase(ctx context.Context, id ids.UUID, at time.Time) error {
 			`DELETE FROM gate_account_exception WHERE account_id = $1`,
 			`DELETE FROM deletion_warning WHERE account_id = $1`,
 			`DELETE FROM login_handover WHERE account_id = $1 OR asked_by_account_id = $1`,
+			`UPDATE multiplayer_room_seat SET account_id = NULL, left_at = coalesce(left_at, now()) WHERE account_id = $1`,
+			`UPDATE multiplayer_room SET created_by_account_id = NULL WHERE created_by_account_id = $1`,
 			`SELECT scrub_account_log($1)`,
 		} {
 			if _, err := tx.Exec(ctx, q, id); err != nil {

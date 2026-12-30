@@ -163,14 +163,28 @@ func (s *Service) Family(ctx context.Context, id ids.UUID) (Family, error) {
 	return s.Store.FamilyOf(ctx, id)
 }
 
-// MayPlayWithFriends says whether somebody may play with people outside their family: anyone with
-// an account of their own, and a child whose guardians all agree.
-func (s *Service) MayPlayWithFriends(ctx context.Context, a Account) (bool, error) {
-	if !a.Child {
-		return true, nil
+// Company is what decides who somebody may play with.
+type Company struct {
+	Family     ids.UUID // zero for nobody's
+	FamilyOnly bool     // a child whose parents haven't all agreed to friends
+}
+
+// SameFamily reports whether two people belong to one.
+func (c Company) SameFamily(o Company) bool { return !c.Family.IsZero() && c.Family == o.Family }
+
+// Company looks that up for a live account.
+func (s *Service) Company(ctx context.Context, id ids.UUID) (Company, error) {
+	a, err := s.Store.Account(ctx, id)
+	if err != nil {
+		return Company{}, err
 	}
-	f, err := s.Store.FamilyOf(ctx, a.ID)
-	return err == nil && f.MayPlay(a.ID), err
+	f, err := s.Store.FamilyOf(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return Company{FamilyOnly: a.Child}, nil // a child always has one: if not, nothing says they may
+	} else if err != nil {
+		return Company{}, err
+	}
+	return Company{Family: f.ID, FamilyOnly: a.Child && !f.MayPlay(id)}, nil
 }
 
 // AddChild makes a login for a child and returns its passphrase, which can't be seen again. It

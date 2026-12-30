@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/hex"
@@ -27,6 +28,7 @@ import (
 	"gameshed/internal/pgtest"
 	"gameshed/internal/rbac"
 	roles "gameshed/internal/rbac/pg"
+	"gameshed/internal/rooms"
 	"gameshed/internal/settings"
 	"gameshed/internal/setup"
 )
@@ -104,6 +106,33 @@ func TestSet(t *testing.T) {
 	}
 	if _, err := do(t, env, "set", "collect_data"); !errors.Is(err, errUsage) {
 		t.Errorf("collect_data went round its own checks: %v", err)
+	}
+}
+
+// The public key that is printed must be the pair of the one that is kept.
+func TestMultiplayerKeys(t *testing.T) {
+	env := newEnv(t)
+	do(t, env, "migrate")
+	out, err := do(t, env, "multiplayer-keys")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, live, err := env.Open(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := live.Set(t.Context(), rooms.KeyAddress, "wss://play.example/v1"); err != nil {
+		t.Fatal(err)
+	}
+	snap, err := live.Snapshot(t.Context())
+	s, ok := rooms.FromSettings(snap)
+	if err != nil || !ok {
+		t.Fatalf("no key was kept: %v", err)
+	}
+	public := base64.RawURLEncoding.EncodeToString(s.Key.Public().(ed25519.PublicKey))
+	if !strings.Contains(out, public) || strings.Contains(out, base64.RawURLEncoding.EncodeToString(s.Key.Seed())) {
+		t.Errorf("printed %q; want the public key alone", out)
 	}
 }
 
