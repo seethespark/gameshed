@@ -11,7 +11,7 @@ Agent drafts the assessment against the Children's code, a child's privacy page 
 ### GS38 The production database
 **Status:** in progress · **Size:** S · **Plan:** stage 1 · **For:** person
 
-Nick has one, on his own server. The agent's workspace can't reach it, so `make production` runs on bear (README). Then: backups, encrypted and kept 30 days at most; how long a first request takes from Vercel; and who runs `make production` after a deployment that brings a migration.
+Set up on 30 December 2026: the live site connects, finds every migration applied and collects nothing. **Left:** production-only variables, `gameshed.fun` as the main address, backups (encrypted, 30 days at most), how long a first request takes, and who runs `make production` after a deployment that brings a migration. Until it is run the games are unaffected, but accounts stop.
 
 ### GS39 Delete what has had its time
 **Status:** built · **Size:** S · **Plan:** stage 2 · **For:** person
@@ -54,19 +54,19 @@ Built to `spec.md` §6. **To check:** on your own machine, close a game at `/adm
 Staff groups at `/admin/groups`; families arrived with GS8. **To check:** a member of a staff group plays a closed game and a visitor can't see it.
 
 ### GS12 The shared script and play time
-**Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS5 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 
-`/lib/shed.js`, added to pages as they are served; visits, active time and ready time; the switch to turn statistics off; daily, weekly and monthly totals; noting a signed-in player's visit, as cached pages don't reach the server and their session would otherwise run out; deletion after 90 days. Games must still work without it.
+`/lib/shed.js`, added to pages as they are served; visits, active time and ready time; the switch to turn statistics off; daily, weekly and monthly totals; noting a signed-in player's visit, as cached pages don't reach the server and their session would otherwise run out; deletion after 90 days. Games must still work without it. **To check:** With collecting on, play a game and see the visit at `/admin/usage`; turn statistics off at `/privacy` and see no more.
 
 ### GS13 Errors
-**Status:** todo · **Size:** S · **Plan:** stage 4 · **Waiting:** GS12 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** S · **Plan:** stage 4 · **For:** person
 
-Browser and server errors, grouped by fingerprint, with no personal data.
+Browser and server errors, grouped by fingerprint, with no personal data. **To check:** `/admin/errors` shows one line for each fault, with no names or typed words.
 
 ### GS14 Usage pages for administrators
-**Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS9, GS12 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 
-Everything in `spec.md` §7, on one page per game and one overview.
+Everything in `spec.md` §7, on one page per game and one overview. **To check:** The figures and chart read well on a phone.
 
 ### GS15 Feedback
 **Status:** todo · **Size:** S · **Plan:** stage 4 · **Waiting:** GS9 · **For:** agent.claude.sonnet
@@ -84,14 +84,29 @@ Stars and ordering, and the shed's inside redrawn so that 1 to 30 games fit in a
 `standards.md` §6. Groups under five are suppressed and every call is audited.
 
 ### GS37 The "Something's wrong" button
-**Status:** todo · **Size:** S · **Plan:** stage 4 · **Waiting:** GS8, GS9 · **For:** agent.claude.sonnet
+**Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS8, GS9 · **For:** agent.claude.sonnet
 
-Fixed choices and no typing, telling the administrator and a child's parent. Must be in place before GS23.
+Fixed choices and no typing, telling the administrator and a child's parent. It keeps the room, who was there, their names at the time and when, past the room's own deletion, and emails the administrator. On the shed, the family page and every room. Must be in place before GS23.
 
 ### GS36 Online Safety Act assessments
-**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS18 · **For:** person
+**Status:** in review · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Agent drafts the illegal content risk assessment and children's access assessment from Ofcom's own guidance; Nick uses Ofcom's checking tool, reviews and signs. **Blocks multiplayer going live.**
+Drafted in `docs/online-safety/`. Start with its `README.md`. Nick runs Ofcom's checker, reads the pages the agent couldn't (listed in `sources.md`), decides what is marked `[TO DECIDE]`, and signs. **Blocks accounts as well as multiplayer:** family pages already show one person's nickname to another.
+
+### GS42 Names that can't carry a message, and removing somebody from a room
+**Status:** todo · **Size:** M · **Plan:** stage 5 · **For:** agent.claude.opus
+
+From GS36. A nickname stays the same for the life of a room, changes at most three times a day, and has no room for a phone number. One an administrator reset stays reset. The maker of a room can put somebody out.
+
+### GS43 Terms, and a way to report without an account
+**Status:** todo · **Size:** S · **Plan:** stage 5 · **Waiting:** GS36 · **For:** person
+
+Nick chooses the address and who covers when he is away. Then the agent puts the terms on the site from `docs/online-safety/terms-draft.md`, linked from the shed, joining and every room. **Blocks accounts.**
+
+### GS44 Keeping what a serious report needs
+**Status:** todo · **Size:** S · **Plan:** stage 5 · **Waiting:** GS37 · **For:** agent.claude.opus
+
+A hold that stops deletion where a report must be kept by law, and a keyed hash of a banned person's address so they can't join again.
 
 ### GS18 Multiplayer: move and revise the spec
 **Status:** built · **Size:** S · **Plan:** stage 5 · **For:** person
