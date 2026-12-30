@@ -32,6 +32,7 @@
     emptySeat: 'Empty seat',
     here: 'ready',
     notHere: 'not here yet',
+    isAway: 'away',
     gone: 'has left',
     asking: '{name} wants to join.',
     letIn: 'Let in',
@@ -1210,7 +1211,7 @@
         ...p, you: p.seat === latest.seat, sure: sure === p.seat, maker: latest.seat === 0,
       })), p => String(p.seat), p => el('li', null,
         el('span', { text: p.you ? say('you', { name: p.nickname }) : p.nickname }),
-        el('span', { class: 'state', text: WORDS[p.state === 'here' ? 'here' : p.state === 'left' ? 'gone' : 'notHere'] }),
+        el('span', { class: 'state', text: WORDS[p.state === 'here' ? 'here' : p.state === 'left' ? 'gone' : 'isAway'] }),
         p.maker && !p.you && p.state !== 'left' && removing(p.seat, p.nickname, redrawPlayers)));
     }
     shadow.append(el('style', { text: STYLE }), dialog, list_, line);
