@@ -1,0 +1,9 @@
+{{define "content"}}
+<p role="status">{{.Body}}</p>
+{{- with .Extra}}
+<p class="why">{{.}}</p>
+{{- end}}
+{{- if .SignIn}}
+<p><a href="/sign-in" target="_top">{{t "members.sign-in.go"}}</a></p>
+{{- end}}
+{{end}}

@@ -102,3 +102,6 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS25 part 1 (PR 34) built by an agent, reviewed and merged. 132 recorded solo runs match the game before and after. With
   equal bots a round lasts about 95 s, and neither seat nor any flyer wins more than 55%. Only bots have played it.
 - **2026-12-30** Vercel: the environment variables now apply to Production only. Previews had them too, so could reach the live database.
+- **2026-12-30** GS15 and GS37 (PR 35) built by an agent, reviewed and merged with their tables. None of the three is in the shadow log,
+  which would keep comments past their two years. A concern keeps the names it was about after an account is deleted, until two years
+  after it is dealt with.

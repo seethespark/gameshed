@@ -27,6 +27,21 @@ func Run(t *testing.T, open func(t *testing.T) (rooms.Store, func(nickname strin
 			Players: []rooms.Player{{ID: ids.New(), Account: maker, Nickname: name, Asked: now, Admitted: &now}}}
 	}
 
+	t.Run("a room somebody was in", func(t *testing.T) {
+		s, person := open(t)
+		sam, zoe := person("Sam"), person("Zoe")
+		r := room("ABCDEFGH", sam, "Sam")
+		is(t, "Add", s.Add(ctx, r), nil)
+		is(t, "End", s.End(ctx, r.ID, now), nil)
+		got, err := s.Past(ctx, "ABCDEFGH", sam)
+		is(t, "Past, after it ended", err, nil)
+		if got.ID != r.ID || len(got.Players) != 1 || got.Players[0].Nickname != "Sam" {
+			t.Errorf("Past = %+v", got)
+		}
+		_, err = s.Past(ctx, "ABCDEFGH", zoe)
+		is(t, "Past for a stranger", err, rooms.ErrNotFound)
+	})
+
 	t.Run("a room", func(t *testing.T) {
 		s, person := open(t)
 		sam, zoe := person("Sam"), person("Zoe")

@@ -76,6 +76,16 @@ func (s *Store) Room(ctx context.Context, code string, now time.Time) (rooms.Roo
 	return rooms.Room{}, rooms.ErrNotFound
 }
 
+func (s *Store) Past(ctx context.Context, code string, who ids.UUID) (rooms.Room, error) {
+	defer s.lock(ctx)()
+	for _, r := range slices.Backward(s.rooms) {
+		if _, ok := r.Of(who); ok && r.Code == code {
+			return r.copy(), nil
+		}
+	}
+	return rooms.Room{}, rooms.ErrNotFound
+}
+
 func (s *Store) Rooms(ctx context.Context, who ids.UUID, now time.Time) (out []rooms.Room, _ error) {
 	defer s.lock(ctx)()
 	for _, r := range slices.Backward(s.rooms) {

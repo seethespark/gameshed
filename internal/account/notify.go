@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"gameshed/internal/ids"
@@ -15,22 +16,25 @@ const (
 	MailGoogleDisconnected = "google_disconnected"
 )
 
-// Notify emails the owner of an account, at the address they sign in with. It is after the change,
-// and a failure to send doesn't undo it.
-func (s *Service) Notify(ctx context.Context, id ids.UUID, template string) {
-	if s.Mail == nil {
-		return
-	}
+// Tell emails somebody with an address, with a link to a page of this site, and reports whether it
+// went. A child has no address, and is ErrNotFound.
+func (s *Service) Tell(ctx context.Context, id ids.UUID, template, link string) error {
 	email := ""
 	if m, err := s.Store.MethodOf(ctx, id); err == nil && m.VerifiedAt != nil {
 		email = m.Email
 	} else if g, err := s.Store.GoogleOf(ctx, id); err == nil {
 		email = g.Email
 	}
-	if email == "" {
-		return
+	if email == "" || s.Mail == nil {
+		return ErrNotFound
 	}
-	if err := s.Mail.Send(ctx, template, email, id, ""); err != nil {
+	return s.Mail.Send(ctx, template, email, id, link)
+}
+
+// Notify emails the owner of an account, at the address they sign in with. It is after the change,
+// and a failure to send doesn't undo it.
+func (s *Service) Notify(ctx context.Context, id ids.UUID, template string) {
+	if err := s.Tell(ctx, id, template, ""); err != nil && !errors.Is(err, ErrNotFound) {
 		slog.Error("telling somebody their account changed", "template", template, "err", err)
 	}
 }

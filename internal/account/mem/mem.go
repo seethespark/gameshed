@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -226,6 +227,16 @@ func (s *Store) People(_ context.Context, name string, limit int) (out []account
 	}
 	slices.SortFunc(out, func(a, b account.Person) int { return bytes.Compare(b.ID[:], a.ID[:]) })
 	return out[:min(limit, len(out))], nil
+}
+
+func (s *Store) Person(ctx context.Context, id ids.UUID) (account.Person, error) {
+	all, err := s.People(ctx, "", math.MaxInt)
+	for _, p := range all {
+		if p.ID == id {
+			return p, err
+		}
+	}
+	return account.Person{}, account.ErrNotFound
 }
 
 func (s *Store) Erase(ctx context.Context, id ids.UUID, _ time.Time) error {
