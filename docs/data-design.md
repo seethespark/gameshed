@@ -19,6 +19,7 @@ An account is a player. A sign-in method is one way of proving who they are, and
 | Column | Type | Notes |
 |---|---|---|
 | `account_id` | uuid | Key |
+| `is_nickname_locked` | boolean | An administrator reset the nickname, so it stays until they allow another |
 | `nickname` | text | 1–24 characters, not unique. *Personal, indirect.* Scrubbed from the log too when the account is deleted, by `scrub_account_log`, the only way the site can change a log |
 | `tier_id` | uuid | Their own tier. A group can lift it |
 | `is_active` | boolean | False can't sign in |
@@ -137,18 +138,34 @@ One pure function resolves a gate, in the order in `spec.md` §6.
 
 **`game_vote`**: `game_vote_id`, `game_id`, `account_id`. One live row per account and game.
 
-**`game_feedback`**: `game_feedback_id`, `account_id`, `game_id` (null for the shed itself), `score` (1–5 or null),
-`comment` (≤ 4,000, *personal, direct*: people type anything), `page_path`, `build`. A score or comment is required.
+comments after they were due to go.
+
+| Column | Type | Notes |
+|---|---|---|
+| `game_feedback_id` | uuid | Key |
+| `account_id` | uuid | Null once the account is deleted |
+| `is_child` | boolean | Whether they were a child then. *Personal, indirect* |
+| `game_id` | uuid | Null for the shed itself |
+| `score` | smallint | 1–5 or null |
+| `comment` | text | 1–4,000 or null. *Personal, direct*: people type anything. A check constraint refuses a child's |
+| `page_path`, `build` | text | |
+| `given_at` | timestamptz | |
+| `scrubbed_at` | timestamptz | When the comment was removed |
+
+A score or comment is required, unless the comment has been removed. A trigger takes the account and the comment off
+when an account is deleted.
 
 ### Usage
 
-Written constantly and never edited by people, so *exempt from the log*, with extract views instead.
+Written constantly and never edited by people, so *exempt from the log*. No extract views yet. Visits and errors keep only
+the UK day, in every time column.
 
 **`play_visit`**: one row per page opened, updated by its own running total.
 
 | Column | Type | Notes |
 |---|---|---|
-| `play_visit_id` | uuid | Made in the browser's memory and never stored there |
+| `play_visit_id` | uuid | Random, made in the browser's memory and never stored there |
+| `visited_on` | date | The UK day |
 | `game_id`, `build` | | |
 | `audience` | text | `visitor`, `player` or `child` |
 | `account_id` | uuid | For `player` only, so that people coming back can be counted. Always null for `visitor` and `child`, by check constraint |
@@ -160,15 +177,41 @@ Deleted for real after 90 days, once rolled up: this departs from logical delete
 
 **`game_usage`**: totals, kept for good: `game_id`, `period` (`day`, `week`, `month`), `period_start`, `audience`, visits,
 distinct accounts, accounts also seen in the period before, total and median seconds, median and 95th-percentile ready
-time, visits with errors, rooms started and finished. Weeks and months are worked out from the visits, not from the days.
+time, visits with errors, rooms started and finished. Figures for fewer than 5 are left empty. Weeks and months are worked out from the visits, not from the days.
 
-**`client_error`**: one row per distinct fault: `fingerprint`, `game_id`, `message` (cut to 300 characters), `position`,
+**`client_error`**: one row per distinct fault, at most 500: `fingerprint`, `game_id` (null for the server), `message` (cut to 300 characters), `position`,
 `browser_family`, `build`, `occurrence_count`, `first_seen_at`, `last_seen_at`, `resolved_at`.
 
 ### Something's wrong
 
-**`concern`**: `concern_id`, `raised_by_account_id`, `kind` (`bad_name`, `unknown_person`, `something_else`),
-`multiplayer_room_id` (null from the shed), `parent_told_at`, `resolved_at`, `resolved_by_account_id`. *Personal, indirect.*
+They keep names after an account is deleted, until then: they are the record of what happened.
+
+**`concern`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `concern_id` | uuid | Key |
+| `raised_by_account_id` | uuid | |
+| `raised_by_nickname` | text | As it was. *Personal, indirect* |
+| `is_child` | boolean | *Personal, indirect* |
+| `kind` | text | `bad_name`, `unknown_person`, `something_else` |
+| `raised_at` | timestamptz | |
+| `multiplayer_room_id` | uuid | Null from the shed. No foreign key: the room is deleted long before |
+| `game_id`, `room_made_at` | | The room's game, and when it was made. Null without a room |
+| `parent_told_at`, `admin_told_at` | timestamptz | When an email got away |
+| `resolved_at`, `resolved_by_account_id` | | |
+| `resolution_note` | text | 1–1,000, and there if resolved. *Personal, direct* |
+
+**`concern_player`**: everybody who had asked to join the room. Goes with its concern.
+
+| Column | Type | Notes |
+|---|---|---|
+| `concern_player_id` | uuid | Key |
+| `concern_id`, `position` | uuid, smallint | Unique together: the order they asked in |
+| `account_id` | uuid | Null if already erased |
+| `nickname` | text | As it was. *Personal, indirect* |
+| `seat`, `is_maker` | smallint, boolean | Seat is null if never let in |
+| `asked_at`, `admitted_at`, `left_at` | timestamptz | |
 
 ### Multiplayer
 
@@ -177,7 +220,8 @@ time, visits with errors, rooms started and finished. Weeks and months are worke
 had left). The game itself lives in the multiplayer service, never here.
 
 **`multiplayer_room_seat`**: `multiplayer_room_seat_id` (what others in the room are told, instead of the account),
-`multiplayer_room_id`, `account_id`, `seat` (0 is the maker's, and null until let in), `asked_at`, `admitted_at`, `refused_at`,
+`multiplayer_room_id`, `account_id`, `nickname` (*personal, indirect*: as it was when they asked, so that a name can't be changed to
+pass messages), `seat` (0 is the maker's, and null until let in), `asked_at`, `admitted_at`, `refused_at`,
 `left_at`. No ticket is given before the person who made the room lets them in. A seat is never given to a second person.
 
 Neither is logged: a room changes every few minutes while it is played, and is really deleted 30 days after it ends. When an

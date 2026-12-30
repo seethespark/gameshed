@@ -58,6 +58,7 @@ func NewWeb(w Web) *Web {
 		"POST /play/rooms/{code}/let-in":   w.decide(true),
 		"POST /play/rooms/{code}/refuse":   w.decide(false),
 		"POST /play/rooms/{code}/ticket":   w.ticket,
+		"POST /play/rooms/{code}/remove":   w.remove,
 		"POST /play/rooms/{code}/leave":    w.leave,
 		"POST /play/rooms/{code}/finished": w.finished,
 	} {
@@ -258,6 +259,23 @@ func (w *Web) ticket(ctx context.Context, p player, code string, _ *http.Request
 		return nil, err
 	}
 	return showPass(pass), nil
+}
+
+func (w *Web) remove(ctx context.Context, p player, code string, r *http.Request) (any, error) {
+	var in struct {
+		Seat *int `json:"seat"`
+	}
+	if err := read(r, &in); err != nil {
+		return nil, err
+	} else if in.Seat == nil {
+		return nil, errRequest
+	}
+	room, err := w.Rooms.Remove(ctx, p.ID, code, *in.Seat)
+	if err != nil {
+		return nil, err
+	}
+	me, _ := room.Of(p.ID)
+	return show(room, me), nil
 }
 
 func (w *Web) leave(ctx context.Context, p player, code string, _ *http.Request) (any, error) {

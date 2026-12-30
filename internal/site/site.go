@@ -2,7 +2,10 @@
 package site
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"html"
 	"html/template"
@@ -12,8 +15,10 @@ import (
 	"net/http"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"gameshed/internal/gate"
 	"gameshed/internal/messages"
@@ -42,6 +47,9 @@ type Options struct {
 	Cache   string
 	// Members serves the pages for joining, signing in and looking after the site.
 	Members []Pages
+	// Script is added to each game's page while collecting is allowed: the shared script
+	// (specs/usage.md). The game's file is never changed.
+	Script string
 	// Always are served whether or not collecting is on: what must go on happening when it stops.
 	Always []Pages
 	// Gates decide who may open each game. Nil opens every game to everybody, for a developer's
@@ -63,6 +71,9 @@ type Pages interface {
 type shed struct {
 	Games   []shelved
 	Members bool
+	// SignedIn shows the way to say that something is wrong, and Feedback the way to say what you
+	// think (specs/feedback.md).
+	SignedIn, Feedback bool
 }
 
 // shelved is a game as one visitor sees it on the shelf.
@@ -85,6 +96,7 @@ type Game struct {
 type About struct {
 	Description string `json:"description"`
 	Released    bool   `json:"released"` // whether its gate starts open
+	Button      string `json:"button"`   // the corner the feedback button should try first
 	Players     struct {
 		Min int `json:"min"`
 		Max int `json:"max"`
@@ -147,8 +159,12 @@ func New(o Options) http.Handler {
 		}
 		signedInPossible := r.Context().Value(membersOpen{}) != nil
 		decide := func(Game) gate.Decision { return gate.Decision{Answer: gate.Open} }
+		var viewer gate.Viewer
+		var feedbackOpen bool
 		if o.Gates != nil {
-			answer := o.Gates.For(r.Context(), o.viewer(r, signedInPossible))
+			viewer = o.viewer(r, signedInPossible)
+			answer := o.Gates.For(r.Context(), viewer)
+			feedbackOpen = !viewer.Account.IsZero() && answer("feature.feedback", false).Answer == gate.Open
 			decide = func(g Game) gate.Decision { return answer(gate.GameKey(g.Folder), g.Released) }
 		}
 		switch {
@@ -158,7 +174,7 @@ func New(o Options) http.Handler {
 			if signedInPossible {
 				w.Header().Set("Cache-Control", cacheNobody) // what is on the shelf depends on who is looking
 			}
-			view := shed{Members: signedInPossible}
+			view := shed{Members: signedInPossible, SignedIn: !viewer.Account.IsZero(), Feedback: feedbackOpen}
 			for _, g := range games {
 				switch d := decide(g); d.Answer {
 				case gate.Open:
@@ -196,6 +212,8 @@ func New(o Options) http.Handler {
 			}
 			w.Header().Set("Cache-Control", cache)
 			switch d := decide(g); {
+			case d.Answer == gate.Open && signedInPossible && o.Script != "" && r.URL.Path == "/"+g.Folder+"/":
+				o.serveWithScript(w, r, g)
 			case d.Answer == gate.Open, d.Answer == gate.Locked && r.URL.Path == "/"+g.Folder+"/shed.svg":
 				files.ServeHTTP(w, r)
 			case d.Answer == gate.Locked:
@@ -229,6 +247,29 @@ func New(o Options) http.Handler {
 		}
 		nothing.ServeHTTP(w, r)
 	})
+}
+
+var headEnd = regexp.MustCompile(`(?i)</head>`)
+
+// serveWithScript is a game's page with the script added, on an existing line so that the lines
+// of an error stay right. It has an ETag of what is sent and no date: a browser holding the page
+// with the script, or without it, is then never told that the other is unchanged.
+func (o Options) serveWithScript(w http.ResponseWriter, r *http.Request, g Game) {
+	page, err := fs.ReadFile(o.Games, path.Join(g.Folder, "index.html"))
+	if err != nil {
+		slog.Error("reading a game", "game", g.Folder, "err", err)
+		fail(w, http.StatusNotFound, "site.not_found")
+		return
+	}
+	at := len(page)
+	if m := headEnd.FindIndex(page); m != nil {
+		at = m[0]
+	}
+	out := slices.Concat(page[:at], []byte(o.Script), page[at:])
+	sum := sha256.Sum256(out)
+	w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(out))
 }
 
 func (o Options) viewer(r *http.Request, signedInPossible bool) gate.Viewer {

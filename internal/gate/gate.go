@@ -222,6 +222,22 @@ func (l *Live) For(ctx context.Context, v Viewer) func(key string, open bool) De
 	}
 }
 
+// Features are the names of the feature gates open to one viewer.
+func (l *Live) Features(ctx context.Context, v Viewer) []string {
+	answer := l.For(ctx, v)
+	l.mu.Lock()
+	rules := l.rules // replaced whole, never changed
+	l.mu.Unlock()
+	var out []string
+	for key := range rules {
+		if name, ok := strings.CutPrefix(key, "feature."); ok && answer(key, false).Answer == Open {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 // CleanGroupName is a group's name as it is kept.
 func CleanGroupName(n string) (string, error) {
 	n = strings.Join(strings.Fields(n), " ")

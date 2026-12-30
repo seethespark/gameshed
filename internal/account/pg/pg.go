@@ -106,9 +106,9 @@ func (s *Store) EndGoogle(ctx context.Context, id ids.UUID) error {
 }
 
 func (s *Store) Account(ctx context.Context, id ids.UUID) (a account.Account, err error) {
-	err = db.Q(ctx, s.pool).QueryRow(ctx, `SELECT account_id, nickname, is_active, last_used_on,
+	err = db.Q(ctx, s.pool).QueryRow(ctx, `SELECT account_id, nickname, is_active, is_nickname_locked, last_used_on,
 		EXISTS (SELECT 1 FROM guardianship WHERE child_account_id = $1 AND deleted_at IS NULL) FROM account WHERE account_id = $1 AND deleted_at IS NULL`, id).
-		Scan(&a.ID, &a.Nickname, &a.Active, &a.LastUsedOn, &a.Child)
+		Scan(&a.ID, &a.Nickname, &a.Active, &a.NicknameLocked, &a.LastUsedOn, &a.Child)
 	return a, found(err)
 }
 
@@ -116,21 +116,48 @@ func (s *Store) SetNickname(ctx context.Context, id ids.UUID, n string) error {
 	return s.exec(ctx, true, `UPDATE account SET nickname = $2 WHERE account_id = $1 AND deleted_at IS NULL`, id, n)
 }
 
+func (s *Store) LockNickname(ctx context.Context, id ids.UUID, n string) error {
+	return db.Run(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		if err := s.exec(ctx, true, `UPDATE account SET nickname = $2, is_nickname_locked = true WHERE account_id = $1 AND deleted_at IS NULL`, id, n); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE multiplayer_room_seat SET nickname = $2 WHERE account_id = $1`, id, n)
+		return err
+	})
+}
+
+func (s *Store) UnlockNickname(ctx context.Context, id ids.UUID) error {
+	return s.exec(ctx, true, `UPDATE account SET is_nickname_locked = false WHERE account_id = $1 AND deleted_at IS NULL`, id)
+}
+
 func (s *Store) SetActive(ctx context.Context, id ids.UUID, active bool) error {
 	return s.exec(ctx, true, `UPDATE account SET is_active = $2 WHERE account_id = $1 AND deleted_at IS NULL`, id, active)
 }
 
+const people = `SELECT a.account_id, a.nickname, a.is_active, a.is_nickname_locked, a.last_used_on, a.created_at,
+	       EXISTS (SELECT 1 FROM guardianship AS g WHERE g.child_account_id = a.account_id AND g.deleted_at IS NULL),
+	       coalesce((SELECT max(m.username) FROM sign_in_method AS m WHERE m.account_id = a.account_id AND m.deleted_at IS NULL), '')
+	  FROM account AS a
+	 WHERE a.deleted_at IS NULL AND `
+
+func person(r pgx.CollectableRow) (p account.Person, err error) {
+	return p, r.Scan(&p.ID, &p.Nickname, &p.Active, &p.NicknameLocked, &p.LastUsedOn, &p.JoinedAt, &p.Child, &p.Username)
+}
+
 func (s *Store) People(ctx context.Context, name string, limit int) ([]account.Person, error) {
-	rows, _ := db.Q(ctx, s.pool).Query(ctx, `SELECT a.account_id, a.nickname, a.is_active, a.last_used_on, a.created_at,
-		       EXISTS (SELECT 1 FROM guardianship AS g WHERE g.child_account_id = a.account_id AND g.deleted_at IS NULL),
-		       coalesce((SELECT max(m.username) FROM sign_in_method AS m WHERE m.account_id = a.account_id AND m.deleted_at IS NULL), '')
-		  FROM account AS a
-		 WHERE a.deleted_at IS NULL AND (strpos(lower(a.nickname), lower($1)) > 0 OR EXISTS
-		       (SELECT 1 FROM sign_in_method AS m WHERE m.account_id = a.account_id AND m.deleted_at IS NULL AND lower($1) IN (m.email, m.username)))
+	rows, _ := db.Q(ctx, s.pool).Query(ctx, people+`(strpos(lower(a.nickname), lower($1)) > 0 OR EXISTS
+		  (SELECT 1 FROM sign_in_method AS m WHERE m.account_id = a.account_id AND m.deleted_at IS NULL AND lower($1) IN (m.email, m.username)))
 		 ORDER BY a.account_id DESC LIMIT $2`, name, limit)
-	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (p account.Person, err error) {
-		return p, r.Scan(&p.ID, &p.Nickname, &p.Active, &p.LastUsedOn, &p.JoinedAt, &p.Child, &p.Username)
-	})
+	return pgx.CollectRows(rows, person)
+}
+
+func (s *Store) Person(ctx context.Context, id ids.UUID) (account.Person, error) {
+	rows, _ := db.Q(ctx, s.pool).Query(ctx, people+`a.account_id = $1`, id)
+	p, err := pgx.CollectExactlyOneRow(rows, person)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return p, account.ErrNotFound
+	}
+	return p, err
 }
 
 func (s *Store) SetUsed(ctx context.Context, id ids.UUID, day time.Time) error {
@@ -156,7 +183,7 @@ func (s *Store) Erase(ctx context.Context, id ids.UUID, at time.Time) error {
 			`DELETE FROM gate_account_exception WHERE account_id = $1`,
 			`DELETE FROM deletion_warning WHERE account_id = $1`,
 			`DELETE FROM login_handover WHERE account_id = $1 OR asked_by_account_id = $1`,
-			`UPDATE multiplayer_room_seat SET account_id = NULL, left_at = coalesce(left_at, now()) WHERE account_id = $1`,
+			`UPDATE multiplayer_room_seat SET account_id = NULL, nickname = '-', left_at = coalesce(left_at, now()) WHERE account_id = $1`,
 			`UPDATE multiplayer_room SET created_by_account_id = NULL WHERE created_by_account_id = $1`,
 			`SELECT scrub_account_log($1)`,
 		} {

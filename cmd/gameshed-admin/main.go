@@ -39,6 +39,8 @@ import (
 	"gameshed/internal/code"
 	"gameshed/internal/collect"
 	"gameshed/internal/db"
+	"gameshed/internal/feedback"
+	heard "gameshed/internal/feedback/pg"
 	"gameshed/internal/ids"
 	"gameshed/internal/mail"
 	"gameshed/internal/messages"
@@ -51,6 +53,8 @@ import (
 	"gameshed/internal/settings"
 	"gameshed/internal/setup"
 	"gameshed/internal/tidy"
+	"gameshed/internal/usage"
+	played "gameshed/internal/usage/pg"
 )
 
 var (
@@ -206,7 +210,9 @@ func tidyUp(ctx context.Context, env setup.Env, say func(string, ...string)) err
 		return err
 	}
 	defer pool.Close()
-	job := &tidy.Job{Pool: pool, Accounts: account.New(accounts.New(pool), sender(env, pool, live)), Tables: migrations.Tables,
+	counted := &usage.Service{Store: played.New(pool), Now: time.Now}
+	told := &feedback.Service{Store: heard.New(pool), Now: time.Now}
+	job := &tidy.Job{Pool: pool, Usage: counted.Tidy, Feedback: told.Scrub, Accounts: account.New(accounts.New(pool), sender(env, pool, live)), Tables: migrations.Tables,
 		Collecting: collect.NewGate(live, func(ctx context.Context) error { return env.Ready(ctx, pool) }).Allowed,
 		Quiet:      &mail.Sender{Settings: live, Development: env.Development()}}
 	run, err := job.Run(ctx)

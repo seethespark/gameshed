@@ -17,6 +17,11 @@ now. It runs whether or not `collect_data` is on: what is already held must stil
 | Attempt count | When its window ends |
 | Change history (the shadow logs) | 2 years |
 | Record of these runs | 2 years |
+| Play visit | 90 days, after its totals are kept (`specs/usage.md`) |
+| Error | 90 days after it last happened |
+| Comment in feedback | 2 years, the face staying, or when the account is deleted (`specs/feedback.md`) |
+| Concern, and who was there | 2 years after it is resolved |
+| Totals of play | Kept: they hold nothing about a person |
 
 ## A new table
 
@@ -72,7 +77,8 @@ The site's role can't change a log. `trim_log(table, most)` runs with the owner'
 | **Denial of service:** calling it over and over | Only with the secret. One run at a time, with a time limit |
 | **Elevation** | The route does one thing and takes no input |
 
-**What is left.** A game opened from a cache doesn't reach the server, so somebody who only ever does that looks unused.
+**What is left.** A game opened from a cache doesn't reach the server, so somebody who only ever does that looks unused,
+unless collecting is on, when the shared script asks who is playing and that counts.
 The warning gives them 14 days or more. A stopped account is warned like any other, though its owner can't sign in to keep
 it. An address the warning can't reach is never deleted, and 50 households like that would hold up the others.
 

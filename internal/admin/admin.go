@@ -21,6 +21,7 @@ import (
 	"gameshed/internal/actor"
 	"gameshed/internal/audit"
 	"gameshed/internal/code"
+	"gameshed/internal/feedback"
 	"gameshed/internal/gate"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
@@ -29,6 +30,7 @@ import (
 	"gameshed/internal/rbac"
 	"gameshed/internal/settings"
 	"gameshed/internal/tidy"
+	"gameshed/internal/usage"
 )
 
 //go:embed pages/*
@@ -50,6 +52,9 @@ type Pages struct {
 	}
 	Limits *limit.Limiter
 	Gates  *gate.Live
+	Usage  *usage.Service
+	// Feedback is what players say, and what they say is wrong.
+	Feedback *feedback.Service
 	// Runs are what the daily deleting did. Optional.
 	Runs interface {
 		Recent(ctx context.Context, limit int) ([]tidy.Run, error)
@@ -90,43 +95,49 @@ type Route struct {
 type section struct{ Path, Permission string }
 
 // The menu, in the standard's order.
-var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"audit", AuditRead}}
+var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"concerns", ConcernsManage}, {"feedback", FeedbackRead}, {"usage", UsageRead}, {"errors", ErrorsRead}, {"audit", AuditRead}}
 
 // New prepares the pages.
 func New(p Pages) *Pages {
 	p.routes = map[string]route{
-		"GET /admin":                    {"", false, p.index},
-		"GET /admin/passkey":            {"", true, p.askPasskey},
-		"POST /admin/passkey":           {"", true, p.usePasskey},
-		"GET /admin/passkey/add":        {"", true, p.askToAdd},
-		"POST /admin/passkey/add":       {"", true, p.addPasskey},
-		"GET /admin/passkeys":           {"", false, p.passkeys},
-		"POST /admin/passkeys/remove":   {"", false, p.removePasskey},
-		"POST /admin/passkeys/codes":    {"", false, p.newCodes},
-		"GET /admin/accounts":           {AccountsManage, false, p.accounts},
-		"POST /admin/accounts":          {AccountsManage, false, p.accounts}, // a search: names don't belong in addresses, which are logged
-		"POST /admin/accounts/stop":     {AccountsManage, false, p.account("stop", p.Accounts.Stop)},
-		"POST /admin/accounts/allow":    {AccountsManage, false, p.account("allow", p.Accounts.Allow)},
-		"POST /admin/accounts/nickname": {AccountsManage, false, p.account("nickname", p.Accounts.ResetNickname)},
-		"GET /admin/roles":              {rbac.RolesAssign, false, p.roles},
-		"POST /admin/roles/give":        {rbac.RolesAssign, false, p.giveRole},
-		"POST /admin/roles/take":        {rbac.RolesAssign, false, p.takeRole},
-		"POST /admin/roles/make":        {rbac.RolesManage, false, p.makeRole},
-		"POST /admin/roles/delete":      {rbac.RolesManage, false, p.deleteRole},
-		"GET /admin/gates":              {GatesManage, false, p.gates},
-		"POST /admin/gates":             {GatesManage, false, p.setGate},
-		"POST /admin/gates/name":        {GatesManage, false, p.nameAtGate},
-		"POST /admin/gates/unname":      {GatesManage, false, p.unnameAtGate},
-		"POST /admin/gates/group":       {GatesManage, false, p.groupAtGate},
-		"GET /admin/groups":             {GroupsManage, false, p.groups},
-		"POST /admin/groups/make":       {GroupsManage, false, p.makeGroup},
-		"POST /admin/groups/tier":       {GroupsManage, false, p.tierGroup},
-		"POST /admin/groups/delete":     {GroupsManage, false, p.endGroup},
-		"POST /admin/groups/add":        {GroupsManage, false, p.addMember},
-		"POST /admin/groups/remove":     {GroupsManage, false, p.endMember},
-		"GET /admin/settings":           {SettingsManage, false, p.settings},
-		"POST /admin/settings":          {SettingsManage, false, p.changeSetting},
-		"GET /admin/audit":              {AuditRead, false, p.audit},
+		"GET /admin":                          {"", false, p.index},
+		"GET /admin/passkey":                  {"", true, p.askPasskey},
+		"POST /admin/passkey":                 {"", true, p.usePasskey},
+		"GET /admin/passkey/add":              {"", true, p.askToAdd},
+		"POST /admin/passkey/add":             {"", true, p.addPasskey},
+		"GET /admin/passkeys":                 {"", false, p.passkeys},
+		"POST /admin/passkeys/remove":         {"", false, p.removePasskey},
+		"POST /admin/passkeys/codes":          {"", false, p.newCodes},
+		"GET /admin/accounts":                 {AccountsManage, false, p.accounts},
+		"POST /admin/accounts":                {AccountsManage, false, p.accounts}, // a search: names don't belong in addresses, which are logged
+		"POST /admin/accounts/stop":           {AccountsManage, false, p.account("stop", p.Accounts.Stop)},
+		"POST /admin/accounts/allow":          {AccountsManage, false, p.account("allow", p.Accounts.Allow)},
+		"POST /admin/accounts/nickname":       {AccountsManage, false, p.account("nickname", p.Accounts.ResetNickname)},
+		"POST /admin/accounts/nickname/allow": {AccountsManage, false, p.account("nickname_allowed", p.Accounts.AllowNickname)},
+		"GET /admin/roles":                    {rbac.RolesAssign, false, p.roles},
+		"POST /admin/roles/give":              {rbac.RolesAssign, false, p.giveRole},
+		"POST /admin/roles/take":              {rbac.RolesAssign, false, p.takeRole},
+		"POST /admin/roles/make":              {rbac.RolesManage, false, p.makeRole},
+		"POST /admin/roles/delete":            {rbac.RolesManage, false, p.deleteRole},
+		"GET /admin/gates":                    {GatesManage, false, p.gates},
+		"POST /admin/gates":                   {GatesManage, false, p.setGate},
+		"POST /admin/gates/name":              {GatesManage, false, p.nameAtGate},
+		"POST /admin/gates/unname":            {GatesManage, false, p.unnameAtGate},
+		"POST /admin/gates/group":             {GatesManage, false, p.groupAtGate},
+		"GET /admin/groups":                   {GroupsManage, false, p.groups},
+		"POST /admin/groups/make":             {GroupsManage, false, p.makeGroup},
+		"POST /admin/groups/tier":             {GroupsManage, false, p.tierGroup},
+		"POST /admin/groups/delete":           {GroupsManage, false, p.endGroup},
+		"POST /admin/groups/add":              {GroupsManage, false, p.addMember},
+		"POST /admin/groups/remove":           {GroupsManage, false, p.endMember},
+		"GET /admin/settings":                 {SettingsManage, false, p.settings},
+		"POST /admin/settings":                {SettingsManage, false, p.changeSetting},
+		"GET /admin/feedback":                 {FeedbackRead, false, p.feedback},
+		"GET /admin/concerns":                 {ConcernsManage, false, p.concerns},
+		"POST /admin/concerns/resolve":        {ConcernsManage, false, p.resolveConcern},
+		"GET /admin/usage":                    {UsageRead, false, p.usage},
+		"GET /admin/errors":                   {ErrorsRead, false, p.errors},
+		"GET /admin/audit":                    {AuditRead, false, p.audit},
 	}
 	p.layout = map[string]*template.Template{}
 	funcs := template.FuncMap{
@@ -134,7 +145,7 @@ func New(p Pages) *Pages {
 		"day": func(t time.Time) string { return t.Format("2 Jan 2006") },
 		"at":  func(t time.Time) string { return t.In(london).Format("2 Jan 2006, 15:04") },
 	}
-	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups"} {
+	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups", "usage", "errors", "feedback", "concerns"} {
 		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
 	}
 	p.mux = http.NewServeMux()

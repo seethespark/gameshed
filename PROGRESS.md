@@ -88,3 +88,20 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS20: rooms and seats aren't in the shadow log, against the standard that every entity table has one. They change every
   few minutes in play and go after 30 days, like sessions. Migration 0009 comes before 0008, which GS12 holds. A seat is never reused,
   because the service would take the newcomer for whoever left. An export of somebody's data doesn't list their rooms yet: added to GS4.
+- **2026-12-30** GS36 drafted by an agent (PR 30). Three findings change the plan: the Act probably applies from accounts, not only
+  multiplayer; a nickname that changes freely could carry messages (GS42); and people without an account must be able to report (GS43).
+- **2026-12-30** GS38: Nick set up the live database. Checked from outside: the server connects with no warning, every game serves, and
+  `/join` and `/play/rooms` don't exist, so nothing is collected.
+- **2026-12-30** GS42: a room keeps each player's nickname as it was when they asked. That also gives GS37 the names at the time.
+- **2026-12-30** GS12, GS13 and GS14 (PR 29) built by an agent, reviewed and merged with their tables. Visits and errors keep only the UK
+  day, so a child's visit can't be matched to when they signed in. The usage tables aren't logged and have no extract views. Totals
+  hide groups under 5. Browser tests now run one at a time.
+- **2026-12-30** GS19 and GS21 (PR 31) built by an agent, reviewed and merged. Building it settled what the spec had left open: nobody is
+  welcomed while a room recovers, actions are taken in turn, and a room takes a newer game when nobody else is connected. 100 rooms of
+  Helium High here: the service adds 0.26 ms at the 99th percentile and uses 30 MB. The VM is still to be tried.
+- **2026-12-30** GS25 part 1 (PR 34) built by an agent, reviewed and merged. 132 recorded solo runs match the game before and after. With
+  equal bots a round lasts about 95 s, and neither seat nor any flyer wins more than 55%. Only bots have played it.
+- **2026-12-30** Vercel: the environment variables now apply to Production only. Previews had them too, so could reach the live database.
+- **2026-12-30** GS15 and GS37 (PR 35) built by an agent, reviewed and merged with their tables. None of the three is in the shadow log,
+  which would keep comments past their two years. A concern keeps the names it was about after an account is deleted, until two years
+  after it is dealt with.

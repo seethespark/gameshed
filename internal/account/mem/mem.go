@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -191,6 +192,14 @@ func (s *Store) Account(_ context.Context, id ids.UUID) (account.Account, error)
 func (s *Store) SetNickname(_ context.Context, id ids.UUID, n string) error {
 	return change(s, s.accounts, id, func(a *account.Account) { a.Nickname = n })
 }
+
+// LockNickname doesn't know about rooms.
+func (s *Store) LockNickname(_ context.Context, id ids.UUID, n string) error {
+	return change(s, s.accounts, id, func(a *account.Account) { a.Nickname, a.NicknameLocked = n, true })
+}
+func (s *Store) UnlockNickname(_ context.Context, id ids.UUID) error {
+	return change(s, s.accounts, id, func(a *account.Account) { a.NicknameLocked = false })
+}
 func (s *Store) SetUsed(_ context.Context, id ids.UUID, day time.Time) error {
 	return change(s, s.accounts, id, func(a *account.Account) { a.LastUsedOn = day })
 }
@@ -218,6 +227,16 @@ func (s *Store) People(_ context.Context, name string, limit int) (out []account
 	}
 	slices.SortFunc(out, func(a, b account.Person) int { return bytes.Compare(b.ID[:], a.ID[:]) })
 	return out[:min(limit, len(out))], nil
+}
+
+func (s *Store) Person(ctx context.Context, id ids.UUID) (account.Person, error) {
+	all, err := s.People(ctx, "", math.MaxInt)
+	for _, p := range all {
+		if p.ID == id {
+			return p, err
+		}
+	}
+	return account.Person{}, account.ErrNotFound
 }
 
 func (s *Store) Erase(ctx context.Context, id ids.UUID, _ time.Time) error {

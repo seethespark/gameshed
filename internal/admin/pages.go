@@ -164,7 +164,19 @@ const accountsShown = 50
 func (p *Pages) accounts(v *visit) error { return p.drawAccounts(v, http.StatusOK, "") }
 
 func (p *Pages) drawAccounts(v *visit, status int, trouble string) error {
-	people, err := p.Accounts.People(v.r.Context(), v.form("name"), accountsShown)
+	var people []account.Person
+	var err error
+	// One account, as linked from a concern. Its number is no name, so it may be in the address.
+	if id, bad := ids.ParseUUID(v.r.URL.Query().Get("account")); bad == nil {
+		var one account.Person
+		if one, err = p.Accounts.Person(v.r.Context(), id); err == nil {
+			people = []account.Person{one}
+		} else if errors.Is(err, account.ErrNotFound) {
+			err = nil
+		}
+	} else {
+		people, err = p.Accounts.People(v.r.Context(), v.form("name"), accountsShown)
+	}
 	if err != nil {
 		return err
 	}

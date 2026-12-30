@@ -514,4 +514,5 @@ function main(args) {
   return failed ? 1 : 0;
 }
 
-process.exitCode = main(process.argv.slice(2));
+if (require.main === module) process.exitCode = main(process.argv.slice(2));
+module.exports = { load, random, decide, SKILLS };

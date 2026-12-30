@@ -450,12 +450,23 @@ func (s *Service) ChangeNickname(ctx context.Context, id ids.UUID, name string) 
 	if err != nil {
 		return err
 	}
+	a, err := s.Store.Account(ctx, id)
+	if err != nil {
+		return err
+	} else if a.NicknameLocked {
+		return ErrNicknameLocked
+	}
 	return s.Store.SetNickname(ctx, id, name)
 }
 
 // People finds accounts, for administrators.
 func (s *Service) People(ctx context.Context, name string, limit int) ([]Person, error) {
 	return s.Store.People(ctx, strings.TrimSpace(name), limit)
+}
+
+// Person is one account as an administrator sees it.
+func (s *Service) Person(ctx context.Context, id ids.UUID) (Person, error) {
+	return s.Store.Person(ctx, id)
 }
 
 // Named finds the account that signs in with an address, for administrators.
@@ -501,9 +512,18 @@ func (s *Service) Allow(ctx context.Context, id ids.UUID) error {
 // PlainNickname is what somebody is called until they choose, or when a name had to go.
 const PlainNickname = "New player"
 
-// ResetNickname takes away an unsuitable name.
+// ErrNicknameLocked is changing a name that an administrator reset.
+var ErrNicknameLocked = code.New("account.nickname_locked")
+
+// AllowNickname lets somebody whose name was reset choose another.
+func (s *Service) AllowNickname(ctx context.Context, id ids.UUID) error {
+	return s.Store.UnlockNickname(ctx, id)
+}
+
+// ResetNickname takes away an unsuitable name, and keeps it away: otherwise it could come straight
+// back.
 func (s *Service) ResetNickname(ctx context.Context, id ids.UUID) error {
-	return s.Store.SetNickname(ctx, id, PlainNickname)
+	return s.Store.LockNickname(ctx, id, PlainNickname)
 }
 
 // Delete removes an account and everything personal in it, for good. Children nobody else looks

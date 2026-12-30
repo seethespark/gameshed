@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"gameshed/internal/account"
+	"gameshed/internal/feedback"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/messages"
+	"gameshed/internal/usage"
 )
 
 // familyChange limits everything a parent can do here, as some of it takes real work.
@@ -30,10 +32,16 @@ type familyView struct {
 type grownView struct{ ID, Nickname string }
 
 type childView struct {
+	Concerns []concernView // what they have said is wrong
+
 	ID, Nickname, Username, LastUsed string
 	Agreed                           bool   // this adult has, to playing with friends
 	Friends                          string // where that stands, in words
 	Pending                          string // the address a handover is waiting on
+}
+
+type concernView struct {
+	On, What, Stands string
 }
 
 // shown is something that can't be seen again.
@@ -97,7 +105,7 @@ func (p *Pages) familyView(ctx context.Context, a account.Account) (*familyView,
 		v.Children = append(v.Children, x)
 	}
 	v.Full = len(v.Children) >= account.MaxChildren
-	return v, nil
+	return v, p.concerns(ctx, f, v)
 }
 
 func (p *Pages) drawFamily(w http.ResponseWriter, r *http.Request, a account.Account, status int, v view) {
@@ -172,7 +180,14 @@ func (p *Pages) child(done string, do func(r *http.Request, a account.Account, c
 }
 
 func (p *Pages) renameChild(r *http.Request, a account.Account, id ids.UUID) error {
-	return p.Accounts.RenameChild(r.Context(), a.ID, id, r.PostFormValue("nickname"))
+	name := r.PostFormValue("nickname")
+	if err := p.Accounts.LooksAfter(r.Context(), a.ID, id); err != nil {
+		return err // before counting, or a stranger could use up a child's changes
+	}
+	if err := p.mayRename(r.Context(), id, name); err != nil {
+		return err
+	}
+	return p.Accounts.RenameChild(r.Context(), a.ID, id, name)
 }
 func (p *Pages) signOutChild(r *http.Request, a account.Account, id ids.UUID) error {
 	return p.Accounts.SignOutChild(r.Context(), a.ID, id)
@@ -335,11 +350,27 @@ func (p *Pages) download(w http.ResponseWriter, r *http.Request, a account.Accou
 	if err == nil {
 		err = p.mayChange(r, a, false)
 	}
+	var played []usage.Played
+	if err == nil && p.Played != nil {
+		played, err = p.Played(r.Context(), a.ID)
+	}
+	out := holding{Held: h, Played: played}
+	if err == nil && p.Feedback != nil {
+		out.Given, out.Said, err = p.Feedback.Held(r.Context(), a.ID)
+	}
 	if err != nil {
 		p.failed(w, err)
 		return
 	}
-	p.send(w, h)
+	p.send(w, out)
+}
+
+// holding is a download.
+type holding struct {
+	account.Held
+	Played []usage.Played   `json:"games_played_in_the_last_90_days,omitempty"`
+	Given  []feedback.Given `json:"feedback,omitempty"`
+	Said   []feedback.Said  `json:"said_something_was_wrong,omitempty"`
 }
 
 func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.Account) {
@@ -351,14 +382,18 @@ func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.
 	if err == nil {
 		h, err = p.Accounts.HeldAboutChild(r.Context(), a.ID, id)
 	}
+	out := holding{Held: h}
+	if err == nil && p.Feedback != nil {
+		out.Given, out.Said, err = p.Feedback.Held(r.Context(), id)
+	}
 	if err != nil {
 		p.refused(w, r, a, view{}, err)
 		return
 	}
-	p.send(w, h)
+	p.send(w, out)
 }
 
-func (p *Pages) send(w http.ResponseWriter, h account.Held) {
+func (p *Pages) send(w http.ResponseWriter, h any) {
 	b, err := json.MarshalIndent(h, "", "  ")
 	if err != nil {
 		p.failed(w, err)
@@ -367,4 +402,34 @@ func (p *Pages) send(w http.ResponseWriter, h account.Held) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="game-shed.json"`)
 	_, _ = w.Write(append(b, '\n'))
+}
+
+// concerns adds what each child has said is wrong: what they chose and when, not who else was there.
+func (p *Pages) concerns(ctx context.Context, f account.Family, v *familyView) error {
+	if p.Feedback == nil {
+		return nil
+	}
+	var children []ids.UUID
+	for _, c := range f.Children() {
+		children = append(children, c.ID)
+	}
+	if len(children) == 0 {
+		return nil
+	}
+	said, err := p.Feedback.Store.RaisedBy(ctx, children)
+	if err != nil {
+		return err
+	}
+	for i, c := range f.Children() {
+		for _, x := range said {
+			if x.By == c.ID {
+				stands := "members.concerns.waiting"
+				if x.Resolved != nil {
+					stands = "members.concerns.done"
+				}
+				v.Children[i].Concerns = append(v.Children[i].Concerns, concernView{x.At.Format("2 January 2006"), words("concern.kind." + x.Kind), words(stands)})
+			}
+		}
+	}
+	return nil
 }

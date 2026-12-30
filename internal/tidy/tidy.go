@@ -40,6 +40,11 @@ type Job struct {
 	// is sent with Quiet, which keeps no record of it.
 	Collecting func(context.Context) bool
 	Quiet      account.Mailer
+	// Usage keeps the totals of what was played, then deletes the visits and errors whose time is
+	// up (specs/usage.md). Optional.
+	Usage func(context.Context) error
+	// Feedback removes the comments whose time is up (specs/feedback.md). Optional.
+	Feedback func(context.Context) error
 
 	rows   int           // for tests
 	budget time.Duration // for tests
@@ -127,6 +132,12 @@ func (j *Job) Run(ctx context.Context) (Run, error) {
 		count(WarningsFailed, bad)
 		return err
 	})
+	if j.Usage != nil {
+		step("usage and errors", func() error { return j.Usage(ctx) })
+	}
+	if j.Feedback != nil {
+		step("old comments", func() error { return j.Feedback(ctx) })
+	}
 	for _, t := range j.Tables {
 		if t.Gone == "" {
 			continue

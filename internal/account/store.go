@@ -14,6 +14,8 @@ type Account struct {
 	Active     bool
 	LastUsedOn time.Time // a day, at midnight UTC
 	Child      bool      // somebody looks after it
+	// NicknameLocked is a name an administrator reset, which stays until they allow another.
+	NicknameLocked bool
 }
 
 // Method is a way of signing in: an email address and password, a child's username and passphrase,
@@ -72,12 +74,17 @@ type Store interface {
 	Create(ctx context.Context, a Account, m Method) error
 	Account(ctx context.Context, id ids.UUID) (Account, error)
 	SetNickname(ctx context.Context, id ids.UUID, nickname string) error
+	// LockNickname sets a name, here and in every room they are in, and stops it being changed.
+	LockNickname(ctx context.Context, id ids.UUID, nickname string) error
+	UnlockNickname(ctx context.Context, id ids.UUID) error
 	// SetActive lets somebody sign in, or stops them. It is ErrLastAdmin if nobody would be left to
 	// give out roles.
 	SetActive(ctx context.Context, id ids.UUID, active bool) error
 	// People finds up to limit accounts, newest first: by email address or username if name is
 	// exactly that, or by nickname if it holds name. An empty name finds everyone.
 	People(ctx context.Context, name string, limit int) ([]Person, error)
+	// Person finds one account, as People would.
+	Person(ctx context.Context, id ids.UUID) (Person, error)
 	SetUsed(ctx context.Context, id ids.UUID, day time.Time) error
 	// Erase deletes a player and everything personal about them, in the log too. It ends their part
 	// in any family, and is refused if that would leave a child with nobody. It is ErrLastAdmin if

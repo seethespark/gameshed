@@ -70,7 +70,7 @@ type Room struct {
 type Player struct {
 	ID       ids.UUID // of their place here. Never their account's, which nobody else should see
 	Account  ids.UUID // zero once they have deleted it
-	Nickname string   // as it is now
+	Nickname string   // as it was when they asked. One that could change in a room could pass messages
 	Seat     int
 	Asked    time.Time
 	Admitted *time.Time
@@ -113,6 +113,9 @@ type Store interface {
 	Add(ctx context.Context, r Room) error
 	// Room finds one. In a transaction it is also locked, so two decisions can't cross.
 	Room(ctx context.Context, code string, now time.Time) (Room, error)
+	// Past is the newest room with a code that somebody has been in, or asked to join, whether or
+	// not it has ended. It is for saying that something was wrong in it.
+	Past(ctx context.Context, code string, who ids.UUID) (Room, error)
 	// Rooms are those somebody has a seat in, newest first.
 	Rooms(ctx context.Context, who ids.UUID, now time.Time) ([]Room, error)
 	// Made counts the rooms somebody made that are still going.
@@ -399,6 +402,33 @@ func (s *Rooms) Leave(ctx context.Context, who ids.UUID, code string) error {
 		}
 		return s.Store.End(ctx, r.ID, now)
 	})
+}
+
+// Remove puts somebody out of a room for good. Only the maker may, and the service must be told too: a
+// ticket they hold already lasts until it needs renewing.
+func (s *Rooms) Remove(ctx context.Context, maker ids.UUID, code string, seat int) (r Room, err error) {
+	now := s.Now()
+	err = s.Store.InTx(ctx, func(ctx context.Context) error {
+		if r, err = s.Store.Room(ctx, code, now); err != nil {
+			return err
+		}
+		if m, ok := r.Of(maker); !ok || r.Maker != maker || !m.In() {
+			return ErrNotFound
+		}
+		i := slices.IndexFunc(r.Players, func(p Player) bool { return p.Admitted != nil && p.Seat == seat && p.Account != maker })
+		if i < 0 {
+			return ErrNotFound
+		}
+		if r.Players[i].Left != nil {
+			return nil
+		}
+		r.Players[i].Left = &now
+		return s.Store.SetPlayer(ctx, r.Players[i])
+	})
+	if err != nil {
+		return Room{}, err
+	}
+	return r, nil
 }
 
 // Finish records that a game was played to its end, which is how we know that this works.

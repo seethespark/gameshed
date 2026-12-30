@@ -20,7 +20,7 @@ address about anything here.
 |---|---|---|
 | Visitors | Visit statistics not linked to you. Your IP address, as needed to send pages and stop abuse | To run and improve the site |
 | Players 13 and over | Nickname, email address, a scrambled (hashed) password or Google identifier, stars, feedback, visit records, rooms, sign-in records | To run your account and games with friends |
-| Under-13s | Nickname, username, a hashed passphrase, stars, face ratings, rooms, sign-in records, and who their parent is. Visit statistics not linked to them | To run the account under a parent's control |
+| Under-13s | Nickname, username, a hashed passphrase, stars, face ratings, rooms, anything they say is wrong (their parent sees it too), sign-in records, and who their parent is. Visit statistics not linked to them | To run the account under a parent's control |
 | Parents | What any player has, plus when you confirmed you are responsible for the child | To give you control |
 
 We also keep error reports, and a history of changes to records. We never ask for a birthday. If you use Google, we
@@ -88,7 +88,9 @@ Some of these may handle data outside the UK. [TO DECIDE: which, and the safegua
   shed. These stay on your device. Clearing your browser's site data removes them.
 - We count plays, time played, loading time and errors, to improve the games. Counting stores nothing on your device.
   We do not use it to track you across sites or to advertise.
-- **To turn statistics off,** use the switch on this page. It works whether or not you are signed in.
+- **To turn statistics off,** use the switch on this page. It works whether or not you are signed in, and stops
+  error reports too. If your browser sends Global Privacy Control, statistics are already off. A download of your data includes your
+  game visits from the last 90 days.
 
 ## Your rights
 

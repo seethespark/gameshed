@@ -1,0 +1,14 @@
+{{define "content"}}
+<p>{{if .Child}}{{t "concern.who.child"}}{{else}}{{t "concern.who"}}{{end}}</p>
+<form method="post" action="/concern">
+<input type="hidden" name="room" value="{{.Room}}">
+<fieldset>
+<legend>{{t "concern.what"}}</legend>
+{{- range .Kinds}}
+<label class="choice"><input type="radio" name="kind" value="{{.}}" required>{{if eq . "bad_name"}}{{t "concern.kind.bad_name"}}{{else if eq . "unknown_person"}}{{t "concern.kind.unknown_person"}}{{else}}{{t "concern.kind.something_else"}}{{end}}</label>
+{{- end}}
+</fieldset>
+<button>{{t "concern.send"}}</button>
+</form>
+<p class="why">{{t "concern.danger"}}</p>
+{{end}}

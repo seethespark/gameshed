@@ -1,0 +1,37 @@
+{{define "content"}}
+<p>{{t "admin.concerns.why"}}</p>
+{{- range .Data}}
+<div class="card">
+<h2>{{.What}}{{if .Resolved}} · {{t "admin.concerns.done"}}{{end}}</h2>
+<p>{{t "admin.concerns.from"}} <strong>{{.ByName}}</strong>{{if .ByChild}} ({{t "admin.concerns.child"}}){{end}}, {{at .At}}{{with .Account}} · <a href="{{.}}">{{t "admin.concerns.account"}}</a>{{end}}</p>
+{{- if .GameName}}
+<p>{{t "admin.concerns.room"}} {{.GameName}}{{with .RoomMade}}, {{at .}}{{end}}</p>
+<ul>
+{{- range .Players}}
+<li><strong>{{.Name}}</strong>{{if .Maker}}, {{t "admin.concerns.maker"}}{{end}}{{if .Waiting}}, {{t "admin.concerns.waiting"}}{{else}}, {{t "admin.concerns.seat"}} {{.Seat}}, {{t "admin.concerns.joined"}} {{.Joined}}{{end}}{{with .Left}}, {{t "admin.concerns.left"}} {{.}}{{end}}{{with .Account}} · <a href="{{.}}">{{t "admin.concerns.account"}}</a>{{end}}</li>
+{{- end}}
+</ul>
+{{- else}}
+<p>{{t "admin.concerns.no_room"}}</p>
+{{- end}}
+{{- if not .AdminsTold}}
+<p class="off">{{t "admin.concerns.not_emailed"}}</p>
+{{- end}}
+{{- if and .ByChild (not .ParentsTold)}}
+<p class="off">{{t "admin.concerns.parents_not_emailed"}}</p>
+{{- end}}
+{{- if .Resolved}}
+<p>{{day .Resolved}}: <span class="typed">{{.Note}}</span></p>
+{{- else}}
+<form method="post" action="/admin/concerns/resolve">
+<input type="hidden" name="concern" value="{{.ID}}">
+<label for="note-{{.ID}}">{{t "admin.concerns.note"}}</label>
+<textarea id="note-{{.ID}}" name="note" rows="2" maxlength="1000" required></textarea>
+<button class="main">{{t "admin.concerns.resolve"}}</button>
+</form>
+{{- end}}
+</div>
+{{- else}}
+<p>{{t "admin.concerns.nothing"}}</p>
+{{- end}}
+{{end}}

@@ -12,11 +12,25 @@ import (
 )
 
 // Run runs the suite, with a new empty store for each part.
+func personOf(t *testing.T, s account.Store) {
+	id := ids.New()
+	at := time.Now()
+	if err := s.Create(ctx, account.Account{ID: id, Nickname: "Moth", Active: true, LastUsedOn: at}, account.Method{ID: ids.New(), AccountID: id, Email: "one@example.com", SecretHash: "h"}); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := s.Person(ctx, id); err != nil || p.ID != id || p.Nickname != "Moth" || !p.Active || p.Child {
+		t.Errorf("Person = %+v, %v", p, err)
+	}
+	if _, err := s.Person(ctx, ids.New()); !errors.Is(err, account.ErrNotFound) {
+		t.Errorf("Person of nobody = %v", err)
+	}
+}
+
 func Run(t *testing.T, open func(t *testing.T) account.Store) {
 	for name, f := range map[string]func(*testing.T, account.Store){
 		"accounts": accounts, "sessions": sessions, "links": links, "erase": erase, "transactions": transactions,
 		"families": families, "invitations": invitations, "held": held, "google": google,
-		"tidying": tidying, "handovers": handovers,
+		"tidying": tidying, "handovers": handovers, "one person": personOf,
 	} {
 		t.Run(name, func(t *testing.T) { f(t, open(t)) })
 	}
@@ -97,6 +111,15 @@ func accounts(t *testing.T, s account.Store) {
 	is(t, "Account of nobody", err, account.ErrNotFound)
 	_, err = s.MethodByEmail(ctx, "nobody@example.com")
 	is(t, "MethodByEmail of nobody", err, account.ErrNotFound)
+	ok(t, "LockNickname", s.LockNickname(ctx, a.ID, "New player"))
+	if got, _ := s.Account(ctx, a.ID); got.Nickname != "New player" || !got.NicknameLocked {
+		t.Errorf("after LockNickname = %+v", got)
+	}
+	ok(t, "UnlockNickname", s.UnlockNickname(ctx, a.ID))
+	if got, _ := s.Account(ctx, a.ID); got.NicknameLocked {
+		t.Error("still locked")
+	}
+	is(t, "LockNickname of nobody", s.LockNickname(ctx, nobody, "x"), account.ErrNotFound)
 	is(t, "SetNickname of nobody", s.SetNickname(ctx, nobody, "x"), account.ErrNotFound)
 	ok(t, "Record", s.Record(ctx, "signed_in", &a.ID, at))
 	ok(t, "Record for nobody", s.Record(ctx, "sign_in_failed", nil, at))
