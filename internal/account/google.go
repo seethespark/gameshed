@@ -262,6 +262,7 @@ func (s *Service) LinkGoogle(ctx context.Context, id ids.UUID, pass string, g Go
 	if err != nil {
 		return "", err
 	}
+	s.Notify(ctx, id, MailGoogleConnected)
 	return session, nil
 }
 
@@ -311,6 +312,9 @@ func (s *Service) DisconnectGoogle(ctx context.Context, id ids.UUID, pass string
 		session, err = s.begin(ctx, id, "signed_in")
 		return err
 	})
+	if err == nil {
+		s.Notify(ctx, id, MailGoogleDisconnected)
+	}
 	return session, err
 }
 
@@ -356,6 +360,7 @@ func (s *Service) AddPassword(ctx context.Context, id ids.UUID, pass string) (se
 	if err != nil {
 		return "", err
 	}
+	s.Notify(ctx, id, MailPasswordAdded)
 	return session, nil
 }
 

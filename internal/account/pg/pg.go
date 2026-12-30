@@ -153,6 +153,9 @@ func (s *Store) Erase(ctx context.Context, id ids.UUID, at time.Time) error {
 			`DELETE FROM account_role WHERE account_id = $1`,
 			`UPDATE passkey SET deleted_at = now(), credential_id = NULL, public_key = NULL WHERE account_id = $1 AND deleted_at IS NULL`,
 			`DELETE FROM recovery_code WHERE account_id = $1`,
+			`DELETE FROM gate_account_exception WHERE account_id = $1`,
+			`DELETE FROM deletion_warning WHERE account_id = $1`,
+			`DELETE FROM login_handover WHERE account_id = $1 OR asked_by_account_id = $1`,
 			`SELECT scrub_account_log($1)`,
 		} {
 			if _, err := tx.Exec(ctx, q, id); err != nil {

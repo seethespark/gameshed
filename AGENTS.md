@@ -46,7 +46,7 @@ the release (see the log in `PROGRESS.md`).
   are children. Every error code needs an entry there; a test checks.
 - **The site must run with no database,** and keep its games up if there is one and it fails. A test checks.
 - **A new table goes in `internal/migrations/manifest.go`** as well as its migration. That decides what each database
-  role may do with it, and `make migrate` fails if they disagree. Its data design is approved by a person first.
+  role may do with it, and `make migrate` fails if they disagree. It also says when the table's rows are deleted, or why they are kept (`specs/deletion.md`). Its data design is approved by a person first.
 - **Nothing says whether an address has an account,** in words, status or speed, except to whoever proves the address
   is theirs. `specs/sign-in.md` has the rules for signing in; read it before changing `internal/account` or
   `internal/members`.

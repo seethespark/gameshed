@@ -196,3 +196,25 @@ func TestUsage(t *testing.T) {
 		}
 	}
 }
+
+// tidy does the daily deleting by hand, and works while collecting is off.
+func TestTidy(t *testing.T) {
+	env := newEnv(t)
+	if _, err := do(t, env, "migrate"); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	c, err := pgx.Connect(ctx, env.DatabaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close(ctx)
+	if _, err := c.Exec(ctx, `INSERT INTO gameshed.sign_in_event (kind, occurred_at) VALUES ('signed_in', now() - interval '91 days')`); err != nil {
+		t.Fatal(err)
+	}
+	out, err := do(t, env, "tidy")
+	want := messages.Text("admin.tidied", map[string]string{"what": "sign_in_event", "count": "1"})
+	if err != nil || !strings.Contains(out, want) || !strings.Contains(out, messages.Text("admin.tidy_done", nil)) {
+		t.Errorf("tidy = %q, %v", out, err)
+	}
+}

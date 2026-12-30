@@ -37,6 +37,7 @@ import (
 	"gameshed/internal/settings"
 	stored "gameshed/internal/settings/mem"
 	"gameshed/internal/site"
+	"gameshed/internal/tidy"
 )
 
 type changes struct{ list []audit.Change }
@@ -445,6 +446,22 @@ func TestAudit(t *testing.T) {
 	if strings.Contains(body, "Sam <b>") || !strings.Contains(body, "before="+w.changes.list[99].ID.String()) {
 		t.Error("a name wasn't escaped, or there is no way to older changes")
 	}
+}
+
+type runs []tidy.Run
+
+func (r runs) Recent(context.Context, int) ([]tidy.Run, error) { return r, nil }
+
+// Whoever may read the changes can see that the daily deleting runs, and what it did.
+func TestAuditShowsTheDeleting(t *testing.T) {
+	w := newWorld(t)
+	v := w.person("Boss", admin.AuditRead).prove()
+	done := w.now
+	w.pages.Runs = runs{{Started: w.now, Finished: &done, Counts: map[string]int{"accounts_unused": 3, "brand_new_table": 2}}, {Started: w.now.Add(-24 * time.Hour)}}
+	code, body := v.do("GET", "/admin/audit")
+	v.want("the runs", code, body, 200, messages.Text("admin.tidy.accounts_unused", map[string]string{"count": "3"}))
+	v.want("a table with no words", code, body, 200, messages.Text("admin.tidy.rows", map[string]string{"count": "2", "what": "brand_new_table"}))
+	v.want("a run that stopped", code, body, 200, say("admin.audit.tidy.stopped"))
 }
 
 func TestAccountPageLeadsHere(t *testing.T) {

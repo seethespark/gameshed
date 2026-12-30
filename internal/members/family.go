@@ -23,12 +23,17 @@ type familyView struct {
 	Other    string // the other adult's nickname
 	Owner    bool   // whether this adult made the family
 	Full     bool
+	Grown    []grownView // those who took their own login over
+	Member   string      // set for one of them: whose family they are in. They see nothing of it
 }
+
+type grownView struct{ ID, Nickname string }
 
 type childView struct {
 	ID, Nickname, Username, LastUsed string
 	Agreed                           bool   // this adult has, to playing with friends
 	Friends                          string // where that stands, in words
+	Pending                          string // the address a handover is waiting on
 }
 
 // shown is something that can't be seen again.
@@ -49,7 +54,19 @@ func (p *Pages) familyView(ctx context.Context, a account.Account) (*familyView,
 	} else if err != nil {
 		return nil, err
 	}
+	if f.IsGrown(a.ID) {
+		v := &familyView{}
+		for _, o := range f.Adults() {
+			if f.Owns(o.ID) {
+				v.Member = o.Nickname
+			}
+		}
+		return v, nil
+	}
 	v := &familyView{Owner: f.Owns(a.ID)}
+	for _, g := range f.Grown() {
+		v.Grown = append(v.Grown, grownView{g.ID.String(), g.Nickname})
+	}
 	for _, o := range f.Adults() {
 		if o.ID != a.ID {
 			v.Other = o.Nickname
@@ -74,6 +91,9 @@ func (p *Pages) familyView(ctx context.Context, a account.Account) (*familyView,
 		default:
 			x.Friends = words("members.family.friends.off")
 		}
+		if x.Pending, err = p.Accounts.PendingHandover(ctx, c.ID); err != nil {
+			return nil, err
+		}
 		v.Children = append(v.Children, x)
 	}
 	v.Full = len(v.Children) >= account.MaxChildren
@@ -95,7 +115,7 @@ func (p *Pages) drawFamily(w http.ResponseWriter, r *http.Request, a account.Acc
 func (p *Pages) family(w http.ResponseWriter, r *http.Request, a account.Account) {
 	var v view
 	switch d := r.URL.Query().Get("done"); d {
-	case "nickname", "sign-out", "friends", "delete", "join", "remove", "leave":
+	case "nickname", "sign-out", "friends", "delete", "join", "remove", "leave", "handover", "handover_cancelled":
 		v.Done = words("members.family.done." + d)
 	}
 	p.drawFamily(w, r, a, http.StatusOK, v)

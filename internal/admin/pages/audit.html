@@ -1,4 +1,14 @@
 {{define "content"}}
+{{- if .Data.Show}}
+<section class="card">
+<h2>{{t "admin.audit.tidy"}}</h2>
+{{- range .Data.Runs}}
+<p><strong>{{at .At}}</strong>{{if .Stopped}} ({{t "admin.audit.tidy.stopped"}}){{end}}: {{range $i, $d := .Did}}{{if $i}}, {{end}}{{$d}}{{else}}{{t "admin.audit.tidy.nothing"}}{{end}}</p>
+{{- else}}
+<p>{{t "admin.audit.tidy.never"}}</p>
+{{- end}}
+</section>
+{{- end}}
 <p>{{if .Data.All}}{{t "admin.audit.all"}} <a href="/admin/audit">{{t "admin.audit.fewer"}}</a>{{else}}{{t "admin.audit.some"}} <a href="/admin/audit?all=yes">{{t "admin.audit.more"}}</a>{{end}}</p>
 {{- if .Data.Changes}}
 <table>

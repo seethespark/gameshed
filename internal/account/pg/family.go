@@ -27,13 +27,13 @@ func (s *Store) FamilyOf(ctx context.Context, id ids.UUID) (f account.Family, er
 		WHERE m.account_id = $1 AND m.deleted_at IS NULL AND g.kind = 'family' AND g.deleted_at IS NULL`, id).Scan(&f.ID); err != nil {
 		return account.Family{}, found(err)
 	}
-	rows, _ := q.Query(ctx, `SELECT a.account_id, a.nickname, a.is_active, a.last_used_on, m.role = 'owner', coalesce(c.username, ''),
+	rows, _ := q.Query(ctx, `SELECT a.account_id, a.nickname, a.is_active, a.last_used_on, m.role = 'owner', m.role = 'grown', coalesce(c.username, ''),
 		       EXISTS (SELECT 1 FROM guardianship AS g WHERE g.child_account_id = a.account_id AND g.deleted_at IS NULL)
 		  FROM player_group_membership AS m JOIN account AS a USING (account_id)
 		  LEFT JOIN sign_in_method AS c ON c.account_id = a.account_id AND c.kind = 'child' AND c.deleted_at IS NULL
 		 WHERE m.player_group_id = $1 AND m.deleted_at IS NULL AND a.deleted_at IS NULL ORDER BY a.account_id`, f.ID)
 	if f.Members, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (m account.Member, err error) {
-		return m, r.Scan(&m.ID, &m.Nickname, &m.Active, &m.LastUsedOn, &m.Owner, &m.Username, &m.Child)
+		return m, r.Scan(&m.ID, &m.Nickname, &m.Active, &m.LastUsedOn, &m.Owner, &m.Grown, &m.Username, &m.Child)
 	}); err != nil {
 		return account.Family{}, err
 	}

@@ -1,6 +1,7 @@
 # Game Shed: data design
 
 **Status:** approved by Nick, 29 December 2026. Later changes need a person's approval before their migration (`standards.md` §3).
+The changes of migration 0007 (GS39, GS40), marked below, have not had it yet.
 
 PostgreSQL 18. Conventions are the standard's: UUIDv7 keys named after their table, `created_at` and `deleted_at` on every
 table, `updated_at` set by trigger, a shadow log unless marked exempt, a comment on every column, and logical deletes that
@@ -88,7 +89,9 @@ A child signs in with a `sign_in_method` of kind `child`.
 | `responsibility_confirmed_at` | timestamptz | When the adult said they hold parental responsibility |
 | `may_play_with_friends` | boolean | Default false. With two guardians, both rows must be true |
 
-An account is a child's when it has a live `guardianship` row as the child.
+An account is a child's when it has a live `guardianship` row as the child.:* **`login_handover`**: a child's login waiting to become the young person's own: `token_hash` (key),
+`account_id` (the child, unique), `asked_by_account_id`, `email` (*personal, direct*), `created_at`, `expires_at` (7
+days). Never a way of signing in. *Exempt from the log*, and really deleted.
 
 ### Groups and gates
 
@@ -96,7 +99,8 @@ An account is a child's when it has a live `guardianship` row as the child.
 a family, as we don't ask), `tier_id` (null, or the tier it lifts members to).
 
 **`player_group_membership`**: `player_group_membership_id`, `player_group_id`, `account_id`, `role` (`owner`,
-`member`). One live row per account and group. An account belongs to at most one family.
+`member`, and:* `grown`, somebody who took their child's login over and looks after nobody). One live
+row per account and group. An account belongs to at most one family.
 
 **`player_group_invitation`**: `player_group_invitation_id`, `player_group_id`, `invited_by_account_id`, `token_hash`, `expires_at` (7 days),
 `accepted_by_account_id`. *Exempt from the log: short-lived.*
@@ -187,12 +191,25 @@ in), `refused_at`. Who asked to join, and `admitted_at`, when the person who mad
 | Unused accounts | One year after `last_used_on`, with a warning by email first. In a family, the latest of anyone's counts for all |
 | Sessions | 90 days after the last visit |
 | Used or expired links and invitations | 7 days |
+| Waiting handovers | 7 days |
+| Record of the deleting runs | Two years |
 | Record of email sent | 90 days |
 | Errors | 90 days after last seen |
 | Concerns | Two years after they are resolved |
 | Change history (shadow logs) | Two years |
 | Backups | 30 days at most |
 | Daily, weekly and monthly totals | Kept for good, so trends outlast the visits they came from: nothing personal in them |
+
+### Deleting on time
+
+**`deletion_warning`**: `account_id` (key), `sent_at`. Who has been told their unused account will go. *Exempt from the
+log*, and really deleted when they come back or go.
+
+**`tidy_run`**: `tidy_run_id`, `started_at`, `finished_at`, `counts`. How many of what each run deleted, never whose.
+*Exempt from the log*. Kept two years.
+
+**`trim_log`** runs with the owner's rights, so the site can delete log rows over two years old and no others
+(`specs/deletion.md`).
 
 ## Database roles
 

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"gameshed/internal/account"
+	"gameshed/internal/account/mem"
 	"gameshed/internal/ids"
 	"gameshed/internal/nickname"
 	"gameshed/internal/password"
@@ -343,7 +344,7 @@ func TestGoogleEventsAreRecorded(t *testing.T) {
 	w.is("LinkGoogle", err, nil)
 	w.GoogleFailed(w.ctx)
 	var got []string
-	for _, e := range w.store.Events() {
+	for _, e := range w.store.(*mem.Store).Events() {
 		got = append(got, e.Kind)
 	}
 	want := []string{"joined_google", "signed_in_google", "password_added", "google_disconnected", "google_connected", "google_failed"}
