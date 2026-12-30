@@ -69,6 +69,9 @@ func shown(count, people int) *int {
 	return &count
 }
 
+// Passkeys are left out: only administrators have them, so any figure would be one or two people's
+// days, and never five.
+//
 // The events, and for how many days back every one of each is still held: a day with some deleted
 // would look quieter than it was, and two looks at it would differ by what went.
 var events = []struct {
@@ -77,7 +80,7 @@ var events = []struct {
 }{
 	{"joined", 90}, {"joined_google", 90}, {"confirmed", 90}, {"signed_in", 90}, {"signed_in_google", 90},
 	{"google_connected", 90}, {"google_failed", 90}, {"child_added", 90}, {"family_joined", 90},
-	{"handover_asked", 90}, {"handed_over", 90}, {"passkey_used", 90}, {"passkey_refused", 90},
+	{"handover_asked", 90}, {"handed_over", 90},
 	{"family_made", 90}, {"concern_raised", 90}, {"concern_resolved", 90},
 	// A room is deleted 30 days after it ends.
 	{"rooms_made", 30}, {"rooms_finished", 30}, {"rooms_reconnected", 90},

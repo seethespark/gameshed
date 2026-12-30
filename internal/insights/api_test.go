@@ -7,12 +7,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"gameshed/internal/ids"
 	"gameshed/internal/insights"
 	"gameshed/internal/insights/mem"
 	"gameshed/internal/limit"
+	"gameshed/internal/site"
 	"gameshed/internal/tidy"
 )
 
@@ -365,5 +367,32 @@ func TestAgentNames(t *testing.T) {
 		if _, err := w.tokens.Make(context.Background(), name, ids.New()); err != insights.ErrAgent {
 			t.Errorf("%q: %v", name, err)
 		}
+	}
+}
+
+// Like everything that receives anything, it isn't there while collecting is off: no token is read
+// and no address counted. A token couldn't be revoked then either, as the admin pages are gone too.
+func TestNotThereWhileCollectingIsOff(t *testing.T) {
+	w := newWorld(t, source{}, nil)
+	on := false
+	h := site.New(site.Options{Games: fstest.MapFS{}, Members: []site.Pages{w.api}, Collecting: func(context.Context) bool { return on }})
+	call := func(path string) int {
+		r := httptest.NewRequest("GET", "https://gameshed.fun"+path, nil)
+		r.Header.Set("Authorization", "Bearer "+w.token)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		return rec.Code
+	}
+	for _, path := range paths {
+		if code := call(path); code != 404 {
+			t.Errorf("%s: %d", path, code)
+		}
+	}
+	if len(w.store.Calls()) != 0 {
+		t.Errorf("recorded %d", len(w.store.Calls()))
+	}
+	on = true
+	if code := call(paths[0]); code != 200 {
+		t.Errorf("with collecting on: %d", code)
 	}
 }
