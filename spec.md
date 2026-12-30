@@ -73,6 +73,8 @@ A folder with `index.html`, and optionally `shed.svg` and `game.json`:
 { "description": "Eat balloons, stay up.", "released": true, "players": { "min": 1, "max": 2 } }
 ```
 
+`keep_hours` in `players` is how long a game with friends waits for somebody to come back: 1 unless it says otherwise, and at most 168.
+
 With no `game.json`, a game is single-player and **not released**: only groups given access can see it (§6).
 
 ### The shared script
@@ -104,7 +106,8 @@ A game must work when `Shed` is missing.
 - **Passwords** are at least 15 characters, with no other rules, checked against known breached passwords.
 - **A line beside each question** says why we ask it.
 - **Nicknames** are the only name anyone else sees. A blocked-word list applies, and administrators can reset one. They needn't be unique, and we say not to use a full name. Everyone
-  chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it.
+  chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it. Signing in with Google is in
+  `specs/google-sign-in.md`.
 - **Email** goes through Postmark, and only to verify an address, reset a password or warn that an unused account will be
   deleted. Postmark's open and click tracking stay off. Its token is a setting; with none, links are written to the log on a
   developer's machine and nothing is sent anywhere else.
@@ -120,8 +123,12 @@ A parent is any adult with a verified email who says they are 18 or over and hol
 - **The parent can** rename, reset the passphrase, sign the child out everywhere, allow or stop playing with friends
   outside the family, download what we hold, and delete the account.
 - **The child is told** what their parent can see and do.
-- **At 13** nothing changes by itself. The parent can hand the account over by adding the young person's email.
+- **At 13** nothing changes by itself. The parent can hand the account over by giving the young person's email. They choose a password,
+  stay in the family with no powers over anybody, and nobody looks after them any more.
 - **Deleting the parent's account** deletes their children's accounts too, after saying so.
+
+**Everything held is deleted on time** (`specs/deletion.md`), whether or not collecting is on. **Owners are emailed** when a way of
+signing in to their account is added or removed.
 
 A child's account has no email address anywhere, not even a made-up one. The details are in `specs/families.md`.
 
@@ -199,7 +206,13 @@ everyone, groups included, for when something is badly wrong.
 feature *inside* a game that has already been sent to the browser is only hidden: someone determined could turn it on.
 Anything worth paying for must be a whole game, a separate file or something the server does.
 
-**Caching.** Only games open to visitors may be cached publicly.
+**Caching.** Only games open to visitors may be cached publicly. The shed itself never is once people can sign in, as its shelf
+depends on who is looking.
+
+**If the database fails,** the last known rules hold, a stop included. With none known, released games are open and nothing else
+is. A change reaches visitors within about a minute and a half.
+
+**Children can't join staff groups:** a parent hasn't agreed to unfinished games.
 
 ## 7. Usage
 
@@ -246,8 +259,7 @@ The shelf must therefore work for any number of games, in any order, with the sl
 
 ## 10. Playing together
 
-The room service in `roomservice/SPEC.md` is renamed the **multiplayer service** and moves to `multiplayer/`. Its design
-stands, with these changes:
+The **multiplayer service** has its own spec, `multiplayer/SPEC.md`, with the messages byte by byte. These rules shape it:
 
 - **Signed-in players only.** The web server records each room, so it knows who made it before issuing a ticket.
 - **The Online Safety Act probably applies** once this opens. Its risk assessments are done first (GS36).

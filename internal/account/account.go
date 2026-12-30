@@ -47,6 +47,9 @@ var (
 	// ErrSignedOut is a missing, unknown or expired session.
 	ErrSignedOut = code.New("account.signed_out")
 
+	// ErrLastAdmin is stopping or deleting the only account that can give out roles.
+	ErrLastAdmin = code.New("account.last_admin")
+
 	ErrTaken    = code.New("account.taken")
 	ErrNotFound = code.New("account.not_found")
 )
@@ -62,6 +65,8 @@ const (
 	MailConfirm = "confirm_address"
 	MailAlready = "already_joined"
 	MailReset   = "reset_password"
+	// MailUsesGoogle answers a forgotten password for an account that hasn't got one.
+	MailUsesGoogle = "uses_google"
 )
 
 // Service is everything a player can do to their account.
@@ -112,6 +117,13 @@ func (s *Service) Join(ctx context.Context, email, pass, nick string) error {
 	}
 	now := s.Now()
 	m, err := s.Store.MethodByEmail(ctx, email)
+	if errors.Is(err, ErrNotFound) {
+		if g, gerr := s.Store.GoogleByEmail(ctx, email); gerr == nil {
+			return s.Mail.Send(ctx, MailAlready, email, g.AccountID, "/sign-in")
+		} else if !errors.Is(gerr, ErrNotFound) {
+			return gerr
+		}
+	}
 	switch {
 	case errors.Is(err, ErrNotFound):
 		a := Account{ID: ids.NewAt(now, rand.Reader), Nickname: nick, Active: true, LastUsedOn: day(now)}
@@ -333,7 +345,13 @@ func (s *Service) Forgot(ctx context.Context, email string) error {
 	}
 	m, err := s.Store.MethodByEmail(ctx, email)
 	if errors.Is(err, ErrNotFound) {
-		return nil
+		g, err := s.Store.GoogleByEmail(ctx, email)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		return s.Mail.Send(ctx, MailUsesGoogle, email, g.AccountID, "/sign-in")
 	} else if err != nil {
 		return err
 	}
@@ -357,6 +375,7 @@ func (s *Service) ResetPassword(ctx context.Context, link, pass string) (session
 	if a, err := s.Store.Account(ctx, m.AccountID); err != nil || !a.Active {
 		return "", errors.Join(ErrLink, err)
 	}
+	lostGoogle := false
 	err = s.Store.InTx(ctx, func(ctx context.Context) error {
 		if err := s.useLink(ctx, l); err != nil {
 			return err
@@ -366,9 +385,21 @@ func (s *Service) ResetPassword(ctx context.Context, link, pass string) (session
 				return err
 			}
 		}
+		// Somebody taking their account back shouldn't leave anybody else's Google on it.
+		if g, err := s.Store.GoogleOf(ctx, m.AccountID); err == nil && g.Email != m.Email {
+			if err := s.endGoogle(ctx, m.AccountID); err != nil {
+				return err
+			}
+			lostGoogle = true
+		} else if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
 		session, err = s.newPassword(ctx, m, hash, "password_reset")
 		return err
 	})
+	if err == nil && lostGoogle {
+		s.Notify(ctx, m.AccountID, MailGoogleDisconnected)
+	}
 	return session, err
 }
 
@@ -390,8 +421,11 @@ func (s *Service) newPassword(ctx context.Context, m Method, hash, event string)
 }
 
 // ChangePassword takes the current password as well, because a signed-in browser doesn't prove who
-// is sitting at it.
+// is sitting at it. An account with no password gets one with AddPassword.
 func (s *Service) ChangePassword(ctx context.Context, id ids.UUID, current, next string) (session string, err error) {
+	if _, err := s.Store.MethodOf(ctx, id); err != nil {
+		return "", err
+	}
 	m, err := s.prove(ctx, id, current)
 	if err != nil {
 		return "", err
@@ -419,10 +453,70 @@ func (s *Service) ChangeNickname(ctx context.Context, id ids.UUID, name string) 
 	return s.Store.SetNickname(ctx, id, name)
 }
 
+// People finds accounts, for administrators.
+func (s *Service) People(ctx context.Context, name string, limit int) ([]Person, error) {
+	return s.Store.People(ctx, strings.TrimSpace(name), limit)
+}
+
+// Named finds the account that signs in with an address, for administrators.
+func (s *Service) Named(ctx context.Context, email string) (Account, error) {
+	email, err := CleanEmail(email)
+	if err != nil {
+		return Account{}, err
+	}
+	// A confirmed password account first, then Google's.
+	m, err := s.passwordFor(ctx, email)
+	if errors.Is(err, ErrNotFound) {
+		m, err = s.Store.GoogleByEmail(ctx, email)
+	}
+	if err != nil {
+		return Account{}, err
+	}
+	return s.Store.Account(ctx, m.AccountID)
+}
+
+// Stop signs somebody out everywhere and refuses them from then on.
+func (s *Service) Stop(ctx context.Context, id ids.UUID) error {
+	return s.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Store.SetActive(ctx, id, false); err != nil {
+			return err
+		}
+		if err := s.Store.EndSessions(ctx, id); err != nil {
+			return err
+		}
+		return s.Store.Record(ctx, "stopped", &id, s.Now())
+	})
+}
+
+// Allow undoes Stop.
+func (s *Service) Allow(ctx context.Context, id ids.UUID) error {
+	return s.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := s.Store.SetActive(ctx, id, true); err != nil {
+			return err
+		}
+		return s.Store.Record(ctx, "allowed", &id, s.Now())
+	})
+}
+
+// PlainNickname is what somebody is called until they choose, or when a name had to go.
+const PlainNickname = "New player"
+
+// ResetNickname takes away an unsuitable name.
+func (s *Service) ResetNickname(ctx context.Context, id ids.UUID) error {
+	return s.Store.SetNickname(ctx, id, PlainNickname)
+}
+
 // Delete removes an account and everything personal in it, for good. Children nobody else looks
 // after go with it.
 func (s *Service) Delete(ctx context.Context, id ids.UUID, pass string) error {
-	if _, err := s.prove(ctx, id, pass); err != nil {
+	// Deleting an account also deletes the children only they look after, so that needs a password.
+	proof := s.prove
+	if n, err := s.OnlyAdult(ctx, id); err != nil {
+		return err
+	} else if n > 0 {
+		proof = s.provePassword
+	}
+	if _, err := proof(ctx, id, pass); err != nil {
 		return err
 	}
 	return s.Store.InTx(ctx, func(ctx context.Context) error {
@@ -437,10 +531,14 @@ func (s *Service) Delete(ctx context.Context, id ids.UUID, pass string) error {
 	})
 }
 
-// prove checks the password of somebody already signed in. A child has none of these powers.
+// prove checks that whoever is asking is the account's owner, not just somebody at their signed-in
+// browser. An account with a password types it. One with only Google must have signed in with
+// Google in the last GoogleFresh. A child has none of these powers.
 func (s *Service) prove(ctx context.Context, id ids.UUID, pass string) (Method, error) {
 	m, err := s.Store.MethodOf(ctx, id)
-	if err != nil {
+	if errors.Is(err, ErrNotFound) {
+		return s.fresh(ctx, id)
+	} else if err != nil {
 		return Method{}, err
 	}
 	if m.Username != "" {

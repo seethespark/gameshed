@@ -10,6 +10,7 @@ of accounts, none of it exists while `collect_data` is off.
 | `/family` | The children, adding one, and the other adult. Not for children |
 | `/family/join?link=` | Opened by the other adult |
 | `/account`, for a child | Their nickname, signing out, and what their parent can see and do |
+| `/handover?link=` | Opened by a young person taking their login over |
 
 ## Rules
 
@@ -19,7 +20,7 @@ of accounts, none of it exists while `collect_data` is off.
   want. Four of them make nearly a hundred billion combinations.
 - **They are shown once,** in the answer to the form. A parent can get new ones, which signs the child out everywhere.
 - **A parent's password** is needed to add a child, allow friends, delete a login, or invite or remove an adult, because a child
-  may be sitting at a parent's computer. Stopping friends, renaming and signing out don't need it.
+  may be sitting at a parent's computer. Somebody who signs in with Google adds a password first (`specs/google-sign-in.md`). Stopping friends, renaming and signing out don't need it.
 - **A child's login has no powers.** It can't change its nickname or words, delete itself, or open the family page.
 - **A family** has one or two adults and up to 10 children. Nobody belongs to two families.
 - **The other adult** joins with a link the first one passes on, so we never ask for somebody else's address. It works once, for
@@ -46,11 +47,42 @@ of accounts, none of it exists while `collect_data` is off.
 
 Anybody can still claim to be a parent. That risk is accepted in the privacy assessment.
 
+## Handing a login over at 13 (GS40)
+
+1. A parent gives the young person's email address, types their own password and says they are 13 or over. Somebody who
+   signs in with Google adds a password first.
+2. The address waits in `login_handover`, which is **never a way of signing in**: otherwise anybody joining with that
+   address could take the login over. A new request replaces the old one. The parent can cancel. It lasts 7 days, and the
+   row is really deleted.
+3. The address is emailed a link. If it already has an account, its owner is told that instead. The parent sees the same
+   page either way.
+4. The young person opens the link, types the username they use now, and chooses a password.
+5. The account keeps its identity and nickname. The username and secret words stop working, nobody looks after it any
+   more, its sessions end, and they are signed in. The adults who looked after them are emailed.
+
+**Afterwards** they stay in the family as **grown**: not a child, and not one of the adults. They see only whose family it
+is, and can leave. They can't add, invite or manage anybody, or own a family, and don't count towards the limit of two
+adults or keep a family going. The one who made the family can remove them, with a password. Their role in
+`player_group_membership` is `grown`.
+
+| Threat (STRIDE) | Answer |
+|---|---|
+| **Spoofing:** somebody else opens the link | It needs the username too. It works once, for 7 days, and only while whoever asked still looks after the child |
+| **Spoofing:** somebody joins with the address first | The waiting address signs nobody in. An unconfirmed account there is erased; a confirmed one stops the handover |
+| **Tampering:** a child at a parent's computer sends it to themselves | The parent's password is asked for |
+| **Repudiation** | `handover_asked` and `handed_over` in `sign_in_event`, and the adults are emailed |
+| **Information disclosure:** a parent tests whether an address has an account | Same answer and page either way. Only the address's owner is told |
+| **Denial of service:** filling somebody's inbox | 4 emails an hour to an address, and the family change limit |
+| **Elevation:** the grown one acts as an adult | Every family change refuses them. Tested |
+
+**What is left.** We can't check anybody's age. A parent could give their own second address and take the login for
+themselves, which gains nothing they didn't have. Sending takes as long as the mail does, and both cases send one email.
+
 ## Not in this item
 
-Handing a login over at 13 (GS40), the family's part in deleting unused accounts (GS39), and enforcing the friends rule
-in rooms (GS20).
+Enforcing the friends rule in rooms (GS20). Deleting unused accounts is in `specs/deletion.md`.
 
 ## Success signal
 
-Child logins made per parent, and used in the week after: `child_added` and `signed_in` in `sign_in_event`.
+Child logins made per parent, and used in the week after: `child_added` and `signed_in` in `sign_in_event`. Handovers
+finished: `handed_over` against `handover_asked`.

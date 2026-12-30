@@ -20,21 +20,33 @@ test.describe('an account', () => {
 
   let server;
   let log = '';
+  let google;
+  let bin, env;
+  const command = (what, typed) => execFileSync(path.join(bin, 'gameshed-admin'), [what], { cwd: root, env, input: typed, encoding: 'utf8' });
 
   test.beforeAll(async () => {
-    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gameshed-'));
+    bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gameshed-'));
     // The same key every time, as the database outlives one run.
-    const env = { ...process.env, APP_ENV: 'development', DATABASE_URL: url, ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), PORT: '' };
+    env = { ...process.env, APP_ENV: 'development', DATABASE_URL: url, ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), PORT: '' };
     execFileSync('go', ['build', '-o', bin, '.', './cmd/gameshed-admin'], { cwd: root });
     const admin = (...args) => execFileSync(path.join(bin, 'gameshed-admin'), args, { cwd: root, env, input: base });
     admin('migrate');
     admin('set', 'site_address');
     admin('collect', 'on');
+    // Made-up ones, so the button shows. Nothing here follows it to Google.
+    google = (id, secret) => {
+      execFileSync(path.join(bin, 'gameshed-admin'), ['set', 'google_client_id'], { cwd: root, env, input: id });
+      execFileSync(path.join(bin, 'gameshed-admin'), ['set', 'google_client_secret'], { cwd: root, env, input: secret });
+    };
+    google('e2e.apps.googleusercontent.com', 'made-up');
     server = spawn(path.join(bin, 'gameshed'), ['-addr', `localhost:${port}`], { cwd: root, env });
     server.stderr.on('data', d => { log += d; });
     await expect.poll(() => fetch(base).then(r => r.status, () => 0), { timeout: 15_000 }).toBe(200);
   });
-  test.afterAll(() => server && server.kill());
+  test.afterAll(() => {
+    if (server) server.kill();
+    if (google) google('', '');
+  });
 
   // The newest link emailed to an address. In development, emails go to the log.
   const linkTo = email => {
@@ -90,6 +102,21 @@ test.describe('an account', () => {
     await page.getByRole('button', { name: 'Delete my account' }).click();
     await expect(page.getByRole('heading', { name: 'Your account is deleted' })).toBeVisible();
     expect(problems).toEqual([]);
+  });
+
+  test('can set off to Google', async ({ page }, info) => {
+    for (const at of ['/join', '/sign-in']) {
+      await page.goto(at);
+      await expect(page.getByRole('link', { name: 'Sign in with Google' })).toBeVisible();
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `e2e${at.replace('/', '-')}-${info.project.name}.png`), fullPage: true });
+    }
+    const away = await page.request.get('/google', { maxRedirects: 0 });
+    expect(away.status()).toBe(303);
+    const to = new URL(away.headers().location);
+    expect(to.origin).toBe('https://accounts.google.com');
+    expect(to.searchParams.get('redirect_uri')).toBe(`${base}/google/callback`);
+    expect(to.searchParams.get('scope')).toBe('openid email');
+    expect(to.searchParams.get('code_challenge_method')).toBe('S256');
   });
 
   test('can look after a child', async ({ page, browser }, info) => {
@@ -151,5 +178,104 @@ test.describe('an account', () => {
     await childs.goto('/account');
     await expect(childs.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     await childs.context().close();
+  });
+
+  test('can look after the site', async ({ page, context }, info) => {
+    test.setTimeout(120_000);
+    const stamp = `${Date.now()}`.slice(-9);
+    const email = `boss-${stamp}-${info.project.name}@example.com`;
+    const shot = name => process.env.SHOTS ? page.screenshot({ path: path.join(process.env.SHOTS, `${name}-${info.project.name}.png`), fullPage: true }) : null;
+    const problems = [];
+    page.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) problems.push(m.text()); });
+    page.on('pageerror', e => problems.push(e.message));
+    // A pretend security key, plugged into the browser itself.
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+
+    await page.goto('/join');
+    await page.getByLabel('13 or over').check();
+    await page.getByLabel('Nickname').fill('Shed Keeper');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByLabel('New password').fill(password);
+    await page.getByRole('button', { name: 'Join' }).click();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await page.goto(linkTo(email));
+    await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Confirm and sign in' }).click();
+    await expect(page.getByRole('status')).toBeVisible();
+    expect((await page.goto('/admin')).status()).toBe(404);
+
+    const code = command('make-admin', email).match(/[a-z2-7]{4}(-[a-z2-7]{4}){3}/)[0];
+    await page.goto('/account');
+    await page.getByRole('link', { name: 'Look after the site' }).click();
+    await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeVisible();
+    await shot('admin-first');
+    await page.getByLabel('Recovery code').fill(code);
+    await page.getByLabel('What should we call it?').fill('Test key');
+    await page.getByRole('button', { name: 'Add it' }).click();
+    await expect(page.locator('.secret')).toHaveCount(8);
+    await page.getByRole('link', { name: "I've saved them" }).click();
+    await expect(page.getByRole('heading', { name: 'Looking after the shed' })).toBeVisible();
+    for (const name of ['Accounts', 'Roles', 'Settings', 'Changes', 'Your passkeys']) {
+      await page.getByRole('navigation').getByRole('link', { name }).click();
+      await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(wide, `${name} is too wide`).toBeLessThanOrEqual(0);
+      await shot(`admin-${name.split(' ').at(-1).toLowerCase()}`);
+    }
+
+    // A game only staff can see (GS11's measure of success).
+    const visitor = await (await context.browser().newContext({ baseURL: base })).newPage();
+    const onShelf = async p => { await p.goto('/'); return p.locator('.shelves a[href="/duckface/"]').count(); };
+    await page.getByRole('navigation').getByRole('link', { name: 'Staff groups' }).click();
+    const group = `Testers ${stamp} ${info.project.name}`;
+    await page.getByLabel('Its name').fill(group);
+    await page.getByRole('button', { name: 'Make the group' }).click();
+    const card = page.locator('section', { has: page.getByRole('heading', { name: group }) });
+    await card.getByLabel('The address somebody signs in with').fill(email);
+    await card.getByRole('button', { name: 'Add them' }).click();
+    await expect(card.getByText('Shed Keeper')).toBeVisible();
+    await shot('admin-groups');
+    await page.getByRole('navigation').getByRole('link', { name: 'Games and features' }).click();
+    const duck = page.locator('section', { has: page.getByRole('heading', { name: 'Duck Face' }) });
+    expect(await onShelf(visitor)).toBe(1);
+    await duck.getByLabel('Open', { exact: true }).uncheck();
+    await duck.getByRole('button', { name: 'Save' }).click();
+    await duck.getByText('Let somebody in').click();
+    await duck.locator('form', { hasText: group }).getByRole('button').click();
+    await duck.getByText('Let somebody in').click();
+    await shot('admin-gates');
+    expect(await onShelf(visitor)).toBe(0);
+    expect((await visitor.goto('/duckface/')).status()).toBe(404);
+    expect(await onShelf(page)).toBe(1);
+    expect((await page.goto('/duckface/')).status()).toBe(200);
+    await page.goto('/admin/gates');
+    await duck.getByLabel('Open', { exact: true }).check();
+    await duck.getByLabel('Who it is open to').selectOption('1');
+    await duck.getByRole('button', { name: 'Save' }).click();
+    await visitor.goto('/');
+    await visitor.getByRole('button', { name: 'Open the shed door' }).click();
+    await expect(visitor.getByText('Needs an account')).toBeVisible();
+    await visitor.waitForTimeout(1500);
+    if (process.env.SHOTS) await visitor.screenshot({ path: path.join(process.env.SHOTS, `locked-${info.project.name}.png`) });
+    expect((await visitor.goto('/duckface/')).status()).toBe(403);
+    await duck.getByLabel('Who it is open to').selectOption('0');
+    await duck.getByRole('button', { name: 'Save' }).click();
+    await visitor.context().close();
+
+    // Signing in again elsewhere asks for the passkey.
+    await page.goto('/account');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.goto('/sign-in');
+    await page.getByLabel('Email address or username').fill(email);
+    await page.getByLabel('Password or secret words').fill(password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('button', { name: 'Open the shed door' })).toBeVisible();
+    await page.goto('/admin/audit');
+    await shot('admin-passkey');
+    await page.getByRole('button', { name: 'Use my passkey' }).click();
+    await expect(page.getByRole('heading', { name: 'Looking after the shed' })).toBeVisible();
+    expect(problems).toEqual([]);
   });
 });

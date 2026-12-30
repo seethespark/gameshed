@@ -2,8 +2,11 @@
 package mem
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -36,12 +39,18 @@ type Store struct {
 	members     map[ids.UUID]ids.UUID // account to family
 	guardians   map[pair]account.Guardianship
 	invitations map[[32]byte]invitation
+
+	grown     map[ids.UUID]bool
+	warned    map[ids.UUID]time.Time
+	handovers map[ids.UUID]account.Handover // by child
+	roles     map[ids.UUID]bool
 }
 
 func New() *Store {
 	return &Store{accounts: map[ids.UUID]account.Account{}, methods: map[ids.UUID]account.Method{},
 		sessions: map[[32]byte]account.Session{}, links: map[[32]byte]link{},
-		families: map[ids.UUID]family{}, members: map[ids.UUID]ids.UUID{}, guardians: map[pair]account.Guardianship{}, invitations: map[[32]byte]invitation{}}
+		families: map[ids.UUID]family{}, members: map[ids.UUID]ids.UUID{}, guardians: map[pair]account.Guardianship{}, invitations: map[[32]byte]invitation{},
+		grown: map[ids.UUID]bool{}, warned: map[ids.UUID]time.Time{}, handovers: map[ids.UUID]account.Handover{}, roles: map[ids.UUID]bool{}}
 }
 
 var _ account.Store = (*Store)(nil)
@@ -62,13 +71,15 @@ func (s *Store) InTx(ctx context.Context, fn func(context.Context) error) error 
 	}
 	s.mu.Lock()
 	old := &Store{accounts: clone(s.accounts), methods: clone(s.methods), sessions: clone(s.sessions), links: clone(s.links), events: append([]Event(nil), s.events...),
-		families: clone(s.families), members: clone(s.members), guardians: clone(s.guardians), invitations: clone(s.invitations)}
+		families: clone(s.families), members: clone(s.members), guardians: clone(s.guardians), invitations: clone(s.invitations),
+		grown: clone(s.grown), warned: clone(s.warned), handovers: clone(s.handovers)}
 	s.mu.Unlock()
 	err := fn(context.WithValue(ctx, inTx{}, true))
 	if err != nil {
 		s.mu.Lock()
 		s.accounts, s.methods, s.sessions, s.links, s.events = old.accounts, old.methods, old.sessions, old.links, old.events
 		s.families, s.members, s.guardians, s.invitations = old.families, old.members, old.guardians, old.invitations
+		s.grown, s.warned, s.handovers = old.grown, old.warned, old.handovers
 		s.mu.Unlock()
 	}
 	return err
@@ -85,12 +96,66 @@ func clone[K comparable, V any](m map[K]V) map[K]V {
 func (s *Store) Create(_ context.Context, a account.Account, m account.Method) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, o := range s.methods {
-		if o.Email == m.Email && o.Username == m.Username {
-			return account.ErrTaken
-		}
+	if s.taken(m) {
+		return account.ErrTaken
 	}
 	s.accounts[a.ID], s.methods[m.ID] = a, m
+	return nil
+}
+
+// taken is what the unique indexes in Postgres refuse.
+func (s *Store) taken(m account.Method) bool {
+	for _, o := range s.methods {
+		switch {
+		case m.Subject != "" && o.Subject == m.Subject,
+			m.Username != "" && o.Username == m.Username,
+			m.Subject == "" && m.Email != "" && o.Subject == "" && o.Email == m.Email:
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) AddMethod(_ context.Context, m account.Method) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.taken(m) {
+		return account.ErrTaken
+	}
+	s.methods[m.ID] = m
+	return nil
+}
+
+func (s *Store) MethodByGoogle(_ context.Context, subject string) (account.Method, error) {
+	return s.find(func(m account.Method) bool { return subject != "" && m.Subject == subject })
+}
+func (s *Store) GoogleOf(_ context.Context, id ids.UUID) (account.Method, error) {
+	return s.find(func(m account.Method) bool { return m.Subject != "" && m.AccountID == id })
+}
+func (s *Store) GoogleByEmail(_ context.Context, email string) (newest account.Method, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	err = account.ErrNotFound
+	for _, m := range s.methods {
+		if m.Subject != "" && m.Email == email && (err != nil || bytes.Compare(m.ID[:], newest.ID[:]) > 0) {
+			newest, err = m, nil
+		}
+	}
+	return newest, err
+}
+func (s *Store) EndGoogle(_ context.Context, id ids.UUID) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for k, m := range s.methods {
+		if m.AccountID == id && m.Subject != "" {
+			delete(s.methods, k)
+			n++
+		}
+	}
+	if n == 0 {
+		return account.ErrNotFound
+	}
 	return nil
 }
 
@@ -130,9 +195,29 @@ func (s *Store) SetUsed(_ context.Context, id ids.UUID, day time.Time) error {
 	return change(s, s.accounts, id, func(a *account.Account) { a.LastUsedOn = day })
 }
 
-// SetActive is for tests: the page that does this arrives with the admin area.
-func (s *Store) SetActive(id ids.UUID, active bool) {
-	_ = change(s, s.accounts, id, func(a *account.Account) { a.Active = active })
+// SetActive doesn't know about roles, so it never refuses.
+func (s *Store) SetActive(_ context.Context, id ids.UUID, active bool) error {
+	return change(s, s.accounts, id, func(a *account.Account) { a.Active = active })
+}
+
+func (s *Store) People(_ context.Context, name string, limit int) (out []account.Person, _ error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, a := range s.accounts {
+		a.Child = s.isChild(id)
+		p, signsIn := account.Person{Account: a, JoinedAt: id.Time()}, false
+		for _, m := range s.methods {
+			if m.AccountID == id {
+				p.Username = m.Username
+				signsIn = signsIn || name != "" && (strings.EqualFold(m.Email, name) || strings.EqualFold(m.Username, name))
+			}
+		}
+		if signsIn || strings.Contains(strings.ToLower(a.Nickname), strings.ToLower(name)) {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b account.Person) int { return bytes.Compare(b.ID[:], a.ID[:]) })
+	return out[:min(limit, len(out))], nil
 }
 
 func (s *Store) Erase(ctx context.Context, id ids.UUID, _ time.Time) error {
@@ -153,6 +238,13 @@ func (s *Store) Erase(ctx context.Context, id ids.UUID, _ time.Time) error {
 		}
 	}
 	delete(s.members, id)
+	delete(s.grown, id)
+	delete(s.warned, id)
+	for child, h := range s.handovers {
+		if child == id || h.By == id {
+			delete(s.handovers, child)
+		}
+	}
 	for h, i := range s.invitations {
 		if i.By == id {
 			delete(s.invitations, h)
@@ -188,16 +280,20 @@ func (s *Store) find(ok func(account.Method) bool) (account.Method, error) {
 	return account.Method{}, account.ErrNotFound
 }
 func (s *Store) MethodByEmail(_ context.Context, email string) (account.Method, error) {
-	return s.find(func(m account.Method) bool { return m.Email == email })
+	return s.find(func(m account.Method) bool { return m.Subject == "" && m.Email == email })
 }
 func (s *Store) MethodByUsername(_ context.Context, name string) (account.Method, error) {
 	return s.find(func(m account.Method) bool { return m.Username == name })
 }
 func (s *Store) MethodOf(_ context.Context, id ids.UUID) (account.Method, error) {
-	return s.find(func(m account.Method) bool { return m.AccountID == id })
+	return s.find(func(m account.Method) bool { return m.Subject == "" && m.AccountID == id })
 }
 func (s *Store) Method(_ context.Context, id ids.UUID) (account.Method, error) {
-	return get(s, s.methods, id)
+	m, err := get(s, s.methods, id)
+	if err == nil && m.Subject != "" {
+		return account.Method{}, account.ErrNotFound
+	}
+	return m, err
 }
 func (s *Store) SetSecret(_ context.Context, id ids.UUID, hash string) error {
 	return change(s, s.methods, id, func(m *account.Method) { m.SecretHash = hash })
@@ -288,6 +384,11 @@ func (s *Store) Tidy(_ context.Context, now time.Time) error {
 	for h, l := range s.links {
 		if now.Sub(l.ExpiresAt) > account.KeepLinks {
 			delete(s.links, h)
+		}
+	}
+	for child, h := range s.handovers {
+		if !now.Before(h.ExpiresAt) {
+			delete(s.handovers, child)
 		}
 	}
 	for h, i := range s.invitations {

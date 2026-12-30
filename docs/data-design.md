@@ -1,6 +1,7 @@
 # Game Shed: data design
 
 **Status:** approved by Nick, 29 December 2026. Later changes need a person's approval before their migration (`standards.md` §3).
+The changes of migration 0007 (GS39, GS40), marked below, have not had it yet.
 
 PostgreSQL 18. Conventions are the standard's: UUIDv7 keys named after their table, `created_at` and `deleted_at` on every
 table, `updated_at` set by trigger, a shadow log unless marked exempt, a comment on every column, and logical deletes that
@@ -41,15 +42,17 @@ columns, and hold a deleted row to none of them. Email (among `password` rows), 
 unique among live rows.
 
 **`session`**: `token_hash` (key, SHA-256), `account_id`, `last_seen_at`, `expires_at`, `passkey_confirmed_at` (admin
-pages need this within the last 12 hours). *Exempt from
+pages need this within the last 12 hours), `passkey_challenge` and `passkey_challenge_expires_at` (what a passkey was asked
+to sign, used once). *Exempt from
 the log* and really deleted on expiry. An ordinary durable table, not `UNLOGGED`: Postgres empties those after a crash, which
 would sign everyone out.
 
 **`sign_in_token`**: single-use links to verify an address (48 hours) or reset a password (1 hour): `token_hash` (key),
 `sign_in_method_id`, `purpose`, `expires_at`, `used_at`. *Exempt from the log.*
 
-**`passkey`**: `passkey_id`, `account_id`, `credential_id`, `public_key`, `sign_count`, `label`. **`recovery_code`**:
-`recovery_code_id`, `account_id`, `code_hash`, `used_at`.
+**`passkey`**: `passkey_id`, `account_id`, `credential_id`, `public_key`, `sign_count`, `label`,
+`is_backup_eligible`, `is_backed_up`. A deleted one keeps neither key nor credential. **`recovery_code`**:
+`recovery_code_id`, `account_id`, `code_hash`, `used_at`. *Exempt from the log*, and really deleted when replaced.
 
 **`sign_in_event`**: append-only record of sign-ins, failures, resets and sign-outs: `sign_in_event_id`, `account_id` (null
 if unknown), `kind`, `occurred_at`. No address or browser details, and never the name that was tried.
@@ -59,8 +62,9 @@ if unknown), `kind`, `occurred_at`. No address or browser details, and never the
 
 ### Roles
 
-**`permission`** (`permission_code`, `is_retired`), filled from the code at start-up. **`role`** (`role_id`, `name`,
-`is_system`). **`role_permission`** and **`account_role`** link them. A deferred trigger stops the last holder of
+**`permission`** (`permission_code`, `is_retired`), filled from the code. **`role`** (`role_id`, `name`,
+`is_system`). **`role_permission`** and **`account_role`** link them: rows are
+really deleted, and the log keeps them. Copied into the database by `gameshed-admin migrate`. A deferred trigger stops the last holder of
 `roles.assign` being removed.
 
 ### Settings and email
@@ -85,7 +89,9 @@ A child signs in with a `sign_in_method` of kind `child`.
 | `responsibility_confirmed_at` | timestamptz | When the adult said they hold parental responsibility |
 | `may_play_with_friends` | boolean | Default false. With two guardians, both rows must be true |
 
-An account is a child's when it has a live `guardianship` row as the child.
+An account is a child's when it has a live `guardianship` row as the child.:* **`login_handover`**: a child's login waiting to become the young person's own: `token_hash` (key),
+`account_id` (the child, unique), `asked_by_account_id`, `email` (*personal, direct*), `created_at`, `expires_at` (7
+days). Never a way of signing in. *Exempt from the log*, and really deleted.
 
 ### Groups and gates
 
@@ -93,14 +99,16 @@ An account is a child's when it has a live `guardianship` row as the child.
 a family, as we don't ask), `tier_id` (null, or the tier it lifts members to).
 
 **`player_group_membership`**: `player_group_membership_id`, `player_group_id`, `account_id`, `role` (`owner`,
-`member`). One live row per account and group. An account belongs to at most one family.
+`member`, and:* `grown`, somebody who took their child's login over and looks after nobody). One live
+row per account and group. An account belongs to at most one family.
 
 **`player_group_invitation`**: `player_group_invitation_id`, `player_group_id`, `invited_by_account_id`, `token_hash`, `expires_at` (7 days),
 `accepted_by_account_id`. *Exempt from the log: short-lived.*
 
 **`tier`**: `tier_id`, `name`, `position` (higher includes everything lower), `is_available`.
 
-**`gate`**: one per game and feature, filled in at start-up.
+**`gate`**: one per game and feature, added by the server when it first sees it. A game starts open only if its `game.json` says
+it is released. After that only administrators change it.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -110,10 +118,9 @@ a family, as we don't ask), `tier_id` (null, or the tier it lifts members to).
 | `minimum_tier_id` | uuid | Null: open to all, visitors included |
 | `is_stopped` | boolean | Closed to everyone, whatever else is set. Default false |
 
-**`gate_account_exception`**: `gate_account_exception_id`, `gate_id`, `account_id`, `is_allowed`. Allows or blocks one
-account.
+**`gate_account_exception`**: `gate_id` and `account_id` (key), `is_allowed`. Allows or blocks one account. A link.
 
-**`gate_group_grant`**: `gate_group_grant_id`, `gate_id`, `player_group_id`. Opens a gate to a group.
+**`gate_group_grant`**: `gate_id` and `player_group_id` (key). Opens a gate to a staff group. A link.
 
 One pure function resolves a gate, in the order in `spec.md` §6.
 
@@ -166,10 +173,15 @@ time, visits with errors, rooms started and finished. Weeks and months are worke
 ### Multiplayer
 
 **`multiplayer_room`**: `multiplayer_room_id`, `room_code` (unique among live rows), `game_id`, `created_by_account_id`,
-`seats`, `expires_at`, `finished_at`. The game itself lives in the multiplayer service, never here.
+`seats`, `expires_at` (put off by each ticket), `finished_at` (when a game was first played to its end), `ended_at` (when everybody
+had left). The game itself lives in the multiplayer service, never here.
 
-**`multiplayer_room_seat`**: `multiplayer_room_seat_id`, `multiplayer_room_id`, `account_id`. Who asked to join, and `admitted_at`,
-when the person who made the room let them in. No ticket is given before that.
+**`multiplayer_room_seat`**: `multiplayer_room_seat_id` (what others in the room are told, instead of the account),
+`multiplayer_room_id`, `account_id`, `seat` (0 is the maker's, and null until let in), `asked_at`, `admitted_at`, `refused_at`,
+`left_at`. No ticket is given before the person who made the room lets them in. A seat is never given to a second person.
+
+Neither is logged: a room changes every few minutes while it is played, and is really deleted 30 days after it ends. When an
+account is erased, its places stay with no account, so that the others can finish their game.
 
 ## What is kept, and for how long
 
@@ -184,12 +196,25 @@ when the person who made the room let them in. No ticket is given before that.
 | Unused accounts | One year after `last_used_on`, with a warning by email first. In a family, the latest of anyone's counts for all |
 | Sessions | 90 days after the last visit |
 | Used or expired links and invitations | 7 days |
+| Waiting handovers | 7 days |
+| Record of the deleting runs | Two years |
 | Record of email sent | 90 days |
 | Errors | 90 days after last seen |
 | Concerns | Two years after they are resolved |
 | Change history (shadow logs) | Two years |
 | Backups | 30 days at most |
 | Daily, weekly and monthly totals | Kept for good, so trends outlast the visits they came from: nothing personal in them |
+
+### Deleting on time
+
+**`deletion_warning`**: `account_id` (key), `sent_at`. Who has been told their unused account will go. *Exempt from the
+log*, and really deleted when they come back or go.
+
+**`tidy_run`**: `tidy_run_id`, `started_at`, `finished_at`, `counts`. How many of what each run deleted, never whose.
+*Exempt from the log*. Kept two years.
+
+**`trim_log`** runs with the owner's rights, so the site can delete log rows over two years old and no others
+(`specs/deletion.md`).
 
 ## Database roles
 

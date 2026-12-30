@@ -16,14 +16,23 @@ type Account struct {
 	Child      bool      // somebody looks after it
 }
 
-// Method is a way of signing in: an email address and password, or a child's username and passphrase.
+// Method is a way of signing in: an email address and password, a child's username and passphrase,
+// or a Google account.
 type Method struct {
 	ID         ids.UUID
 	AccountID  ids.UUID
 	Email      string // empty for a child
 	Username   string // empty for everyone else
 	VerifiedAt *time.Time
-	SecretHash string
+	SecretHash string // empty for Google
+	Subject    string // Google's own identifier, for Google alone
+}
+
+// Person is an account as an administrator sees it. Not the address: they rarely need it.
+type Person struct {
+	Account
+	Username string // a child's
+	JoinedAt time.Time
 }
 
 // Session is one signed-in browser. Only the cookie's hash is known.
@@ -63,15 +72,32 @@ type Store interface {
 	Create(ctx context.Context, a Account, m Method) error
 	Account(ctx context.Context, id ids.UUID) (Account, error)
 	SetNickname(ctx context.Context, id ids.UUID, nickname string) error
+	// SetActive lets somebody sign in, or stops them. It is ErrLastAdmin if nobody would be left to
+	// give out roles.
+	SetActive(ctx context.Context, id ids.UUID, active bool) error
+	// People finds up to limit accounts, newest first: by email address or username if name is
+	// exactly that, or by nickname if it holds name. An empty name finds everyone.
+	People(ctx context.Context, name string, limit int) ([]Person, error)
 	SetUsed(ctx context.Context, id ids.UUID, day time.Time) error
 	// Erase deletes a player and everything personal about them, in the log too. It ends their part
-	// in any family, and is refused if that would leave a child with nobody.
+	// in any family, and is refused if that would leave a child with nobody. It is ErrLastAdmin if
+	// nobody would be left to give out roles.
 	Erase(ctx context.Context, id ids.UUID, at time.Time) error
 
+	// AddMethod adds another way into an account. It is ErrTaken if the address already has a
+	// password, or the Google account is already somebody's.
+	AddMethod(ctx context.Context, m Method) error
+	// The first four find passwords and passphrases, never Google.
 	MethodByEmail(ctx context.Context, email string) (Method, error)
 	MethodByUsername(ctx context.Context, username string) (Method, error)
 	MethodOf(ctx context.Context, account ids.UUID) (Method, error)
 	Method(ctx context.Context, id ids.UUID) (Method, error)
+	MethodByGoogle(ctx context.Context, subject string) (Method, error)
+	GoogleOf(ctx context.Context, account ids.UUID) (Method, error)
+	// GoogleByEmail is the newest Google sign-in that came with this address.
+	GoogleByEmail(ctx context.Context, email string) (Method, error)
+	// EndGoogle removes Google from an account, and everything personal about it.
+	EndGoogle(ctx context.Context, account ids.UUID) error
 	// SetSecret changes a password.
 	SetSecret(ctx context.Context, method ids.UUID, hash string) error
 	SetVerified(ctx context.Context, method ids.UUID, at time.Time) error
@@ -109,6 +135,33 @@ type Store interface {
 	UseInvitation(ctx context.Context, hash [32]byte, by ids.UUID) error
 
 	Held(ctx context.Context, id ids.UUID) (Held, error)
+
+	// Deleting on time (specs/deletion.md). Unconfirmed finds password accounts made before a
+	// time whose address nobody has confirmed.
+	Unconfirmed(ctx context.Context, before time.Time, limit int) ([]ids.UUID, error)
+	// Household is the accounts kept or deleted with this one, locked if inside InTx.
+	Household(ctx context.Context, id ids.UUID) (Household, error)
+	// UnusedUnwarned and UnusedDue give one account of each household that nobody has used since
+	// lastUsed and that nobody in holds a role. Unwarned are those with somebody still to tell, and
+	// an address to tell; due are those where everybody was told by warnedBy.
+	UnusedUnwarned(ctx context.Context, lastUsed time.Time, limit int) ([]ids.UUID, error)
+	UnusedDue(ctx context.Context, lastUsed, warnedBy time.Time, limit int) ([]ids.UUID, error)
+	// Warn notes that somebody was told. The first time stands.
+	Warn(ctx context.Context, id ids.UUID, at time.Time) error
+	// ForgetWarnings drops those sent before somebody in the household last came: they are stale.
+	ForgetWarnings(ctx context.Context) error
+
+	// AddHandover replaces any other for that child.
+	AddHandover(ctx context.Context, h Handover) error
+	// Handover and HandoverOf find one that is live at the given time.
+	Handover(ctx context.Context, hash [32]byte, now time.Time) (Handover, error)
+	HandoverOf(ctx context.Context, child ids.UUID, now time.Time) (Handover, error)
+	// EndHandover really deletes it, and is ErrNotFound if there wasn't one.
+	EndHandover(ctx context.Context, child ids.UUID) error
+	// EndChild removes a child's username and words, and everything personal about them.
+	EndChild(ctx context.Context, account ids.UUID) error
+	// SetGrown marks a member as somebody who grew up here and now has their own login.
+	SetGrown(ctx context.Context, family, account ids.UUID) error
 
 	// Record notes what happened, and to whom if anyone.
 	Record(ctx context.Context, kind string, account *ids.UUID, at time.Time) error

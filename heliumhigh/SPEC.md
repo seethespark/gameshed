@@ -51,7 +51,7 @@ Design rules, in priority order. When two conflict, the higher one wins.
 | Ice | Pale blue, frosty | Removes 50 heat and stops heat building for 4 seconds |
 | Lead | Dark grey, with a weight | Drops you and removes helium. Bad when low, a lifesaver when cooking |
 
-**Birds.** Gulls fly level from about 150 m. Hawks arrive from about 500 m: a marker warns you, then they swoop at the height you were at. A hit knocks you down, drains helium and gives a moment of invulnerability. A close dodge earns 15 points.
+**Birds.** Gulls fly level from about 150 m. Hawks arrive from about 500 m: a marker warns you, then they swoop at the height you were at. A hit knocks you down, drains helium and gives a moment of invulnerability. A close dodge earns 15 points. Wind and weather are in §9.
 
 **Heat** builds in the top zone, faster the higher you are, and cools slowly outside it. At 100, Puff bursts, whizzes about and falls.
 
@@ -80,14 +80,14 @@ All sound is synthesised with Web Audio. Screen shake is off for people who pref
 
 One `<script>` in sections: `CONFIG`, simulation, scenery, actors and effects, audio, input, and the shell. The simulation knows nothing about drawing. It takes input and emits events, so it can be tested without a browser. It runs on a fixed timestep, so feel does not depend on frame rate.
 
-All tunable numbers live in `CONFIG` at the top.
+All tunable numbers live in `CONFIG` at the top. `test/flybot.js` proves the balance; CI runs it with `--quick`, and in full when this folder changes.
 
 ## 7. Later iterations
 
 1. **World tour:** landmarks in order as stages, each with its own sky, bonus and hazard.
-2. **Wind:** visible gusts and thermals to ride.
-3. **Daily run:** a shared seed, so everyone flies the same course.
-4. **More hazards:** storm clouds, kites, passing planes.
+2. **Thermals:** rising air to ride. Gusts are built (§9).
+3. **Daily run:** built (§10).
+4. **More hazards:** passing planes. Storm clouds and kites are built (§9).
 5. **Missions and hats:** small goals ("three near misses in one run") that unlock looks, not power.
 6. **Music** that thickens with chain and heat.
 7. **Gamepad support.**
@@ -99,9 +99,9 @@ Four creatures. Each flies differently and none is simply better.
 | Flyer | What differs | Good | Bad |
 |---|---|---|---|
 | Puff the pufferfish (default) | Nothing: the numbers in `PLAYER` | Steady all-rounder | No special trick |
-| Bramble the hedgehog | Smaller, stronger thrust, prickles widen the bird hit, leaks 5% faster | Small and nimble | Prickles catch passing birds |
+| Bramble the hedgehog | Smaller, stronger thrust, prickles widen the bird hit, leaks 7.5% faster | Small and nimble | Prickles catch passing birds |
 | Clover the cow | Bigger, weaker sideways thrust, leaks 10% slower, wider burp blast | Floats well, mighty burps | Big and slow to steer |
-| Mallow the jellyfish | Weak sideways thrust and little drag, one bird hit per run shrugged off | Shrugs off one bird | Drifts and turns slowly |
+| Mallow the jellyfish | Weak sideways thrust and little drag, one knock per run shrugged off | Shrugs off one knock | Drifts and turns slowly |
 
 The numbers are in `CONFIG.CHARACTERS`. A flyer's `tune` replaces entries in `PLAYER`, plus `LEAK_SCALE`,
 `HEAT_SCALE` and `KNOCKS`. The flyer, its numbers and its remaining knocks are all held on the player object,
@@ -117,7 +117,64 @@ remembered.
 hot, chomping, burping, crashed and popped. Mallow's bubble shows that its knock is still to come.
 
 **Balance.** `node test/flybot.js` flies every flyer with bots of three skills, in a wide view (1280) and the
-narrowest (720). Each median score must be within 15% of the puffer's. It also checks that the puffer's runs
+narrowest (720). Each median score must be within 10% of the puffer's over 600 runs. `--quick`, which CI runs, has too few runs to measure that finely and allows 20%. It also checks that the puffer's runs
 match `test/puffer-baseline.json`, recorded from the game before there were flyers. A change that is meant to
 alter how the puffer plays, such as a new hazard, records that file again with
 `node test/flybot.js --record index.html`. A bot is not a person: the balance should also be tried by hand.
+
+## 9. Wind and weather
+
+One thing happens in the sky at a time: a gust, a storm cloud or a kite. None comes in the first 500 m.
+Gusts arrive from 600 m, storm clouds from 900 m and kites from 1300 m, so each is met alone the first time.
+
+**Gusts** are bands of wind at one height. Streaks and arrows show which way they blow, and arrows at the
+right edge announce them before they arrive. Inside one you are pushed gently along or back.
+
+| Gust | Effect | Why ride it, or not |
+|---|---|---|
+| Tailwind | The world moves faster and helium leaks much more slowly | Free distance, and you sink less |
+| Headwind | The world moves slower | More time to line up a balloon, but fewer metres |
+
+**Storm cloud.** Safe to touch. It drifts in, stops over you, and marks the air beneath it while it charges.
+Then lightning strikes straight down that column. Move to one side, or be above the cloud.
+
+**Kite.** A loose kite with a dangling string, tall and thin. A marker shows its height before it appears.
+Go over it or under it. A burp does not move it.
+
+A strike or a tangle is a knock like a bird's: you drop and lose some helium, and Mallow's bubble takes it.
+
+**Always a way through.** While a cloud or kite is due, no new birds set off, and it waits for the sky to
+clear. So there is never more than one danger in the way. `test/flybot.js` checks this over many runs, and
+checks that each cloud and kite can be avoided by every flyer, from any height and helium, at both widths.
+
+## 10. Today's sky
+
+One sky a day, the same for everyone, so friends can compare. It sits quietly beside the ordinary game on the
+start screen. As many goes as you like. The ordinary game is unchanged.
+
+**The day** is the date in the UK (`Europe/London`), whatever the device's time zone. It seeds every random
+choice. A run keeps the sky it started with, even past midnight.
+
+**What is the same.** Balloons, gulls, gusts, clouds and kites are placed by distance flown, not by time, so
+at any distance each is in the same place whoever is flying, and on any screen. Hawks set off at the same
+distance. What answers to you still does: a hawk aims at you, a storm cloud stops over you, and a burp
+blasts a gull away.
+
+**To make that true**
+- The view is always 720 wide. A wider screen has bars at the sides.
+- The simulation runs in fixed steps of 1/60 s, so frame rate does not matter.
+- Nothing is added or changed to suit the player: no rescue balloon, and no extra ice when hot.
+- Gulls are not held back by balloons or by a limit on how many are about.
+- Birds are kept off the stretches where a cloud or kite is due, so there is still one danger at a time.
+
+**The best today** is one number, whichever flyer, kept only on the device (`heliumhigh.today`). A best from
+an earlier day is deleted when the page next opens. "Copy result" puts one line of text on the clipboard. It
+has no link, and nothing is sent anywhere. The button is left out where the browser has no clipboard.
+
+**Deliberately absent:** streaks, countdowns, calendars, reminders, past days, and anything that makes a
+missed day matter. Children play here.
+
+**Proved by** `test/flybot.js`: the sky is flown by every flyer, at both ends of the screen and at several
+frame rates, and everything that appears must match.
+
+A new version of the game may change the day's sky, so two friends should both have reloaded the page.

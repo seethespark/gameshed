@@ -1,0 +1,9 @@
+{{define "content"}}
+<p>{{.Body}}</p>
+<form method="post" action="/google/link">
+<label for="password">{{t "members.password"}}</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>
+<button>{{t "members.google-link.go"}}</button>
+</form>
+<p class="also"><a href="/forgot">{{t "members.sign-in.forgot"}}</a></p>
+{{end}}

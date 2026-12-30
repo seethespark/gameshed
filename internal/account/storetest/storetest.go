@@ -15,7 +15,8 @@ import (
 func Run(t *testing.T, open func(t *testing.T) account.Store) {
 	for name, f := range map[string]func(*testing.T, account.Store){
 		"accounts": accounts, "sessions": sessions, "links": links, "erase": erase, "transactions": transactions,
-		"families": families, "invitations": invitations, "held": held,
+		"families": families, "invitations": invitations, "held": held, "google": google,
+		"tidying": tidying, "handovers": handovers,
 	} {
 		t.Run(name, func(t *testing.T) { f(t, open(t)) })
 	}
@@ -77,6 +78,19 @@ func accounts(t *testing.T, s account.Store) {
 	}
 	if b2, _ := s.Account(ctx, b.ID); b2.Nickname != "Moth" {
 		t.Error("a change reached another account")
+	}
+	ok(t, "SetActive", s.SetActive(ctx, a.ID, false))
+	if a2, _ := s.Account(ctx, a.ID); a2.Active {
+		t.Error("SetActive didn't stop them")
+	}
+	is(t, "SetActive for nobody", s.SetActive(ctx, ids.New(), true), account.ErrNotFound)
+	for name, want := range map[string]int{"": 2, "A@Example.com": 1, "example.com": 0, "bA": 1, "moth": 1, "%": 0} {
+		if got, err := s.People(ctx, name, 10); err != nil || len(got) != want {
+			t.Errorf("People(%q) = %+v, %v, want %d", name, got, err, want)
+		}
+	}
+	if got, _ := s.People(ctx, "", 1); len(got) != 1 || got[0].JoinedAt.IsZero() || got[0].Child {
+		t.Errorf("one of them = %+v", got)
 	}
 	nobody := ids.New()
 	_, err = s.Account(ctx, nobody)

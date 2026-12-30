@@ -22,18 +22,26 @@ func New(pool *pgxpool.Pool) *Store { return &Store{pool: pool} }
 var _ account.Store = (*Store)(nil)
 
 func (s *Store) InTx(ctx context.Context, fn func(context.Context) error) error {
-	return db.Run(ctx, s.pool, func(ctx context.Context, _ pgx.Tx) error { return fn(ctx) })
+	return lastAdmin(db.Run(ctx, s.pool, func(ctx context.Context, _ pgx.Tx) error { return fn(ctx) }))
 }
 
 // exec runs one change, and is ErrNotFound if it had to touch a row and didn't.
 func (s *Store) exec(ctx context.Context, must bool, q string, args ...any) error {
-	return db.Run(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+	return lastAdmin(db.Run(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, q, args...)
 		if err == nil && must && tag.RowsAffected() == 0 {
 			return account.ErrNotFound
 		}
 		return err
-	})
+	}))
+}
+
+// lastAdmin words the database's refusal, which comes when the transaction ends.
+func lastAdmin(err error) error {
+	if db.Constraint(err) == "role_last_holder_ck" {
+		return account.ErrLastAdmin
+	}
+	return err
 }
 
 func found(err error) error {
@@ -49,15 +57,52 @@ func (s *Store) Create(ctx context.Context, a account.Account, m account.Method)
 			VALUES ($1, $2, (SELECT tier_id FROM tier WHERE name = 'free'), $3, $4)`, a.ID, a.Nickname, a.Active, a.LastUsedOn); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO sign_in_method (sign_in_method_id, account_id, kind, email, username, email_verified_at, secret_hash)
-			VALUES ($1, $2, CASE WHEN $4 = '' THEN 'password' ELSE 'child' END, nullif($3, ''), nullif($4, ''), $5, $6)`,
-			m.ID, m.AccountID, m.Email, m.Username, m.VerifiedAt, m.SecretHash)
-		return err
+		return insert(ctx, tx, m)
 	})
-	if c := db.Constraint(err); c == "sign_in_method_email_uq" || c == "sign_in_method_username_uq" {
+	return taken(err)
+}
+
+func insert(ctx context.Context, tx pgx.Tx, m account.Method) error {
+	_, err := tx.Exec(ctx, `INSERT INTO sign_in_method (sign_in_method_id, account_id, kind, email, username, email_verified_at, secret_hash, google_subject)
+		VALUES ($1, $2, CASE WHEN $7 <> '' THEN 'google' WHEN $4 <> '' THEN 'child' ELSE 'password' END,
+		        nullif($3, ''), nullif($4, ''), $5, nullif($6, ''), nullif($7, ''))`,
+		m.ID, m.AccountID, m.Email, m.Username, m.VerifiedAt, m.SecretHash, m.Subject)
+	return err
+}
+
+// taken turns a broken unique index into ErrTaken.
+func taken(err error) error {
+	switch db.Constraint(err) {
+	case "sign_in_method_email_uq", "sign_in_method_username_uq", "sign_in_method_google_subject_uq":
 		return account.ErrTaken
 	}
 	return err
+}
+
+func (s *Store) AddMethod(ctx context.Context, m account.Method) error {
+	return taken(db.Run(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error { return insert(ctx, tx, m) }))
+}
+
+const google = `SELECT sign_in_method_id, account_id, email, email_verified_at, google_subject
+	FROM sign_in_method WHERE kind = 'google' AND deleted_at IS NULL AND `
+
+func (s *Store) google(ctx context.Context, where string, arg any) (m account.Method, err error) {
+	err = db.Q(ctx, s.pool).QueryRow(ctx, google+where+` ORDER BY sign_in_method_id DESC LIMIT 1`, arg).Scan(&m.ID, &m.AccountID, &m.Email, &m.VerifiedAt, &m.Subject)
+	return m, found(err)
+}
+
+func (s *Store) MethodByGoogle(ctx context.Context, subject string) (account.Method, error) {
+	return s.google(ctx, `google_subject = $1`, subject)
+}
+func (s *Store) GoogleOf(ctx context.Context, id ids.UUID) (account.Method, error) {
+	return s.google(ctx, `account_id = $1`, id)
+}
+func (s *Store) GoogleByEmail(ctx context.Context, email string) (account.Method, error) {
+	return s.google(ctx, `email = $1`, email)
+}
+func (s *Store) EndGoogle(ctx context.Context, id ids.UUID) error {
+	return s.exec(ctx, true, `UPDATE sign_in_method SET email = NULL, email_verified_at = NULL, google_subject = NULL, deleted_at = now()
+		WHERE account_id = $1 AND kind = 'google' AND deleted_at IS NULL`, id)
 }
 
 func (s *Store) Account(ctx context.Context, id ids.UUID) (a account.Account, err error) {
@@ -71,12 +116,29 @@ func (s *Store) SetNickname(ctx context.Context, id ids.UUID, n string) error {
 	return s.exec(ctx, true, `UPDATE account SET nickname = $2 WHERE account_id = $1 AND deleted_at IS NULL`, id, n)
 }
 
+func (s *Store) SetActive(ctx context.Context, id ids.UUID, active bool) error {
+	return s.exec(ctx, true, `UPDATE account SET is_active = $2 WHERE account_id = $1 AND deleted_at IS NULL`, id, active)
+}
+
+func (s *Store) People(ctx context.Context, name string, limit int) ([]account.Person, error) {
+	rows, _ := db.Q(ctx, s.pool).Query(ctx, `SELECT a.account_id, a.nickname, a.is_active, a.last_used_on, a.created_at,
+		       EXISTS (SELECT 1 FROM guardianship AS g WHERE g.child_account_id = a.account_id AND g.deleted_at IS NULL),
+		       coalesce((SELECT max(m.username) FROM sign_in_method AS m WHERE m.account_id = a.account_id AND m.deleted_at IS NULL), '')
+		  FROM account AS a
+		 WHERE a.deleted_at IS NULL AND (strpos(lower(a.nickname), lower($1)) > 0 OR EXISTS
+		       (SELECT 1 FROM sign_in_method AS m WHERE m.account_id = a.account_id AND m.deleted_at IS NULL AND lower($1) IN (m.email, m.username)))
+		 ORDER BY a.account_id DESC LIMIT $2`, name, limit)
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (p account.Person, err error) {
+		return p, r.Scan(&p.ID, &p.Nickname, &p.Active, &p.LastUsedOn, &p.JoinedAt, &p.Child, &p.Username)
+	})
+}
+
 func (s *Store) SetUsed(ctx context.Context, id ids.UUID, day time.Time) error {
 	return s.exec(ctx, true, `UPDATE account SET last_used_on = $2 WHERE account_id = $1 AND deleted_at IS NULL`, id, day)
 }
 
 func (s *Store) Erase(ctx context.Context, id ids.UUID, at time.Time) error {
-	return db.Run(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+	return lastAdmin(db.Run(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		if err := s.exec(ctx, true, `UPDATE account SET nickname = '-', is_active = false, deleted_at = $2 WHERE account_id = $1 AND deleted_at IS NULL`, id, at); err != nil {
 			return err
 		}
@@ -88,6 +150,14 @@ func (s *Store) Erase(ctx context.Context, id ids.UUID, at time.Time) error {
 			`UPDATE guardianship SET deleted_at = now() WHERE (guardian_account_id = $1 OR child_account_id = $1) AND deleted_at IS NULL`,
 			`UPDATE player_group_membership SET deleted_at = now() WHERE account_id = $1 AND deleted_at IS NULL`,
 			`DELETE FROM player_group_invitation WHERE invited_by_account_id = $1 AND accepted_by_account_id IS NULL`,
+			`DELETE FROM account_role WHERE account_id = $1`,
+			`UPDATE passkey SET deleted_at = now(), credential_id = NULL, public_key = NULL WHERE account_id = $1 AND deleted_at IS NULL`,
+			`DELETE FROM recovery_code WHERE account_id = $1`,
+			`DELETE FROM gate_account_exception WHERE account_id = $1`,
+			`DELETE FROM deletion_warning WHERE account_id = $1`,
+			`DELETE FROM login_handover WHERE account_id = $1 OR asked_by_account_id = $1`,
+			`UPDATE multiplayer_room_seat SET account_id = NULL, left_at = coalesce(left_at, now()) WHERE account_id = $1`,
+			`UPDATE multiplayer_room SET created_by_account_id = NULL WHERE created_by_account_id = $1`,
 			`SELECT scrub_account_log($1)`,
 		} {
 			if _, err := tx.Exec(ctx, q, id); err != nil {
@@ -95,7 +165,7 @@ func (s *Store) Erase(ctx context.Context, id ids.UUID, at time.Time) error {
 			}
 		}
 		return nil
-	})
+	}))
 }
 
 const method = `SELECT sign_in_method_id, account_id, coalesce(email, ''), coalesce(username, ''), email_verified_at, secret_hash

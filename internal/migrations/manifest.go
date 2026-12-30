@@ -4,22 +4,44 @@ import "gameshed/internal/db"
 
 // Tables lists every table, which decides what each database role may do with it. A test holds
 // it to the database, so a new table can't be forgotten.
+// A new table must also say how long its rows are kept (specs/deletion.md): Gone or Kept.
 var Tables = []db.Table{
-	{Name: "schema_version", Class: db.Internal},
-	{Name: "setting", Class: db.Reference, Secrets: []string{"value_encrypted"}},
-	{Name: "tier", Class: db.Reference},
-	{Name: "account", Class: db.Entity},
-	{Name: "sign_in_method", Class: db.Entity, Secrets: []string{"secret_hash", "google_subject"}},
-	{Name: "session", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
-	{Name: "sign_in_token", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
-	{Name: "sign_in_event", Class: db.Record},
-	{Name: "attempt_count", Class: db.Ephemeral},
-	{Name: "email_sent", Class: db.Record},
-	{Name: "guardianship", Class: db.Entity},
-	{Name: "player_group", Class: db.Entity},
-	{Name: "player_group_membership", Class: db.Entity},
-	{Name: "player_group_invitation", Class: db.Ephemeral, Secrets: []string{"token_hash"}},
+	{Name: "schema_version", Class: db.Internal, Kept: nothingPersonal},
+	{Name: "setting", Class: db.Reference, Secrets: []string{"value_encrypted"}, Kept: nothingPersonal},
+	{Name: "tier", Class: db.Reference, Kept: nothingPersonal},
+	{Name: "account", Class: db.Entity, Kept: "the job's account rules: never confirmed, and unused"},
+	{Name: "sign_in_method", Class: db.Entity, Secrets: []string{"secret_hash", "google_subject"}, Kept: withAccount},
+	{Name: "session", Class: db.Ephemeral, Secrets: []string{"token_hash", "passkey_challenge"}, Gone: "expires_at <= $1::timestamptz"},
+	{Name: "sign_in_token", Class: db.Ephemeral, Secrets: []string{"token_hash"},
+		Gone: "expires_at < $1::timestamptz - interval '7 days' OR used_at < $1::timestamptz - interval '7 days'"},
+	{Name: "sign_in_event", Class: db.Record, Gone: "occurred_at < $1::timestamptz - interval '90 days'"},
+	{Name: "attempt_count", Class: db.Ephemeral, Gone: "window_ends_at <= $1::timestamptz"},
+	{Name: "email_sent", Class: db.Record, Gone: "sent_at < $1::timestamptz - interval '90 days'"},
+	{Name: "guardianship", Class: db.Entity, Kept: withAccount},
+	{Name: "player_group", Class: db.Entity, Kept: "a family ends with its adults. A staff group's name is an administrator's word"},
+	{Name: "player_group_membership", Class: db.Entity, Kept: withAccount},
+	{Name: "permission", Class: db.Reference, Kept: nothingPersonal},
+	{Name: "role", Class: db.Entity, Kept: nothingPersonal},
+	{Name: "role_permission", Class: db.Link, Kept: nothingPersonal},
+	{Name: "account_role", Class: db.Link, Kept: withAccount},
+	{Name: "passkey", Class: db.Entity, Secrets: []string{"credential_id", "public_key"}, Kept: withAccount},
+	{Name: "recovery_code", Class: db.Ephemeral, Secrets: []string{"code_hash"}, Kept: withAccount},
+	{Name: "game", Class: db.Entity, Kept: nothingPersonal},
+	{Name: "gate", Class: db.Entity, Kept: nothingPersonal},
+	{Name: "gate_account_exception", Class: db.Link, Kept: withAccount},
+	{Name: "gate_group_grant", Class: db.Link, Kept: nothingPersonal},
+	{Name: "player_group_invitation", Class: db.Ephemeral, Secrets: []string{"token_hash"}, Gone: "expires_at < $1::timestamptz - interval '7 days'"},
+	{Name: "deletion_warning", Class: db.Ephemeral, Kept: withAccount},
+	{Name: "login_handover", Class: db.Ephemeral, Secrets: []string{"token_hash", "email"}, Gone: "expires_at <= $1::timestamptz"},
+	{Name: "multiplayer_room", Class: db.Ephemeral, Gone: "least(ended_at, expires_at) < $1::timestamptz - interval '30 days'"},
+	{Name: "multiplayer_room_seat", Class: db.Ephemeral, Kept: "goes with its room"},
+	{Name: "tidy_run", Class: db.Record, Gone: "started_at < $1::timestamptz - interval '2 years'"},
 }
 
+const (
+	nothingPersonal = "nothing about a person"
+	withAccount     = "goes, or is scrubbed, when the account is erased"
+)
+
 // Functions are the ones the site's own role may call. Every other is for the owner alone.
-var Functions = []string{"scrub_account_log(uuid)"}
+var Functions = []string{"scrub_account_log(uuid)", "trim_log(text, integer)"}

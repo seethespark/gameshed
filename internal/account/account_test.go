@@ -44,14 +44,20 @@ func (p post) last(t *testing.T) (mail, string) {
 type world struct {
 	*account.Service
 	t     *testing.T
-	store *mem.Store
+	store account.Store
+	hold  func(ids.UUID) // gives an account a role
 	post  *post
 	now   time.Time
 	ctx   context.Context
 }
 
 func newWorld(t *testing.T) *world {
-	w := &world{t: t, store: mem.New(), post: &post{}, now: time.Now(), ctx: context.Background()}
+	store := mem.New()
+	return newWorldOn(t, store, store.Hold)
+}
+
+func newWorldOn(t *testing.T, store account.Store, hold func(ids.UUID)) *world {
+	w := &world{t: t, store: store, hold: hold, post: &post{}, now: time.Now(), ctx: context.Background()}
 	w.Service = account.New(w.store, w.post)
 	w.Hash, w.Now = password.HashForTests, func() time.Time { return w.now }
 	w.Check = func(_ context.Context, p string, _ ...string) error {
@@ -175,7 +181,7 @@ func TestSignInNeverSaysWhy(t *testing.T) {
 	}
 	_, err = w.SignIn(w.ctx, addr, "the wrong password here")
 	w.is("a wrong password", err, account.ErrWrong)
-	w.store.SetActive(a.ID, false)
+	w.is("SetActive", w.store.SetActive(w.ctx, a.ID, false), nil)
 	_, err = w.SignIn(w.ctx, addr, good)
 	w.is("an account that's switched off", err, account.ErrWrong)
 }
@@ -200,7 +206,7 @@ func TestSessionsLastNinetyDaysFromTheLastVisit(t *testing.T) {
 func TestSwitchingAnAccountOffEndsItsSessions(t *testing.T) {
 	w := newWorld(t)
 	a, ses := w.joined()
-	w.store.SetActive(a.ID, false)
+	w.is("SetActive", w.store.SetActive(w.ctx, a.ID, false), nil)
 	_, err := w.Who(w.ctx, ses)
 	w.is("Who", err, account.ErrSignedOut)
 }
@@ -280,7 +286,7 @@ func TestEventsAreRecorded(t *testing.T) {
 	w.SignIn(w.ctx, "nobody@example.com", good)
 	w.SignIn(w.ctx, addr, good)
 	var got []string
-	for _, e := range w.store.Events() {
+	for _, e := range w.store.(*mem.Store).Events() {
 		got = append(got, e.Kind)
 		if (e.Kind == "sign_in_failed") != (e.Account == nil) {
 			t.Errorf("%s has account %v", e.Kind, e.Account)

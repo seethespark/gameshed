@@ -10,8 +10,15 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 
 1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
-3. **Database (GS38):** choose where PostgreSQL 18 runs in production.
+3. **Database (GS38):** see [Set up the live database](#set-up-the-live-database). Say when it is done.
 4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
+5. **Deleting old records (GS41):** something must run `gameshed-admin -production tidy` once a day before accounts go live. The simplest is
+   a timer on a server of yours that can reach the database. The other ways are in `backlog.md`.
+6. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
+   `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
+   scopes. Make a Web application client with the redirect addresses `https://gameshed.fun/google/callback` and
+   `http://localhost:8080/google/callback`. Then `go run ./cmd/gameshed-admin set google_client_id`, and the same for
+   `google_client_secret`. The button appears once both are set.
 
 **On your machine,** when convenient. `intent.md` and `notes.md` are only on bear, and it is behind `main`:
 
@@ -19,6 +26,7 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 git stash push README.md tacticalcommand/SPEC.md   # old copies of changes already on GitHub
 git add intent.md notes.md && git commit -m "Add intent and notes"
 git pull --no-rebase && git push
+make .env      # this machine's environment variables, with a new key. `make db` does it too
 ```
 
 **To try and accept,** on your own machine with `make db`, `make migrate`, then `go run ./cmd/gameshed-admin collect on`. Emails go to the
@@ -26,6 +34,16 @@ server's log:
 
 - **GS6** joining, signing in, a forgotten password and deleting.
 - **GS8** a child's login at `/family`, and what the child sees.
+- **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
+- **GS39, GS40** `go run ./cmd/gameshed-admin tidy`, and handing a child's login over from `/family`.
+- **GS10, GS11** closing a game, locking it to accounts, and a staff group that can still see it.
+
+Playable on the live site now:
+
+- **GS27** Tactical Command: carrying on a saved game, and the three levels.
+- **GS34** Helium High: today's sky, the same for everyone. Compare with a friend.
+- **GS33** Helium High: wind, storm clouds and kites from 600 m. Is it still fair for a nine-year-old?
+- **GS32** Helium High: four flyers. Does one feel stronger than the others?
 
 **Small things:** delete the branch `spike/gs3-throwaway`; decide on GSB1 in `bugs.md`.
 
@@ -36,6 +54,26 @@ go run .
 ```
 
 Then open <http://localhost:8080>. To play on a phone on the same network, run `go run . -addr :8080` and open `http://<this machine's IP>:8080`.
+
+## Set up the live database
+
+On the development machine, which can reach it. `.env` is for development and `.env.production` for the live site; neither is
+committed.
+
+```sh
+mv .env .env.production    # only the first time, if .env holds the live DATABASE_URL
+make production            # makes its encryption key, then sets up the database. Run it again after every new migration
+go run ./cmd/gameshed-admin -production site-login .env.vercel
+make .env                  # a new one for development
+```
+
+If it says it may not create a role, a superuser runs `ALTER ROLE gs_owner CREATEROLE;` first.
+
+Then in Vercel, under the project's **Environment Variables**, paste the contents of `.env.vercel` for **Production only**, delete
+the file, and redeploy. Vercel signs in as `gameshed_app`, which can't change tables or the log. The database must accept
+encrypted connections from Vercel, whose addresses change.
+
+Keep a copy of `ENCRYPTION_KEY` in a password manager. `collect_data` stays off, and can't be turned on yet (GS4).
 
 ## Work on it
 
@@ -53,7 +91,7 @@ Not needed to run the site or work on a game. For accounts and everything else t
 
 | Command | Does |
 |---|---|
-| `make db` | Starts it, sets it up, and writes a `.env` for this machine. `go run .` then uses it |
+| `make db` | Starts it and sets it up. Makes a `.env` from `.env.example` if there isn't one. `go run .` then uses it |
 | `make migrate` | Applies new migrations |
 | `make test-db` | Runs every Go test against it |
 | `make db-down` | Stops it, keeping its data |
