@@ -46,7 +46,7 @@
   th, td { padding: .625rem .5rem; text-align: left; vertical-align: top; border-bottom: 1px solid #b79c78; }
   ul.menu { padding: 0; list-style: none; }
   ul.menu a { display: block; padding: 1rem; margin: 0 0 .5rem; font-weight: bold; background: #f7ecd6; border: 2px solid #b79c78; border-radius: .375rem; }
-  .wide { overflow-x: auto; }
+  .wide { position: relative; overflow-x: auto; margin: 0 0 1rem; }
   nav.choose { justify-content: start; align-items: center; gap: .75rem; margin: 0 0 .5rem; }
   nav.choose a { color: #7a2e12; background: #fffaf0; border: 2px solid #b79c78; }
   nav.choose a[aria-current] { color: #2b1710; border-color: #2b1710; }
@@ -55,6 +55,8 @@
   td { overflow-wrap: anywhere; }
   @media (min-width: 40.01rem) { th, td { font-size: .875rem; padding: .5rem .25rem; overflow-wrap: normal; } }
   @media (max-width: 40rem) {
+    .wide { overflow: hidden; }
+    table, tbody { display: block; }
     thead { position: absolute; clip-path: inset(50%); }
     tr { display: block; padding: .75rem 0; border-bottom: 2px solid #b79c78; }
     td { display: block; padding: .125rem 0; border: 0; }
