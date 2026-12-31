@@ -18,7 +18,7 @@ function load(file) {
   const html = fs.readFileSync(file, 'utf8');
   const from = html.indexOf('const CONFIG = {'), to = html.indexOf(' * Scenery:');
   if (from < 0 || to < 0) throw new Error(`${file}: cannot find the simulation`);
-  return new Function('"use strict";' + html.slice(from, html.lastIndexOf('/*', to)) + 'return { CONFIG, Sim };')();
+  return new Function('"use strict";' + html.slice(from, html.lastIndexOf('/*', to)) + 'return { CONFIG, Sim, Duet: typeof Duet === "undefined" ? null : Duet };')();
 }
 
 // mulberry32: small, seedable and good enough for a game.

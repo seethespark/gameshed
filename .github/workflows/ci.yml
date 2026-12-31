@@ -145,3 +145,6 @@ jobs:
       - name: Two in one sky
         if: steps.changed.outputs.run == 'yes'
         run: node heliumhigh/test/duelbot.js
+      - name: Two in one sky, over the pretend network
+        if: steps.changed.outputs.run == 'yes'
+        run: node heliumhigh/test/netbot.js

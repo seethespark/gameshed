@@ -77,6 +77,8 @@ test.describe('playing together', () => {
     fs.writeFileSync(path.join(dir, 'games', 'testgame', 'index.html'), GAME);
     fs.writeFileSync(path.join(dir, 'games', 'testgame', 'game.json'), '{"released": true, "description": "For tests.", "players": {"min": 1, "max": 3}}');
 
+    fs.cpSync(path.join(root, 'heliumhigh'), path.join(dir, 'games', 'heliumhigh'), { recursive: true });
+
     execFileSync('go', ['build', '-o', bin + path.sep, '.', './cmd/gameshed-admin'], { cwd: root });
     execFileSync('go', ['build', '-o', path.join(bin, 'multiplayer'), './cmd/multiplayer'], { cwd: source });
 
@@ -119,8 +121,8 @@ test.describe('playing together', () => {
   });
 
   // A made-up player in a browser of their own, signed in.
-  async function signedIn(browser, nickname) {
-    const context = await browser.newContext({ baseURL: base });
+  async function signedIn(browser, nickname, options) {
+    const context = await browser.newContext({ baseURL: base, ...options });
     const page = await context.newPage();
     const email = `${nickname.toLowerCase()}-${Date.now()}@example.com`;
     await page.goto('/join');
@@ -265,6 +267,46 @@ test.describe('playing together', () => {
       expect(text).not.toContain(code);
       expect(text).not.toMatch(/Otter|Heron/);
     }
+    await sam.context().close();
+    await bo.context().close();
+  });
+
+  test('two friends share a sky in Helium High, from an invitation', async ({ browser }, testInfo) => {
+    test.setTimeout(180_000);
+    const sam = await signedIn(browser, 'Badger');
+    const bo = await signedIn(browser, 'Curlew', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const problems = [];
+    for (const page of [sam, bo]) page.on('pageerror', e => problems.push(e.message));
+
+    await sam.goto('/heliumhigh/');
+    await sam.getByRole('button', { name: 'Play with a friend' }).click();
+    await sam.getByRole('button', { name: 'Make a game' }).click();
+    const link = await sam.getByRole('textbox', { name: 'Link to your game' }).inputValue();
+    // The invitation opens the lobby by itself.
+    await bo.goto(link);
+    await bo.getByRole('button', { name: 'Ask to join' }).click();
+    await sam.getByRole('button', { name: 'Let Curlew in' }).click();
+    for (const page of [sam, bo]) await expect(page.locator('#quit')).toBeVisible({ timeout: 20_000 });
+    await sam.waitForTimeout(1500);
+    for (const [name, page] of [['host', sam], ['guest', bo]]) await page.screenshot({ path: testInfo.outputPath(`sky-count-${name}.png`) });
+    await sam.waitForTimeout(3500);
+    for (const [name, page] of [['host', sam], ['guest', bo]]) await page.screenshot({ path: testInfo.outputPath(`sky-round-${name}.png`) });
+
+    // One goes: the sky waits, and carries on when they are back.
+    await bo.context().setOffline(true);
+    await sam.waitForTimeout(2500);
+    await sam.screenshot({ path: testInfo.outputPath('sky-away-host.png') });
+    await bo.context().setOffline(false);
+
+    // Nobody steers, so rounds end by themselves, and both hear the same end.
+    for (const page of [sam, bo]) await expect(page.locator('#duelPanel')).toBeVisible({ timeout: 120_000 });
+    const [ours, theirs] = [await sam.locator('#duelTitle').textContent(), await bo.locator('#duelTitle').textContent()];
+    for (const [name, page] of [['host', sam], ['guest', bo]]) await page.screenshot({ path: testInfo.outputPath(`sky-end-${name}.png`) });
+    expect([['You stayed up!', 'Badger stayed up!'], ['Curlew stayed up!', 'You stayed up!'], ["It's a draw!", "It's a draw!"]]).toContainEqual([ours, theirs]);
+
+    await bo.locator('#duelLeave').click();
+    await expect(sam.locator('#duelTitle')).toHaveText('Curlew has left', { timeout: 20_000 });
+    expect(problems).toEqual([]);
     await sam.context().close();
     await bo.context().close();
   });

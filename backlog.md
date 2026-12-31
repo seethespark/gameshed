@@ -155,9 +155,10 @@ Two or three players; the AI takes the rest. **Success:** a game survives the se
 Two to four, taking turns.
 
 ### GS25 Helium High together
-**Status:** in progress · **Size:** L · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet · **Branch:** `feat/gs25-helium-play`
+**Status:** built · **Size:** L · **Plan:** stage 5 · **For:** person
 
-The simulation now holds two flyers in one sky, with shoves, rounds and matches (`heliumhigh/SPEC.md` §11), and the solo game is unchanged to the last bit. Next: playing it for real, over the library.
+Built to `heliumhigh/SPEC.md` §11: flyers, today's sky, and two friends in one sky. **To check:** with a friend on two phones, press **Play with a friend**.
+Is it fun? Does a bump feel fair? Can you always tell which one is you? Does whoever made the game feel their flyer answer late?
 
 ### GS26 Duck Face and Moth to a Flame together
 **Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet
