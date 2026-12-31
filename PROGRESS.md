@@ -159,3 +159,5 @@ don't open to the public until GS4 is accepted.**
   push to every branch. Branches lose their own previews, and a pull request no longer shows Vercel's result: `scripts/vercel-build.sh` stands in for it.
 - **2026-12-31** Emails come from `gameshed@seethespark.com`, not `shed@gameshed.fun`, because of a temporary restriction in Postmark. It is the default of the
   setting `email_from`, so an environment where that was set by hand keeps what it was given. GS50 changes it back.
+- **2026-12-31** GitHub now deploys the databases and the multiplayer server on each merge, at Nick's request (GS51). This gives up the earlier rule that GitHub held no
+  key to the server. In exchange: a key of its own, secrets that only `main` or `vercel` can read, actions named by commit, and parts of secrets hidden in the public logs.

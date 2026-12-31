@@ -6,12 +6,23 @@ A collection of games, one per folder, live at [gameshed.fun](https://gameshed.f
 
 Agents keep this list up to date. Nothing here stops the building, only the going live.
 
+**Let GitHub deploy (GS51), once.** On the development machine, with `gh auth login` done:
+
+```sh
+git pull && make github-secrets
+gh workflow run deploy.yml --ref main      # and then --ref vercel
+```
+
+From then on every merge sets up the database and the multiplayer server too. Until then the Deploy action fails and says so. If it can't reach
+the database or the server, their firewalls need to let GitHub in: see [Deploying](#deploying). Then protect `main` and `vercel` under
+GitHub's Settings, Branches, as whoever can push to either can now run commands on that server.
+
 **Before anyone can have an account**
 
 1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** set up and connected on 30 December. Left to do:
-   - Run `make production` after each new migration. 0014 is the newest, and the nightly deleting needs it.
+   - Once GitHub can deploy (below), migrations apply themselves. 0014 is the newest, and the nightly deleting needs it.
    - Back it up: encrypted, and kept 30 days at most.
 4. **Postmark:** make a server for Game Shed, check that `gameshed@seethespark.com` may send, and sign the data processing agreement.
    Emails come from there until Postmark lets `gameshed.fun` send (GS50).
@@ -110,6 +121,23 @@ encrypted connections from Vercel, whose addresses change.
 
 Keep a copy of `ENCRYPTION_KEY` in a password manager. `collect_data` stays off, and can't be turned on yet (GS4).
 
+## Deploying
+
+| Merge into | Website, built by Vercel | Database and server, by GitHub (`.github/workflows/deploy.yml`) |
+|---|---|---|
+| `main` | The preview | `make preview`, then `make multiplayer-server` for the preview alone |
+| `vercel` | gameshed.fun | `make production`, then `make multiplayer-server` for the live site alone |
+
+GitHub's secrets come from this machine's `.env.preview`, `.env.production` and `.env.multiplayer`. **Run `make github-secrets` again after
+changing any of them.** `main` can't read the live site's secrets, and a pull request can read none.
+
+GitHub runs these on its own machines, whose addresses change, so the database must accept encrypted connections from anywhere as the
+role in `DATABASE_URL`, and the server must accept SSH from anywhere. If you'd rather not, run the `make` commands by hand as before.
+The website and its database change at about the same time, so a migration must leave the site before it working.
+
+**To take GitHub's access away:** delete the line ending `gameshed-github` from `/root/.ssh/authorized_keys` on the server, and change the
+databases' passwords.
+
 ## Work on it
 
 | Command | Does |
@@ -118,6 +146,7 @@ Keep a copy of `ENCRYPTION_KEY` in a password manager. `collect_data` stays off,
 | `make test` | Go tests and the game tests, a few minutes (needs Node) |
 | `make test-e2e` | Playwright, from the shed into every game. First time: `cd website/e2e && npm ci && npx playwright install chromium` |
 | `make lint` | `go vet`, `gofmt`, the links in the documents and, if installed, `gitleaks` |
+| `make github-secrets` | Gives GitHub what it needs to deploy |
 | `make generate` | Rebuilds `website/games/duckface/index.html` |
 
 ## Database
@@ -167,5 +196,5 @@ Deployments include only those two files, so a game with separate images or scri
 
 ## Deploy
 
-Work is merged to `main` by pull request. Merging `main` into the `vercel` branch puts it live.
+Work is merged to `main` by pull request. Merging `main` into the `vercel` branch puts it live. [Deploying](#deploying) says what each merge does.
 Vercel builds only those two branches (`website/vercel.json`), as the free plan limits builds a day. `make test` builds what Vercel would be sent.

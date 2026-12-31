@@ -1,0 +1,48 @@
+# Sets up what Vercel doesn't: the database and the multiplayer server, for the preview when main
+# changes and for the live site when vercel does. Vercel builds the website by itself.
+#
+# `make github-secrets` gives GitHub what this needs. The secrets belong to the environments deploy-preview and
+# deploy-production, which GitHub opens only to main and to vercel, so no pull request can read them. (Vercel
+# has environments of its own called Preview and Production.)
+name: Deploy
+
+on:
+  push:
+    branches: [main, vercel]
+  workflow_dispatch: # the Run button, for main or vercel
+
+permissions:
+  contents: read
+
+concurrency: # one at a time for each branch, and never stopped half way
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: ${{ github.ref_name == 'vercel' && 'production' || 'preview' }}
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/vercel'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: ${{ github.ref_name == 'vercel' && 'deploy-production' || 'deploy-preview' }}
+    steps:
+      # Named by commit, not by tag, as this job holds the keys and a tag can be moved.
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c # v6.1.0
+        with:
+          go-version-file: website/go.mod
+          cache: false
+      - name: Write the .env files
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+          SERVER: ${{ secrets.SERVER }}
+          SERVER_KEY: ${{ secrets.SERVER_KEY }}
+          SERVER_KNOWN_AS: ${{ secrets.SERVER_KNOWN_AS }}
+        run: scripts/deploy-files.sh "${{ github.ref_name == 'vercel' && 'production' || 'preview' }}"
+      - name: Database
+        run: make "${{ github.ref_name == 'vercel' && 'production' || 'preview' }}"
+      - name: Multiplayer server
+        run: make multiplayer-server

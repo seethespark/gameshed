@@ -116,7 +116,12 @@ if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >"$kept/lo
 	exit 1
 fi
 systemctl enable -q caddy
-systemctl reload-or-restart caddy
+# A reload closes every game's connection, so only when there is something new to read.
+if cmp -s "$kept/Caddyfile" /etc/caddy/Caddyfile && cmp -s "$kept/mine" "$mine" && systemctl is-active -q caddy; then
+	echo "$instance: Caddy has nothing new to read"
+else
+	systemctl reload-or-restart caddy
+fi
 if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
 	ufw allow 80,443/tcp >/dev/null
 fi

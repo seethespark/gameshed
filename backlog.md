@@ -120,6 +120,12 @@ this site and the multiplayer address and nobody else, so a mistake in a game ca
 
 Verify `gameshed.fun` in Postmark, then change the default of `email_from`. A child or parent should see an address that matches the site they signed up to.
 
+### GS51 GitHub deploys the databases and the multiplayer server
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
+
+`make preview` or `make production`, then `make multiplayer-server`, on each merge into `main` or `vercel`. **To check:** run `make github-secrets`, then see the
+Deploy action pass for both branches.
+
 ### GS37 The "Something's wrong" button
 **Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 

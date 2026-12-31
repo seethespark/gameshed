@@ -24,17 +24,19 @@ changing anything in this folder, or a key. It is safe to repeat.
 It tells the preview site about its service. **The live site isn't told until GS36 is signed.** Then:
 `go -C website run ./cmd/gameshed-admin -production set multiplayer_address`, and give it `wss://play.gameshed.fun/v1`.
 
+**GitHub runs it too,** on each merge: from `main` for the preview, from `vercel` for the live site (`.github/workflows/deploy.yml`, set up by
+`make github-secrets`). It has an SSH key of its own.
+
 ## It updates itself
 
 Every two minutes the server asks GitHub whether `main` or `vercel` has moved. If so it builds the service, and only if the program is
 different installs it and restarts. Players see a pause of a few seconds: their browsers reconnect by themselves. If the new
 one isn't healthy within 20 seconds, the one before is put back and that commit isn't tried again.
 
-- GitHub is asked; it never tells the server anything. So there is no token, no webhook and no open port, and no SSH key on GitHub.
-- **Whoever can merge into `vercel` can change what runs on the server.** It runs as a user that can reach nothing but its own
-  games, but protect that branch on GitHub all the same.
-- The updater, the systemd units and Caddy's settings never update themselves, as they run as root. `make multiplayer-server`
-  does that.
+- For this GitHub is asked; it never tells the server anything.
+- The updater, the systemd units and Caddy's settings run as root, and the timer never changes them. `make multiplayer-server` does, and so
+  the Deploy action does. **So whoever can push to `main` or `vercel` can run anything on this server, as root.** Protect both branches.
+- Both sites share the updater and the units, so a change to them on `main` reaches the live service before `vercel` is merged.
 
 **What was checked:** the updater against a pretend GitHub (`update_test.sh`, in CI), including a broken build and an unhealthy
 release; the whole of `make multiplayer-server` against a pretend server, with real builds from GitHub. **Not yet run on a real
