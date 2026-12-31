@@ -1,0 +1,168 @@
+[
+ {
+  "what": "front page",
+  "shown": [
+   "",
+   "1. First light",
+   "Taps 0 · star for 2",
+   "Restart",
+   "Levels",
+   "",
+   "Moth to a Flame",
+   "You can’t steer Flit. You can only work the lights.",
+   "Tap a lamp to switch it on or off.",
+   "Flit flies to the brightest light in sight.",
+   "Too long close up and Flit singes.",
+   "Lead Flit out to the moon.",
+   "Play"
+  ],
+  "things": [
+   [
+    "Lamp 1, off",
+    "790.42px",
+    "266.62px",
+    "91.56px"
+   ]
+  ],
+  "saved": "{\"open\":1,\"stars\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"last\":0}"
+ },
+ {
+  "what": "level 1",
+  "shown": [
+   "",
+   "1. First light",
+   "Taps 0 · star for 2",
+   "Restart",
+   "Levels",
+   ""
+  ],
+  "things": [
+   [
+    "Lamp 1, off",
+    "790.42px",
+    "266.62px",
+    "91.56px"
+   ]
+  ],
+  "saved": "{\"open\":1,\"stars\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"last\":0}"
+ },
+ {
+  "what": "level 1 on",
+  "shown": [
+   "",
+   "1. First light",
+   "Taps 1 · star for 2",
+   "Restart",
+   "Levels",
+   ""
+  ],
+  "things": [
+   [
+    "Lamp 1, on",
+    "790.42px",
+    "266.62px",
+    "91.56px"
+   ]
+  ],
+  "saved": "{\"open\":1,\"stars\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"last\":0}"
+ },
+ {
+  "what": "level 1 won",
+  "shown": [
+   "",
+   "1. First light",
+   "Taps 2 · star for 2",
+   "Restart",
+   "Levels",
+   "",
+   "Out to the moon!",
+   "Got out2 taps (aim 2)Never smoked",
+   "Again",
+   "Levels",
+   "Next"
+  ],
+  "things": [
+   [
+    "Lamp 1, off",
+    "790.42px",
+    "266.62px",
+    "91.56px"
+   ]
+  ],
+  "saved": "{\"open\":2,\"stars\":[7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"last\":0}"
+ },
+ {
+  "what": "level 2 singed or flying",
+  "shown": [
+   "",
+   "",
+   "2. The doorway",
+   "Taps 1 · star for 2 · smoked",
+   "Restart",
+   "Levels",
+   ""
+  ],
+  "things": [
+   [
+    "Lamp 1, off",
+    "485.22px",
+    "397.42px",
+    "91.56px"
+   ],
+   [
+    "Lamp 2, on",
+    "855.82px",
+    "353.82px",
+    "91.56px"
+   ]
+  ],
+  "saved": "{\"open\":2,\"stars\":[7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"last\":1}"
+ },
+ {
+  "what": "rooms",
+  "shown": [
+   "",
+   "",
+   "2. The doorway",
+   "Taps 0 · star for 2",
+   "Restart",
+   "Levels",
+   "",
+   "Choose a room",
+   "1★★★",
+   "2·",
+   "3–",
+   "4–",
+   "5–",
+   "6–",
+   "7–",
+   "8–",
+   "9–",
+   "10–",
+   "11–",
+   "12–",
+   "13–",
+   "14–",
+   "15–",
+   "16–",
+   "17–",
+   "18–",
+   "Back"
+  ],
+  "things": [
+   [
+    "Lamp 1, off",
+    "485.22px",
+    "397.42px",
+    "91.56px"
+   ],
+   [
+    "Lamp 2, off",
+    "855.82px",
+    "353.82px",
+    "91.56px"
+   ]
+  ],
+  "saved": "{\"open\":2,\"stars\":[7,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"last\":1}"
+ }
+]
