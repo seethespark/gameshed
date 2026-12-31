@@ -117,7 +117,8 @@ test.describe('an account', () => {
         await page.goto(`/${game}/`, { waitUntil: 'load' });
         await expect(page.locator('script[src="/lib/shed.js"]'), game).toHaveCount(1);
         await page.waitForTimeout(1000);
-        expect(await page.evaluate(() => !!window.Shed), game).toBe(!blocked);
+        // the library for playing together makes a Shed of its own, so ask for something only shed.js has
+        expect(await page.evaluate(() => !!window.Shed?.can), game).toBe(!blocked);
       }
     }
     expect(problems).toEqual([]);
