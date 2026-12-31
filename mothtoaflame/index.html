@@ -276,7 +276,7 @@ const Sim = (() => {
     const W = C.worldW, H = C.worldH;
     return {
       level,
-      pace: C.houses[level.house || 0],
+      pace: level.pace || C.houses[level.house || 0],
       walls: [[0, 0, W, 0], [W, 0, W, H], [W, H, 0, H], [0, H, 0, 0]].concat(level.walls || []),
       lamps: level.lamps || [],
       candles: level.candles || [],
@@ -509,6 +509,327 @@ const Sim = (() => {
 
   return { prepare, start, clone, step, tap, canTap, tapList, lights, sees, lampLit };
 })();
+/*@@TOGETHER-START*/
+/* ===================================================================
+   PLAYING TOGETHER (SPEC.md §8): the shared record, the actions that
+   change it, and the one moth, run by the host and cast to the friend.
+   No screen in here, so that tests can run it.
+   =================================================================== */
+/* Ten houses made for two. owners: which player works each thing. Proven by test/duet.js. */
+const DUETS = [
+  { name: 'Your turn, my turn', house: 0, tip: 'You each have one lamp. Who goes first?',
+    start: [50, 220],
+    moon: [388, 60],
+    walls: [[140, 0, 140, 170], [270, 130, 270, 300]],
+    lamps: [{ x: 148, y: 268 }, { x: 298, y: 73 }],
+    owners: { L0: 0, L1: 1 } },
+  { name: 'The doorman', house: 0, tip: 'One of you has the door.',
+    start: [60, 70],
+    moon: [388, 240],
+    walls: [[0, 140, 130, 140], [210, 140, 400, 140], [260, 140, 260, 210]],
+    lamps: [{ x: 153, y: 228 }, { x: 305, y: 239 }],
+    doors: [{ seg: [130, 140, 210, 140], open: false }],
+    owners: { D0: 0, L0: 1, L1: 0 } },
+  { name: 'Crossed wires', house: 1, tip: 'Each switch works two lamps.',
+    start: [310, 260],
+    moon: [100, 12],
+    walls: [[0, 140, 260, 140], [190, 140, 190, 230]],
+    lamps: [{ x: 48, y: 88 }, { x: 258, y: 53 }, { x: 80, y: 237 }, { x: 322, y: 197 }],
+    links: [[0, 3], [1, 2]],
+    owners: { L0: 0, L3: 0, L1: 1, L2: 1 } },
+  { name: 'A candle each', house: 1, tip: 'A candle burns once. Say when with a point.',
+    start: [40, 150],
+    moon: [388, 150],
+    fuse: 1,
+    walls: [[130, 0, 130, 110], [130, 190, 130, 300], [270, 0, 270, 110], [270, 190, 270, 300]],
+    lamps: [{ x: 341, y: 48 }, { x: 185, y: 254 }],
+    candles: [{ x: 202, y: 127 }, { x: 320, y: 214 }],
+    owners: { L0: 0, L1: 1, C0: 0, C1: 1 } },
+  { name: 'Sticky fingers', house: 1, tip: 'The cobweb holds on. A lamp close by pulls harder.',
+    start: [60, 230],
+    moon: [388, 230],
+    walls: [[150, 0, 150, 170], [260, 0, 260, 170]],
+    lamps: [{ x: 205, y: 250, kind: 'dim' }, { x: 355, y: 60, kind: 'big' }, { x: 205, y: 50 }],
+    webs: [{ x: 205, y: 150 }],
+    owners: { L0: 0, L1: 1, L2: 0 } },
+  { name: 'One fuse between you', house: 0, tip: 'One lamp at a time, between you both.',
+    start: [40, 250],
+    moon: [388, 250],
+    fuse: 1,
+    walls: [[130, 0, 130, 200], [270, 100, 270, 300]],
+    lamps: [{ x: 99, y: 283 }, { x: 200, y: 83 }, { x: 337, y: 118 }],
+    owners: { L0: 0, L1: 1, L2: 0 } },
+  { name: 'By the fireside', house: 2, tip: 'The fire never goes out.',
+    start: [40, 220],
+    moon: [388, 40],
+    walls: [[130, 0, 130, 180], [270, 120, 270, 300]],
+    lamps: [{ x: 169, y: 225 }, { x: 201, y: 68 }, { x: 368, y: 74 }],
+    fires: [{ x: 348, y: 269 }],
+    owners: { L0: 0, L1: 1, L2: 0 } },
+  { name: 'Not so near the cat', house: 2, tip: 'A lamp left near the cat will wake it.',
+    start: [50, 60],
+    moon: [388, 230],
+    walls: [[130, 0, 130, 190], [270, 110, 270, 300]],
+    lamps: [{ x: 114, y: 244 }, { x: 182, y: 46 }, { x: 327, y: 114 }],
+    cats: [{ x: 189, y: 157 }],
+    owners: { L0: 0, L1: 1, L2: 0 } },
+  { name: 'Pass it along', house: 0, tip: 'Hand Flit on, and on again.',
+    start: [40, 60],
+    moon: [388, 250],
+    walls: [[100, 0, 100, 200], [200, 100, 200, 300], [300, 0, 300, 200]],
+    lamps: [{ x: 81, y: 267 }, { x: 169, y: 62 }, { x: 265, y: 264 }, { x: 343, y: 87 }],
+    owners: { L0: 0, L1: 1, L2: 0, L3: 1 } },
+  { name: 'The long gallery, together', house: 2, tip: 'Everything at once. Take your time.',
+    start: [180, 220],
+    moon: [60, 12],
+    fuse: 2,
+    walls: [[0, 160, 330, 160]],
+    lamps: [{ x: 387, y: 54, kind: 'big' }, { x: 290, y: 98, kind: 'dim' }, { x: 253, y: 252, kind: 'dim' }, { x: 164, y: 22, kind: 'big' }],
+    candles: [{ x: 99, y: 251 }],
+    doors: [{ seg: [330, 160, 400, 160], open: false }],
+    cats: [{ x: 71, y: 80 }],
+    owners: { L0: 0, L1: 1, L2: 0, L3: 1, C0: 1, D0: 1 } }
+];
+const DUO = {
+  pace: { speed: 44, heatTime: 1.9 },  // gentler than alone, as a friend's tap takes a moment to arrive
+  cast: 50,        // ms between casts of the moth
+  here: 250,       // ms between the guest's "I'm here"
+  silent: 1500,    // ms without it, and the house holds still
+  count: 3,        // s counted before carrying on after a break
+  again: 1000,     // ms a singed or swatted moth is shown before the room starts again
+  point: 800       // ms between points
+};
+const SAY = { tap: 1, restart: 2, room: 3, won: 4, point: 5, moth: 6, here: 7 };
+const RUN = 0, FRIEND = 1, COUNT = 2;
+const THINGS = 'LCD', RESULTS = [null, 'win', 'singed', 'swat'];
+const codeOf = id => THINGS.indexOf(id[0]) * 16 + +id.slice(1);
+const idOf = code => THINGS[code >> 4] + (code & 15);
+
+const freshPair = () => ({ level: 0, attempt: 1, counted: [0, 0], won: 0 });
+const duetHouse = level => Sim.prepare(Object.assign({ pace: DUO.pace }, DUETS[level]));
+
+function packPair(pack, g) {
+  return pack.writer().u8(1).u8(g.level).varint(g.attempt).varint(g.counted[0]).varint(g.counted[1]).u16(g.won).done();
+}
+function unpackPair(pack, bytes) {
+  const r = pack.reader(bytes), g = freshPair();
+  if (r.u8() !== 1) throw new RangeError('another version');
+  g.level = r.u8(); g.attempt = r.varint(); g.counted = [r.varint(), r.varint()]; g.won = r.u16();
+  r.done();
+  if (g.level >= DUETS.length) throw new RangeError('no such room');
+  return g;
+}
+
+/* One action, the same in both browsers. An illegal, late or repeated one changes nothing and answers
+   null; otherwise what happened. Only the record and the bytes decide. */
+function applyPair(pack, g, seat, bytes) {
+  let kind, a = {};
+  try {
+    const r = pack.reader(bytes);
+    kind = r.u8();
+    a.level = r.u8(); a.attempt = r.varint();
+    if (kind === SAY.tap || kind === SAY.point) { a.n = r.varint(); a.code = r.u8(); }
+    else if (kind === SAY.restart) a.failed = r.u8();
+    else if (kind === SAY.room) a.to = r.u8();
+    else if (kind !== SAY.won) return null;
+    r.done();
+  } catch (e) {
+    return null;
+  }
+  if (!(seat === 0 || seat === 1) || a.level !== g.level || a.attempt !== g.attempt) return null;
+  if (kind === SAY.tap || kind === SAY.point) {
+    const id = idOf(a.code), owner = DUETS[g.level].owners[id];
+    // you work your own things, and point at your friend's
+    if (owner !== (kind === SAY.tap ? seat : 1 - seat) || a.n <= g.counted[seat]) return null;
+    g.counted[seat] = a.n;
+    return { t: kind === SAY.tap ? 'tap' : 'point', seat: seat, id: id };
+  }
+  if (kind === SAY.restart) { g.attempt++; return { t: 'restart', seat: seat, failed: a.failed === 1 }; }
+  if (kind === SAY.room) {
+    if (a.to >= DUETS.length) return null;
+    g.level = a.to; g.attempt++;
+    return { t: 'room', seat: seat };
+  }
+  if (g.won & (1 << g.level)) return null;
+  g.won |= 1 << g.level;
+  return { t: 'won' };
+}
+
+/* The moth and the house as bytes, from the host to the friend. */
+function packMoth(w, s) {
+  w.u16(Math.min(65535, Math.round(s.t / CONFIG.step))).fixed(s.x, 64, 2).fixed(s.y, 64, 2).fixed(s.vx, 64, 2).fixed(s.vy, 64, 2)
+    .u8(Math.round(Math.min(1, s.heat) * 255)).u8((s.smoked ? 4 : 0) | RESULTS.indexOf(s.result))
+    .u8(s.lamps.reduce((a, on, i) => a | (on ? 1 << i : 0), 0)).u8(s.doors.reduce((a, on, i) => a | (on ? 1 << i : 0), 0));
+  s.candles.forEach(c => w.fixed(c, 100, 2));
+  const t = s.target;
+  w.u8(Math.round(s.blackout * 100)).u8(!t ? 0 : t === 'M' ? 1 : 2 + 'LCF'.indexOf(t[0]) * 16 + +t.slice(1))
+    .u8(s.web + 1).u8(Math.round(Math.min(1, s.held) * 255)).u8(s.freed + 1);
+  s.cats.forEach(c => w.u8(Math.min(127, Math.round(c.wake * 40)) * 2 + (c.awake ? 1 : 0)));
+  w.u8(Math.min(255, s.taps));
+  return w;
+}
+function unpackMoth(r, H) {
+  const s = Sim.start(H);
+  s.t = r.u16() * CONFIG.step; s.x = r.fixed(64, 2); s.y = r.fixed(64, 2); s.vx = r.fixed(64, 2); s.vy = r.fixed(64, 2);
+  s.heat = r.u8() / 255;
+  const f = r.u8(), lamps = r.u8(), doors = r.u8();
+  s.smoked = (f & 4) !== 0; s.result = RESULTS[f & 3];
+  s.lamps = s.lamps.map((x, i) => (lamps & (1 << i)) !== 0);
+  s.doors = s.doors.map((x, i) => (doors & (1 << i)) !== 0);
+  s.candles = s.candles.map(() => r.fixed(100, 2));
+  s.blackout = r.u8() / 100;
+  const t = r.u8();
+  s.target = !t ? null : t === 1 ? 'M' : 'LCF'[(t - 2) >> 4] + ((t - 2) & 15);
+  s.web = r.u8() - 1; s.held = r.u8() / 255; s.freed = r.u8() - 1;
+  s.cats = s.cats.map(() => { const v = r.u8(); return { wake: (v >> 1) / 40, awake: (v & 1) === 1 }; });
+  s.taps = r.u8();
+  return s;
+}
+
+/* One player's part. `shed` is the shared script and `now` gives milliseconds. */
+function createPair(shed, now) {
+  const pack = shed.pack;
+  let game = freshPair(), room = null, H = duetHouse(0), s = Sim.start(H), key = '1:0';
+  let last = null, owed = 0, hold = RUN, counting = 0, seq = 0, heard = { from: -1, seq: 0, at: -1e9 }, friendAt = -1e9, friendSees = false;
+  let castAt = -1e9, hereAt = -1e9, failedAt = 0, pointed = -1e9, mine = 0, finished = false, broke = false, dirty = false, wasHost = false;
+  const said = {};
+  const F = { events: [], players: [], onOver: null, hidden: false };
+
+  const head = kind => pack.writer().u8(kind).u8(game.level).varint(game.attempt);
+  const send = w => room.act(w.done());
+  const saidLately = (what, t) => { if (t - (said[what] || -1e9) < 3000) return true; said[what] = t; return false; };
+  const friend = () => F.players.find(p => room && p.seat !== room.seat);
+
+  /* A new attempt or room: everything back to how it starts. */
+  function sync() {
+    const k = game.attempt + ':' + game.level;
+    if (k === key) return;
+    key = k;
+    H = duetHouse(game.level);
+    s = Sim.start(H);
+    owed = 0; hold = RUN; counting = 0; failedAt = 0; broke = false;
+  }
+
+  F.handlers = {
+    seats: [2, 2],
+    build: 'moth-1',
+    load(bytes) {
+      let g = freshPair();
+      if (bytes) { try { g = unpackPair(pack, bytes); } catch (e) { g = freshPair(); } }
+      game = g;
+      sync();
+    },
+    action(seat, bytes) {
+      const ev = applyPair(pack, game, seat, bytes);
+      if (!ev) return;
+      dirty = true;
+      sync();
+      if (ev.t === 'tap' && room && room.isHost && hold === RUN) Sim.tap(H, s, ev.id);
+      F.events.push(ev);
+    },
+    cast(seat, bytes) {
+      try {
+        const r = pack.reader(bytes), kind = r.u8();
+        if (kind === SAY.here) {
+          const sees = r.u8() === 1;
+          r.done();
+          friendAt = now(); friendSees = sees;
+          return;
+        }
+        if (kind !== SAY.moth || (room && room.isHost)) return;
+        const level = r.u8(), attempt = r.varint(), n = r.varint(), why = r.u8(), count = r.u8();
+        if (level !== game.level || attempt !== game.attempt || (seat === heard.from && n <= heard.seq)) return;
+        const next = unpackMoth(r, H);
+        r.done();
+        heard = { from: seat, seq: n, at: now() };
+        s = next; hold = why; counting = count;
+      } catch (e) { /* not for us */ }
+    },
+    snapshot: () => packPair(pack, game),
+    checksum: () => shed.checksum(packPair(pack, game)),
+    players(list) { F.players = list; },
+    over(reason) { room = null; if (F.onOver) F.onOver(reason); }
+  };
+
+  F.attach = r => { room = r; F.players = r.players; last = null; mine = game.counted[r.seat]; sync(); };
+
+  const next = () => (mine = Math.max(mine, game.counted[room.seat]) + 1);
+  /* A tap on our own thing works it; on a friend's, points at it. */
+  F.use = id => {
+    if (!room || s.result) return false;
+    if (DUETS[game.level].owners[id] === room.seat) {
+      if (F.waiting() !== RUN) return false;
+      send(head(SAY.tap).varint(next()).u8(codeOf(id)));
+      return true;
+    }
+    if (now() - pointed < DUO.point) return false;
+    pointed = now();
+    send(head(SAY.point).varint(next()).u8(codeOf(id)));
+    return true;
+  };
+  F.restart = () => { if (room) send(head(SAY.restart).u8(0)); };
+  F.go = level => { if (room && level >= 0 && level < DUETS.length) send(head(SAY.room).u8(level)); };
+  F.leave = () => { if (room) room.leave(); };
+
+  /* Why the house is holding still, or RUN. */
+  F.waiting = () => {
+    if (!room) return FRIEND;
+    if (room.isHost) return hold;
+    return now() - heard.at > DUO.silent ? FRIEND : hold;
+  };
+  F.counting = () => Math.ceil(counting);
+  F.friendName = () => { const p = friend(); return p ? p.nickname : 'your friend'; };
+  F.friendLeft = () => { const p = friend(); return !!p && p.state === 'left'; };
+
+  function host(t, dt) {
+    if (!wasHost) { wasHost = true; hold = FRIEND; }
+    const p = friend();
+    const together = !F.hidden && p && p.state === 'here' && friendSees && t - friendAt < DUO.silent;
+    if (!together) { hold = FRIEND; counting = 0; if (s.taps) broke = true; }
+    else if (hold === FRIEND) { hold = broke ? COUNT : RUN; counting = broke ? DUO.count : 0; }
+    if (hold === COUNT) { counting = Math.max(0, counting - dt); if (!counting) { hold = RUN; broke = false; } }
+    if (hold === RUN && s.taps && !s.result) {
+      owed = Math.min(0.25, owed + dt);
+      while (owed >= CONFIG.step && !s.result) { Sim.step(H, s); owed -= CONFIG.step; }
+    } else owed = 0;
+    if (s.result === 'win') {
+      if (!(game.won & (1 << game.level)) && !saidLately('won' + key, t)) send(head(SAY.won));
+    } else if (s.result) {
+      failedAt = failedAt || t;
+      if (t - failedAt >= DUO.again && !saidLately('again' + key, t)) send(head(SAY.restart).u8(1));
+    }
+    if (t - castAt >= DUO.cast) {
+      castAt = t;
+      room.cast(packMoth(head(SAY.moth).varint(++seq).u8(hold).u8(Math.ceil(counting)), s).done());
+    }
+    if (dirty) { dirty = false; room.save(); }
+  }
+
+  /* Moves the moth on (the host) or says we're here (the friend). Call it often. */
+  F.update = () => {
+    if (!room) return;
+    const t = now(), dt = last === null ? 0 : Math.min(0.25, Math.max(0, (t - last) / 1000));
+    last = t;
+    if (room.isHost) host(t, dt);
+    else {
+      wasHost = false;
+      // if the job comes to us, we carry on from what we last heard, after a count
+      broke = s.taps > 0;
+      if (t - hereAt >= DUO.here) { hereAt = t; room.cast(pack.writer().u8(SAY.here).u8(F.hidden ? 0 : 1).done()); }
+    }
+    if (game.won && !finished) { finished = true; room.finished(); }
+  };
+
+  Object.defineProperties(F, {
+    game: { get: () => game },
+    room: { get: () => room },
+    seat: { get: () => room ? room.seat : -1 },
+    house: { get: () => H },
+    moth: { get: () => s }
+  });
+  return F;
+}
+/*@@TOGETHER-END*/
 /* ===== DRAWING ==================================================== */
 const Draw = (() => {
   const C = CONFIG, TAU = Math.PI * 2, INK = '#2b1710';
