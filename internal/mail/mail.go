@@ -161,7 +161,7 @@ func (s *Sender) post(ctx context.Context, token string, msg map[string]any) (st
 func Recorder(pool *pgxpool.Pool) func(context.Context, ids.UUID, string, string) error {
 	return func(ctx context.Context, account ids.UUID, template, reference string) error {
 		return db.Run(ctx, pool, func(ctx context.Context, tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `INSERT INTO email_sent (account_id, template, provider_reference) VALUES ($1, $2, nullif($3, ''))`, account, template, reference)
+			_, err := tx.Exec(ctx, `INSERT INTO email_sent (account_id, template, provider_reference) VALUES (nullif($1, '00000000-0000-0000-0000-000000000000'::uuid), $2, nullif($3, ''))`, account, template, reference)
 			return err
 		})
 	}

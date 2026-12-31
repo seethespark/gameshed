@@ -156,9 +156,21 @@ func (s *Service) FindGoogle(ctx context.Context, g GoogleIdentity) (session str
 	}
 	m, err := s.Store.MethodByGoogle(ctx, g.Subject)
 	if err == nil {
+		a, err := s.Store.Account(ctx, m.AccountID)
+		if err != nil {
+			return "", link, err
+		}
+		if !a.Active { // Google has proved who they are, so they may be told
+			if err := s.refuseGoogle(ctx, email, g.Subject); err != nil {
+				return "", link, err
+			}
+		}
 		session, err = s.signInGoogle(ctx, m.AccountID)
 		return session, link, err
 	} else if !errors.Is(err, ErrNotFound) {
+		return "", link, err
+	}
+	if err := s.refuseGoogle(ctx, email, g.Subject); err != nil {
 		return "", link, err
 	}
 	m, err = s.passwordFor(ctx, email)
@@ -179,6 +191,13 @@ func (s *Service) JoinWithGoogle(ctx context.Context, g GoogleIdentity, nick str
 		return "", err
 	}
 	now := s.Now()
+	if _, err := s.Store.MethodByGoogle(ctx, g.Subject); errors.Is(err, ErrNotFound) {
+		if err := s.refuseGoogle(ctx, email, g.Subject); err != nil {
+			return "", err
+		}
+	} else if err != nil {
+		return "", err
+	}
 	err = s.Store.InTx(ctx, func(ctx context.Context) error {
 		if m, err := s.Store.MethodByGoogle(ctx, g.Subject); err == nil {
 			session, err = s.signInGoogle(ctx, m.AccountID)
@@ -249,6 +268,9 @@ func (s *Service) LinkGoogle(ctx context.Context, id ids.UUID, pass string, g Go
 	if !a.Active || m.VerifiedAt == nil {
 		return "", ErrWrong
 	}
+	if err := s.refuseGoogle(ctx, email, g.Subject); err != nil {
+		return "", err
+	}
 	now := s.Now()
 	err = s.Store.InTx(ctx, func(ctx context.Context) error {
 		if err := s.Store.AddMethod(ctx, Method{ID: ids.NewAt(now, rand.Reader), AccountID: id, Email: email, Subject: g.Subject, VerifiedAt: &now}); errors.Is(err, ErrTaken) {
@@ -279,6 +301,15 @@ func (s *Service) ConfirmWithGoogle(ctx context.Context, id ids.UUID, old string
 		return "", err
 	}
 	return session, s.SignOut(ctx, old)
+}
+
+// refuseGoogle is ErrKeptOut for somebody kept out whom Google vouches for.
+func (s *Service) refuseGoogle(ctx context.Context, email, subject string) error {
+	if out, err := s.isOut(ctx, email, subject); err != nil || !out {
+		return err
+	}
+	s.record(ctx, eventRefused, nil)
+	return ErrKeptOut
 }
 
 func (s *Service) endGoogle(ctx context.Context, id ids.UUID) error {
@@ -331,6 +362,9 @@ func (s *Service) AddPassword(ctx context.Context, id ids.UUID, pass string) (se
 	}
 	g, err := s.fresh(ctx, id)
 	if err != nil {
+		return "", err
+	}
+	if err := s.refuseGoogle(ctx, g.Email, ""); err != nil {
 		return "", err
 	}
 	if err := s.Check(ctx, pass, g.Email); err != nil {

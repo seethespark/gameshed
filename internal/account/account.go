@@ -77,6 +77,9 @@ type Service struct {
 	Hash   func(password string) (string, error)
 	Now    func() time.Time
 	Verify func(password, hash string) (bool, error)
+	// OutKey keys the hashes of those kept out. It comes from the encryption key, and is for this
+	// alone.
+	OutKey []byte
 }
 
 // New makes a service with the real password rules.
@@ -116,6 +119,12 @@ func (s *Service) Join(ctx context.Context, email, pass, nick string) error {
 		return err
 	}
 	now := s.Now()
+	// After the same work as anybody else, and saying the same.
+	if out, err := s.isOut(ctx, email, ""); err != nil {
+		return err
+	} else if out {
+		return s.turnAway(ctx, email)
+	}
 	m, err := s.Store.MethodByEmail(ctx, email)
 	if errors.Is(err, ErrNotFound) {
 		if g, gerr := s.Store.GoogleByEmail(ctx, email); gerr == nil {
@@ -182,6 +191,9 @@ func (s *Service) Confirm(ctx context.Context, link, pass string) (session strin
 	} else if !ok {
 		s.record(ctx, "confirm_failed", &m.AccountID)
 		return "", ErrWrong
+	}
+	if err := s.refuseKeptOut(ctx, m.Email); err != nil {
+		return "", err
 	}
 	err = s.Store.InTx(ctx, func(ctx context.Context) error {
 		if err := s.useLink(ctx, l); err != nil {
@@ -365,6 +377,9 @@ func (s *Service) ResetPassword(ctx context.Context, link, pass string) (session
 	if err != nil {
 		return "", err
 	}
+	if err := s.refuseKeptOut(ctx, m.Email); err != nil {
+		return "", err
+	}
 	if err := s.Check(ctx, pass, m.Email); err != nil {
 		return "", err
 	}
@@ -499,9 +514,16 @@ func (s *Service) Stop(ctx context.Context, id ids.UUID) error {
 	})
 }
 
-// Allow undoes Stop.
+// Allow undoes Stop, and keeping them out.
 func (s *Service) Allow(ctx context.Context, id ids.UUID) error {
 	return s.Store.InTx(ctx, func(ctx context.Context) error {
+		who, err := s.identities(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.Store.LetIn(ctx, hashes(who)...); err != nil {
+			return err
+		}
 		if err := s.Store.SetActive(ctx, id, true); err != nil {
 			return err
 		}

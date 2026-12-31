@@ -63,6 +63,11 @@ type Link struct {
 	ExpiresAt time.Time
 }
 
+// Identity is one hashed way somebody who is kept out might come back: an address, or a Google
+// account. Address is the hash of the address it was kept with, so that lifting by address lifts
+// both. Nothing else is kept, and nothing says whose it was.
+type Identity struct{ Hash, Address [32]byte }
+
 // Store keeps accounts. Packages mem and pg implement it and storetest holds them to the same
 // behaviour. A record that doesn't exist, or has been deleted, is ErrNotFound.
 type Store interface {
@@ -169,6 +174,13 @@ type Store interface {
 	EndChild(ctx context.Context, account ids.UUID) error
 	// SetGrown marks a member as somebody who grew up here and now has their own login.
 	SetGrown(ctx context.Context, family, account ids.UUID) error
+
+	// KeepOut keeps hashes. One already kept stays as it was.
+	KeepOut(ctx context.Context, who []Identity) error
+	// KeptOut reports whether any of these is kept.
+	KeptOut(ctx context.Context, hashes ...[32]byte) (bool, error)
+	// LetIn really deletes each of these, and whatever was kept with it as its address.
+	LetIn(ctx context.Context, hashes ...[32]byte) error
 
 	// Record notes what happened, and to whom if anyone.
 	Record(ctx context.Context, kind string, account *ids.UUID, at time.Time) error

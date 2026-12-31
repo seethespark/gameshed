@@ -48,6 +48,9 @@ var Tables = []db.Table{
 	{Name: "deployment", Class: db.Record, Gone: "first_seen_at < $1::timestamptz - interval '2 years'"},
 	{Name: "event_count", Class: db.Record, Gone: "counted_on < ($1::timestamptz - interval '2 years')::date"},
 	{Name: "game_vote", Class: db.Entity, Kept: withAccount},
+	// A copy that outlives the account it is about, for its year and no longer.
+	{Name: "evidence_hold", Class: db.Link, Secrets: []string{"copy_encrypted", "reference_number"}, Gone: "expires_at <= $1::timestamptz"},
+	{Name: "kept_out_identity", Class: db.Link, Secrets: []string{"identity_hash", "address_hash"}, Kept: "until an administrator lifts it"},
 }
 
 const (
