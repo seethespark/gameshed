@@ -166,4 +166,5 @@ Deployments include only those two files, so a game with separate images or scri
 
 ## Deploy
 
-Work is merged to `main` by pull request. Merging `main` into the `vercel` branch puts it live. Every other branch gets a preview.
+Work is merged to `main` by pull request. Merging `main` into the `vercel` branch puts it live.
+Vercel builds only those two branches (`website/vercel.json`), as the free plan limits builds a day. `make test` builds what Vercel would be sent.

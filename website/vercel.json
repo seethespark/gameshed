@@ -2,6 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "go",
   "regions": ["lhr1"],
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true,
+      "vercel": true
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
