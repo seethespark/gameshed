@@ -136,3 +136,6 @@ don't open to the public until GS4 is accepted.**
   With shared ones, a preview could have read live records, and resetting its password would have locked the live site out. `make migrate`
   refuses a database set up for another environment.
 - **2026-12-30** GS45: the multiplayer server asks GitHub for changes instead of being told, so it holds no secret and GitHub has no way in.
+- **2026-12-31** GS30 and GS31 (PR 44) built by an agent, reviewed and merged. South East Asia is won with any three capitals, as five powers holding out for
+  all of them never ended. Two balance targets aren't met: a simple player's wins there don't fall from level to level, and the Inca's barely fall from Medium
+  to Hard. The test prints both without failing; GS47 returns to them. Some place names are from general knowledge, not checked against a source.
