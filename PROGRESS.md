@@ -152,3 +152,5 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-31** GS44 (PR 53) built by an agent, reviewed and merged with its tables. A copy rather than a block on deletion, so nobody is tipped off and deletion
   stays simple. `evidence_hold` and `kept_out_identity` are really deleted, not logically, and the second has a hash for a key: both hold more than should outlast
   its use. The year runs from the copy, not from the report as the law has it, so the page says to extend. Nobody can list who is kept out.
+- **2026-12-31** GS46 (PR 55): the website moved into `website/`, its games into `website/games/`, by an agent. 536 addresses answered the same before and after, but
+  for five of the games' test files, whose paths changed. A branch made before this must have main merged into it before Vercel can build it.

@@ -91,12 +91,10 @@ collecting on, make a token at `/admin/insights`, try the example in `docs/insig
 `make preview`, its own database roles, and `make multiplayer-server`, after which the server updates itself from `main` and `vercel`. **To check:** run them, then see `https://play-preview.gameshed.fun/healthz` say ok.
 
 ### GS46 Tidy the top of the repository
-**Status:** in review · **Size:** M · **Plan:** stage 5 · **For:** person · **Branch:** chore/gs46-website-folder
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Asked for by Nick, 30 December: the website's files clutter the top folder. The games are now in `website/games/`, and `website/home.html`, the server's
-`website/main.go`, `website/cmd/`, `website/internal/` and `website/e2e/` are in `website/`, beside `multiplayer/`. `README.md`, the standard's own files,
-`docs/`, `specs/` and the `Makefile` stay at the top, as do the `.env` files. Addresses on the site don't change. **To check:** Vercel's Root Directory
-setting is `website`, a preview shows the shed and its games, and `make dev` and `make preview` work on your machine.
+The website is in `website/` and its games in `website/games/`. Every `make` command is still run from the top, where the `.env` files stay. Vercel's Root Directory
+setting must be `website`. **To check:** `git pull`, then `make dev`.
 
 ### GS47 Tune South East Asia once people have played it
 **Status:** todo · **Size:** S · **Plan:** stage 6 · **Waiting:** people playing GS31 · **For:** agent.claude.sonnet
