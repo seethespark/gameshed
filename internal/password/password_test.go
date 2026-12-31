@@ -43,21 +43,28 @@ func TestHashIsSaltedPerCall(t *testing.T) {
 func TestHashRejectsShortPassword(t *testing.T) {
 	_, err := Hash(strings.Repeat("a", MinLength-1))
 	var ce *code.Error
-	if !errors.Is(err, ErrTooShort) || !errors.As(err, &ce) || ce.Params["min"] != "15" {
-		t.Errorf("error = %v, want ErrTooShort carrying min 15", err)
+	if !errors.Is(err, ErrTooShort) || !errors.As(err, &ce) || ce.Params["min"] != "8" {
+		t.Errorf("error = %v, want ErrTooShort carrying min 8", err)
 	}
 	if _, err := Hash(strings.Repeat("a", MinLength)); err != nil {
 		t.Errorf("password of exactly the minimum length was rejected: %v", err)
 	}
 }
 
-// The value, not just the rule. The frontend hardcodes the same number for
-// its `minlength` attribute — there is no generator for constants — so a change
-// here has to be a deliberate one that prompts changing it there too.
-func TestMinLengthIsFifteen(t *testing.T) {
-	if MinLength != 15 {
-		t.Errorf("MinLength = %d; if that is intended, every product's sign-up form "+
-			"and its \"at least N characters\" hint must change to match", MinLength)
+// The value, not just the rule. The words on the page and the list of common passwords go with it, so
+// a change here has to be deliberate.
+func TestMinLengthIsEight(t *testing.T) {
+	if MinLength != 8 {
+		t.Errorf("MinLength = %d; if that is intended, change members.new_password.why and make common.txt again", MinLength)
+	}
+	short := 0
+	for p := range commonSet() {
+		if len([]rune(p)) == MinLength {
+			short++
+		}
+	}
+	if short < 1000 {
+		t.Errorf("common.txt has %d passwords of the shortest length allowed, so it was made for a longer one", short)
 	}
 }
 

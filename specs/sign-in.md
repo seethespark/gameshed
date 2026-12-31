@@ -20,7 +20,7 @@ Plain forms with no script. Private, never cached, and they work with a password
 ## Rules
 
 - **Under 13** gets a page saying to ask a parent. Nothing typed is kept.
-- **Passwords** have at least 15 characters. Refused if known from a leak, among the NCSC's most common, a short piece
+- **Passwords** have at least 8 characters, and needn't mix kinds. Refused if known from a leak, among the NCSC's most common, a short piece
   repeated, or the person's own address or nickname. If the leak check can't be reached, the rest still applies.
 - **Confirming takes the link and the password.** Otherwise a stranger could join with your address and their password, and
   be let in when you clicked the link.

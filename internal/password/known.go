@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"gameshed/internal/code"
@@ -20,19 +21,20 @@ import (
 // ErrKnown is a password attackers already have on their lists.
 var ErrKnown = code.New("password.known")
 
-// common is every password of 15 characters or more in the NCSC's list of the 100,000 most used,
+// common is every password of 8 characters or more in the NCSC's list of the 100,000 most used,
 // lower-cased. Taken from SecLists (MIT licence).
 //
 //go:embed common.txt
 var common string
 
-var commonSet = func() map[string]bool {
+// It is read the first time it is wanted, as most copies of the server never need it.
+var commonSet = sync.OnceValue(func() map[string]bool {
 	m := map[string]bool{}
 	for _, p := range strings.Fields(common) {
 		m[p] = true
 	}
 	return m
-}()
+})
 
 // Checker refuses known passwords, asking Have I Been Pwned about breaches.
 type Checker struct {
@@ -54,7 +56,7 @@ func (c Checker) Check(ctx context.Context, password string, personal ...string)
 		return errWeak
 	}
 	lower := strings.ToLower(strings.TrimSpace(password))
-	if commonSet[lower] || repetitive(lower) {
+	if commonSet()[lower] || repetitive(lower) {
 		return ErrKnown
 	}
 	for _, p := range personal {
