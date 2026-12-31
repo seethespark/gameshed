@@ -93,6 +93,14 @@ func Run(t *testing.T, open func(t *testing.T) (feedback.Store, func(nickname st
 			t.Errorf("resolved ones come last: %+v", all)
 		}
 
+		one, err := s.Concern(ctx, first.ID)
+		is(t, "Concern", err, nil)
+		if one.ID != first.ID || one.Note != "Name reset" || len(one.Players) != 2 || one.Players[0].Name != "Sam" {
+			t.Errorf("Concern = %+v", one)
+		}
+		_, err = s.Concern(ctx, ids.New())
+		is(t, "Concern of nothing", err, feedback.ErrNotFound)
+
 		mine, err := s.RaisedBy(ctx, []ids.UUID{kit})
 		is(t, "RaisedBy", err, nil)
 		if len(mine) != 1 || mine[0].ID != first.ID || len(mine[0].Players) != 0 {

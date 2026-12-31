@@ -117,6 +117,8 @@ type Store interface {
 	Concerns(ctx context.Context, limit int) ([]Concern, error)
 	// Resolve marks one. It is ErrNotFound if there is none waiting with that number.
 	Resolve(ctx context.Context, id, by ids.UUID, at time.Time, note string) error
+	// Concern is one, with who was there, or ErrNotFound.
+	Concern(ctx context.Context, id ids.UUID) (Concern, error)
 	// RaisedBy are the concerns of some accounts, newest first, without who else was there.
 	RaisedBy(ctx context.Context, accounts []ids.UUID) ([]Concern, error)
 }
