@@ -62,7 +62,11 @@ jobs:
       - run: make -j2 -O test-go test-multiplayer
 
   games:
-    name: games
+    name: games ${{ matrix.group }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3] # GAME_TESTS_1 to 3 in the Makefile
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -72,7 +76,7 @@ jobs:
       - uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.22.0
-      - run: make -j4 -O test-games
+      - run: make -j2 -O test-games-${{ matrix.group }}
 
   # One name for both, for whoever waits for the result.
   test:

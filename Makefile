@@ -2,9 +2,13 @@
 # The website is its own Go module in website/, and the multiplayer service another in multiplayer/.
 
 GITLEAKS ?= gitleaks
-GAME_TESTS := test-heliumhigh test-tacticalcommand test-duckface test-shedgolf test-mothtoaflame test-together
+# CI gives each group a machine, so put a new game's tests in the quickest.
+GAME_TESTS_1 := test-heliumhigh
+GAME_TESTS_2 := test-tacticalcommand test-duckface
+GAME_TESTS_3 := test-shedgolf test-mothtoaflame test-together
+GAME_TESTS := $(GAME_TESTS_1) $(GAME_TESTS_2) $(GAME_TESTS_3)
 
-.PHONY: production preview multiplayer-server github-secrets multiplayer test-multiplayer test-go $(GAME_TESTS) test-heliumhigh-alone test-heliumhigh-together dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
+.PHONY: production preview multiplayer-server github-secrets multiplayer test-multiplayer test-go test-games-1 test-games-2 test-games-3 $(GAME_TESTS) test-heliumhigh-alone test-heliumhigh-together dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
 
 dev: ## run the server on http://localhost:8080
 	go -C website run .
@@ -28,6 +32,10 @@ multiplayer: ## run the multiplayer service on localhost:8090, with a throwaway 
 # Each game's own proof that it still plays as its SPEC.md says. They don't depend on each other, so -j runs them side by side.
 
 test-games: $(GAME_TESTS) ## every game, and the library they share for playing together
+
+test-games-1: $(GAME_TESTS_1)
+test-games-2: $(GAME_TESTS_2)
+test-games-3: $(GAME_TESTS_3)
 
 test-heliumhigh: test-heliumhigh-alone test-heliumhigh-together
 
