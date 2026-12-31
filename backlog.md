@@ -153,9 +153,10 @@ Built with GS19. Nick installs it from `multiplayer/deploy/README.md`, then runs
 Built to `specs/multiplayer-library.md`: the lobby, tickets, reconnecting and packing, with a pretend network for tests. No game uses it until GS23 to GS26. **To check:** with the first of those, play a friend on two phones, and turn one's connection off and on.
 
 ### GS23 Tactical Command together
-**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Two or three players; the AI takes the rest. **Success:** a game survives the service restarting halfway.
+Built to `tacticalcommand/SPEC.md` §16, for two up to the number of powers. **To check:** play a war with a friend on two phones, turning one off and on. Is waiting
+bearable? Can you follow the computer's turns? Does it feel fair when the computer covers a friend's turn?
 
 ### GS24 Shed Golf together
 **Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person

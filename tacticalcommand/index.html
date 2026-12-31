@@ -2029,6 +2029,7 @@ const FRIENDS = {
   beat: 600,        // ms between the computer's moves
   battleBeat: 1500, // ms after an attack, so that it can be watched
   awayWait: 30,     // s a friend must be gone before the computer can be asked to cover
+  missingWait: 600, // s the same, for a friend not seen since you opened the game: in a war of days that is usual
   idleWait: 120,    // s the same, for a friend who is here but not moving
   nudgeWait: 20,    // s of stillness before a nudge is offered
   quiet: 15,        // s between one browser's nudges or cheers
@@ -2322,7 +2323,7 @@ function createTogether(shed, now, choice, seed = () => Math.floor(Math.random()
   let game = freshWar(), room = null;
   let dirty = false, lastAt = 0, beat = FRIENDS.beat, finished = 0;
   let sent = { step: -1, war: 0, at: 0 }, awaySince = [];
-  const said = {}, spoke = {};
+  const said = {}, spoke = {}, seen = [];
   // `queue` is what the screen has still to show, and `view` its own copy of the game, moved on one
   // shown action at a time, so that nothing is given away before it has been seen.
   const T = { queue: [], view: null, players: [], hidden: false, onNews: null, onOver: null };
@@ -2377,6 +2378,7 @@ function createTogether(shed, now, choice, seed = () => Math.floor(Math.random()
     players(list) {
       T.players = list;
       for (const p of list) {
+        if (p.state === 'here') seen[p.seat] = true;
         if (p.state === 'away') awaySince[p.seat] ??= now();
         else delete awaySince[p.seat];
       }
@@ -2385,7 +2387,7 @@ function createTogether(shed, now, choice, seed = () => Math.floor(Math.random()
     over(reason) { room = null; if (T.onOver) T.onOver(reason); }
   };
 
-  T.attach = r => { room = r; T.players = r.players; };
+  T.attach = r => { room = r; T.handlers.players(r.players); };
 
   /* Takes the next thing to show. For a rule action it moves `view` on and answers what happened. */
   T.next = () => {
@@ -2442,7 +2444,8 @@ function createTogether(shed, now, choice, seed = () => Math.floor(Math.random()
     const seat = theirs();
     if (seat < 0 || seat === room.seat || game.covered) return false;
     const t = now();
-    return (isAway(seat) && t - (awaySince[seat] ?? t) >= FRIENDS.awayWait * 1000) || t - lastAt >= FRIENDS.idleWait * 1000;
+    if (!isAway(seat)) return t - lastAt >= FRIENDS.idleWait * 1000;
+    return t - (awaySince[seat] ?? t) >= (seen[seat] ? FRIENDS.awayWait : FRIENDS.missingWait) * 1000;
   };
   T.cover = () => { if (T.coverOffer()) turnSays(SAY.cover); };
   T.mayTakeBack = () => !!room && game.stage === 'war' && game.covered && seatOf(game, game.game.turn) === room.seat;

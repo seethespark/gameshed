@@ -347,3 +347,19 @@ test('a friend who has gone can be covered after a while, and takes it back', as
   t.run(5000);
   t.agree();
 });
+
+test('in a war of days, a friend you have not seen since you came back gets far longer', () => {
+  const { g } = started();
+  let time = 0;
+  const T = G.createTogether(library, () => time, () => ({}));
+  T.handlers.load(G.packWar(pack, g));
+  const list = state => [{ seat: 0, nickname: 'Otter', state }, { seat: 1, nickname: 'Heron', state: 'here' }];
+  T.attach({ seat: 1, seats: 2, isHost: true, players: list('away') });
+  const after = seconds => { time += seconds * 1000; return T.coverOffer(); };
+  assert.equal(after(G.FRIENDS.idleWait + 60), false, 'away between turns, as anybody is');
+  assert.equal(after(G.FRIENDS.missingWait), true, 'but nobody waits for ever');
+  T.handlers.players(list('here'));
+  T.handlers.players(list('away'));
+  assert.equal(after(G.FRIENDS.awayWait - 1), false);
+  assert.equal(after(2), true, 'dropped out while playing');
+});
