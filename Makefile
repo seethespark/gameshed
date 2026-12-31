@@ -9,6 +9,7 @@ dev: ## run the server on http://localhost:8080
 
 test: ## Go tests, the multiplayer service's, then the game tests
 	go test ./...
+	scripts/vercel-build.sh
 	$(MAKE) test-multiplayer
 	$(MAKE) test-games
 
