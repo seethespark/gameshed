@@ -31,6 +31,8 @@ import (
 	"gameshed/internal/admin"
 	"gameshed/internal/audit"
 	"gameshed/internal/collect"
+	"gameshed/internal/evidence"
+	held "gameshed/internal/evidence/pg"
 	"gameshed/internal/feedback"
 	heard "gameshed/internal/feedback/pg"
 	"gameshed/internal/gate"
@@ -192,6 +194,13 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 	}
 	sender := &mail.Sender{Settings: live, Record: mail.Recorder(pool), Development: env.Development()}
 	people := account.New(accounts.New(pool), sender)
+	if people.OutKey, err = env.OutKey(); err != nil {
+		return nil, err
+	}
+	sealed, err := env.Cipher()
+	if err != nil {
+		return nil, err
+	}
 	limits := &limit.Limiter{Counter: limit.PG{Pool: pool}, Key: limitKey, Now: time.Now}
 	found, err := site.FindGames(games)
 	if err != nil {
@@ -220,6 +229,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 	stars := &votes.Service{Store: starred.New(pool), Now: time.Now}
 	daily := &tidy.Job{Pool: pool, Accounts: people, Tables: migrations.Tables, Collecting: collecting.Allowed, Usage: counted.Tidy, Feedback: told.Scrub,
 		Quiet: &mail.Sender{Settings: live, Development: env.Development()}}
+	holds := held.New(pool)
 	var joining *members.Pages
 	tokens := &insights.Tokens{Store: read, Now: time.Now}
 	looking := admin.New(admin.Pages{
@@ -234,6 +244,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		Gates:    doors,
 		Usage:    counted,
 		Feedback: told,
+		Evidence: &evidence.Service{Store: holds, People: holds, Concerns: told.Store, Cipher: sealed, Now: time.Now},
 		Insights: tokens,
 		Stars:    stars,
 		Fixed:    []string{collect.Key},
