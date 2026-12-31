@@ -294,6 +294,10 @@ test.describe('Tactical Command with friends', () => {
     await badger.context().setOffline(true);
     // wait until a friend who is away has the turn, or ours comes round
     await playUntil([me], async () => me.locator('#friends-box button', { hasText: 'Let the computer' }).isVisible(), 90_000);
+    // the words kept for screen readers must not stretch the page under a phone on its side
+    await me.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(() => me.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(390);
+    await me.setViewportSize({ width: 1280, height: 720 });
     await me.locator('#friends-box button', { hasText: 'Let the computer' }).click();
     await shoot(me, '10-cover-ask', true);
     expect(problems).toEqual([]);

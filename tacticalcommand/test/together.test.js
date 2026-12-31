@@ -173,6 +173,7 @@ test('a state packed and unpacked is the same game, to the last key, in every th
   }
   assert.ok(battles > 0, 'some were packed in the middle of a fight');
   assert.ok(largest + 12 <= 1024, `the largest snapshot is ${largest}`);
+  if (process.env.TELL) console.log('largest snapshot', largest);
 });
 
 test('a damaged snapshot is refused', () => {

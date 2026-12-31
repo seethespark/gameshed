@@ -238,13 +238,17 @@ body.together #map { flex: 1; min-height: 0; }
   body.together .map-wrap { height: auto; min-height: 0; }
   body.together #map { flex: none; height: min(72vw, 60vh); min-height: 260px; }
 }
+/* The line naming who is away can run to two or three lines on a narrow screen. */
+@media (max-width: 599px) { body.together.someone-away #game { padding-top: calc(env(safe-area-inset-top) + 76px); } }
 #choose h2 { margin: 12px 0 8px; }
 /* A phone on its side: map and panel side by side, so that whose turn it is and the map are seen at once. */
 @media (max-width: 899px) and (min-width: 600px) and (max-height: 500px) {
   body.together #game { display: grid; grid-template-columns: minmax(0, 1fr) 300px; height: 100vh; height: 100dvh; }
   body.together .map-wrap { height: auto; min-height: 0; }
   body.together #map { flex: 1; height: auto; min-height: 0; }
-  body.together .panel { border-top: 0; border-left: 1px solid var(--line); overflow-y: auto; }
+  /* positioned, so that words kept for screen readers don't stretch the page */
+  body.together .panel { position: relative; border-top: 0; border-left: 1px solid var(--line); overflow-y: auto; }
+  body.together .stepper { display: none; }
   body.together .roster { padding-bottom: 4px; gap: 4px; }
 }
 </style>
@@ -3882,7 +3886,7 @@ const WarMap = (() => {
     if (!friends) return;
     friends = null;
     clearInterval(ticking);
-    document.body.classList.remove('together');
+    document.body.classList.remove('together', 'someone-away');
     document.title = 'Tactical Command';
     $('change-button').textContent = 'Change nation';
     $('roster').hidden = true;
@@ -4079,6 +4083,8 @@ const WarMap = (() => {
       return [id, owner, state.turn === id && !ended(), state.factions[id].alive];
     });
     const signature = JSON.stringify([theatreId, rows]);
+    // the library's line at the top grows when it has somebody to name
+    document.body.classList.toggle('someone-away', friends.players.some((p) => p.seat !== friends.seat && p.state !== 'here'));
     if (signature !== drawn.roster) {
       drawn.roster = signature;
       $('roster').replaceChildren(...rows.map(([id, owner, current, alive]) => {

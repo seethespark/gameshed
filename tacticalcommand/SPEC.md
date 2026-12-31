@@ -79,7 +79,7 @@ A dark operations-room map: deep blue-green ground, faint coastlines, routes as 
 
 ## 8. Code
 
-One `<script>` in sections: data, rules, AI, map and interface. All balance numbers, theatres, maps and nations sit in the data section at the top. The rules know nothing about the screen, so they can be tested without a browser, and the player and AI act through the same functions. The number of nations is read from the theatre, never assumed to be three.
+One `<script>` in sections: data, rules, AI, playing with friends (§16), map and interface. All balance numbers, theatres, maps and nations sit in the data section at the top. The rules know nothing about the screen, so they can be tested without a browser, and the player and AI act through the same functions. The number of nations is read from the theatre, never assumed to be three.
 
 ### Adding a theatre
 
@@ -242,7 +242,7 @@ Two or more, each on their own screen: as many as the theatre has powers. The co
 
 **The fun is a rival who knows you, and never just sitting there.**
 
-- **Setting up.** The maker picks theatre and difficulty on the start screen. Once everybody is in, all pick a nation on one screen: the first tap gets it, and you can change until the war starts. The maker can change theatre or level there. **Start** waits for everyone who is here to choose; anyone else gets a free nation. Who moves first is drawn by chance.
+- **Setting up.** The maker picks theatre and difficulty on the start screen. Once everybody is in, all pick a nation on one screen: the first tap gets it, and you can change until the war starts. The maker can change theatre or level there. **Start** waits for everyone who is here to choose; anyone else gets a free nation. If the maker is away for 30 seconds, the host can start. Who moves first is drawn by chance.
 - **While others play.** Every move is shown on every screen. Computer turns are brisk: about one move a second, faster if your screen is behind. You can **plan**: pick your land and a neighbour and see the odds as things stand. The plan is waiting when your attack phase comes. **Cheer** is the only thing you can say.
 - **Whose turn.** A strip over the map names every nation in turn order, with its badge and **You**, a friend's name or **Computer**, and marks the one playing. Your own lands have a dashed ring.
 - **A slow friend.** There is no clock. You can **nudge** them. If they have been gone 30 seconds, or here but still for 2 minutes, anyone waiting may ask the **computer to play that turn**. It asks first. The friend can **take it back** at any moment, and the cover ends with the turn.
