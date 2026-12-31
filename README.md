@@ -6,31 +6,22 @@ A collection of games, one per folder, live at [gameshed.fun](https://gameshed.f
 
 Agents keep this list up to date. Nothing here stops the building, only the going live.
 
-**Let GitHub deploy (GS51), once.** On the development machine, with `gh auth login` done:
-
-```sh
-git pull && make github-secrets
-gh workflow run deploy.yml --ref main      # and then --ref vercel
-```
-
-From then on every merge sets up the database and the multiplayer server too. Until then the Deploy action fails and says so. If it can't reach
-the database or the server, their firewalls need to let GitHub in: see [Deploying](#deploying). Then protect `main` and `vercel` under
-GitHub's Settings, Branches, as whoever can push to either can now run commands on that server.
-
 **Before anyone can have an account**
 
 1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** set up and connected on 30 December. Left to do:
-   - Once GitHub can deploy (below), migrations apply themselves. 0014 is the newest, and the nightly deleting needs it.
+   - Migrations now apply themselves on each merge ([Deploying](#deploying)). 0014 is the newest, and it is applied.
    - Back it up: encrypted, and kept 30 days at most.
-4. **Postmark:** make a server for Game Shed, check that `gameshed@seethespark.com` may send, and sign the data processing agreement.
-   Emails come from there until Postmark lets `gameshed.fun` send (GS50).
-5. **Deleting old records (GS41):** `make multiplayer-server` sets up a nightly timer on that server, and tries it once.
+4. **Postmark:** make a server for Game Shed, add `gameshed@seethespark.com` as a sender signature or verify `seethespark.com`, in the same account as the
+   token, and sign the data processing agreement. Emails come from there until Postmark lets `gameshed.fun` send (GS50). Until Postmark approves
+   the account it only sends to addresses at the sender's own domain.
+   A failed email's reason is in Vercel's log: `error 400` is a sender Postmark doesn't know, `412` an account waiting for approval.
+5. **Deleting old records (GS41):** done. It works, and runs each night after 3.
 6. **Online safety (GS36, GS43):** read `docs/online-safety/README.md`. An agent drafted the papers and couldn't read every page of the
    law's guidance, so check those it lists. Then decide, sign, and choose an address people can report to.
    Ofcom says to register with the National Crime Agency's reporting portal before you would ever need it.
-7. **Multiplayer server (GS45):** the DNS records are there. Run `make multiplayer-server`. See
+7. **Multiplayer server (GS45):** running for both sites, and kept up to date on each merge. See
    [`multiplayer/deploy/README.md`](multiplayer/deploy/README.md). The live site isn't told about it until online safety is signed.
 8. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
    `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
