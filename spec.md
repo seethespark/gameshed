@@ -110,7 +110,7 @@ A game must work when `Shed` is missing. The line is added only while collecting
 - **Nicknames** are the only name anyone else sees. So that one can't carry a message, a blocked-word list applies, there are at most 4 digits and 3 changes a day, and it stays the same for the life of a room. One an administrator resets stays reset until they allow another. They needn't be unique, and we say not to use a full name. Everyone
   chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it. Signing in with Google is in
   `specs/google-sign-in.md`.
-- **Email** goes through Postmark, and only to verify an address, reset a password, say that something is wrong (§8) or warn that an unused account will be
+- **Email** goes through Postmark, from `gameshed@seethespark.com` for now (the setting `email_from`), and only to verify an address, reset a password, say that something is wrong (§8) or warn that an unused account will be
   deleted. Postmark's open and click tracking stay off. Its token is a setting; with none, links are written to the log on a
   developer's machine and nothing is sent anywhere else.
 
@@ -348,4 +348,4 @@ Each gets its own spec before it is built.
 ## 14. Open questions
 
 None block approval. Nick answered the first four on 29 December 2026; see D13 to D16 in `PROGRESS.md`. Still to come, when
-their items start: a Google OAuth client (GS7), `gameshed.fun` set up in Postmark (GS6) and the VM itself (GS21).
+their items start: a Google OAuth client (GS7), an address Postmark lets us send from (GS6) and the VM itself (GS21).

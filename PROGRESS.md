@@ -157,3 +157,5 @@ don't open to the public until GS4 is accepted.**
   for five of the games' test files, whose paths changed. A branch made before this must have main merged into it before Vercel can build it.
 - **2026-12-31** Vercel builds only `main`, which is preview, and `vercel`, which is live. The free plan's daily limit held up a deployment after a day of building every
   push to every branch. Branches lose their own previews, and a pull request no longer shows Vercel's result: `scripts/vercel-build.sh` stands in for it.
+- **2026-12-31** Emails come from `gameshed@seethespark.com`, not `shed@gameshed.fun`, because of a temporary restriction in Postmark. It is the default of the
+  setting `email_from`, so an environment where that was set by hand keeps what it was given. GS50 changes it back.
