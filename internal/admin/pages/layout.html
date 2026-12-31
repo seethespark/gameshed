@@ -24,7 +24,8 @@
   .why { margin: 0 0 .375rem; font-size: .9375rem; color: #5b4636; }
   input:not([type=checkbox]) { width: 100%; max-width: 30rem; margin: 0 0 1rem; padding: .625rem .75rem; font: inherit; color: inherit; background: #fffaf0; border: 2px solid #2b1710; border-radius: .25rem; }
   form + form, form + details { margin-top: .75rem; }
-  select { display: block; margin: 0 0 1rem; padding: .625rem .75rem; font: inherit; color: inherit; background: #fffaf0; border: 2px solid #2b1710; border-radius: .25rem; }
+  details + form, details form button { margin-bottom: .5rem; }
+  select { display: block; max-width: 100%; margin: 0 0 1rem; padding: .625rem .75rem; font: inherit; color: inherit; background: #fffaf0; border: 2px solid #2b1710; border-radius: .25rem; }
   summary { min-height: 2.75rem; padding: .5rem 0; font-weight: bold; cursor: pointer; }
   .tick { display: flex; gap: .625rem; align-items: center; min-height: 2.75rem; font-weight: normal; }
   .tick input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: #7a2e12; }
@@ -41,6 +42,7 @@
   .card { margin: 0 0 1rem; padding: 1rem; background: #f7ecd6; border: 2px solid #b79c78; border-radius: .375rem; }
   .secret { padding: .5rem .75rem; margin: 0 0 .5rem; font: bold 1.125rem/1.4 ui-monospace, Consolas, monospace; background: #fffaf0; border: 2px dashed #2b1710; border-radius: .25rem; user-select: all; }
   .acts { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .acts form + form { margin-top: 0; }
   .off { color: #a3321d; font-weight: bold; }
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: .625rem .5rem; text-align: left; vertical-align: top; border-bottom: 1px solid #b79c78; }

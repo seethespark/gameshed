@@ -75,6 +75,13 @@ func TestKeepingEvidence(t *testing.T) {
 	for _, words := range []string{say("admin.evidence.when"), say("admin.evidence.images"), say("admin.evidence.danger"), "Qzxsam", "Qzxkit", "checked"} {
 		boss.want("asking", code, body, 200, words)
 	}
+	// A page with no words for its title shows the key.
+	untitled := func(what, body string) {
+		if strings.Contains(body, "admin.evidence") {
+			t.Errorf("%s shows a message key: %s", what, body)
+		}
+	}
+	untitled("asking", body)
 
 	// Only those ticked are copied.
 	code, to := boss.do("POST", "/admin/concerns/keep", "concern", concern.String(), "person", sam.who.ID.String())
@@ -151,6 +158,7 @@ func TestKeepingEvidence(t *testing.T) {
 	// Ending asks twice.
 	code, body = boss.do("POST", "/admin/evidence/end", "hold", id)
 	boss.want("ending, once", code, body, 200, say("admin.evidence.sure"))
+	untitled("ending", body)
 	if len(w.held.Rows()) != 1 {
 		t.Fatal("deleted the first time")
 	}

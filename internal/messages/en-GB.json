@@ -769,6 +769,8 @@
   "admin.concerns.note": "What did you do?",
   "admin.concerns.resolve": "Mark as dealt with",
   "admin.evidence.title": "Evidence",
+  "admin.evidence-keep.title": "Keep the evidence",
+  "admin.evidence-end.title": "Delete a copy early",
   "admin.evidence.when": "Keep evidence only for child abuse, or when the police ask. Not for ordinary complaints.",
   "admin.evidence.images": "Never copy, save or forward an image of child abuse, not even to report it.",
   "admin.evidence.danger": "If a child is in danger now, call 999.",
