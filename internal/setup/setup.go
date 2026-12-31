@@ -41,8 +41,14 @@ var (
 	ErrEnvironment = code.New("setup.environment")
 	// ErrNotLocal is development pointed at a database somewhere else.
 	ErrNotLocal = code.New("setup.not_local")
-	// ErrNoFile is a missing or incomplete File.
+	// ErrNoFile is a missing File.
 	ErrNoFile = code.New("setup.no_file")
+	// ErrNoLine is a File without one of the variables, or with nothing after its =.
+	ErrNoLine = code.New("setup.no_line")
+	// ErrMisnamed is a File whose variable has a longer name, such as DATABASE_URL_PREVIEW.
+	ErrMisnamed = code.New("setup.misnamed")
+	// ErrWrongFile is a File that says it is for another environment.
+	ErrWrongFile = code.New("setup.wrong_file")
 	// ErrAlreadySet is a variable that would win over a File.
 	ErrAlreadySet = code.New("setup.already_set")
 	// ErrOtherEnvironment is a database that was set up for another environment.
@@ -72,12 +78,28 @@ func ForHosted(name string) (Env, error) {
 			return Env{}, ErrAlreadySet.With("name", n).With("file", file)
 		}
 	}
-	if _, err := env.LoadFile(file, names...); err != nil {
+	read, err := env.LoadFile(file, names...)
+	if err != nil {
 		return Env{}, err
 	}
-	e := Env{Name: os.Getenv("APP_ENV"), DatabaseURL: os.Getenv("DATABASE_URL"), EncryptionKey: os.Getenv("ENCRYPTION_KEY")}
-	if e.Name != name || e.DatabaseURL == "" || e.EncryptionKey == "" {
+	if read.Path == "" {
 		return Env{}, ErrNoFile.With("environment", name).With("file", file)
+	}
+	e := Env{Name: os.Getenv("APP_ENV"), DatabaseURL: os.Getenv("DATABASE_URL"), EncryptionKey: os.Getenv("ENCRYPTION_KEY")}
+	// Names only: a value may be a secret.
+	for _, n := range names {
+		if os.Getenv(n) != "" {
+			continue
+		}
+		for _, other := range read.Ignored {
+			if strings.HasPrefix(other, n+"_") {
+				return Env{}, ErrMisnamed.With("name", n).With("found", other).With("file", file)
+			}
+		}
+		return Env{}, ErrNoLine.With("name", n).With("file", file)
+	}
+	if e.Name != name {
+		return Env{}, ErrWrongFile.With("environment", name).With("file", file)
 	}
 	return e, nil
 }

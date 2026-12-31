@@ -40,6 +40,12 @@ one isn't healthy within 20 seconds, the one before is put back and that commit 
 release; the whole of `make multiplayer-server` against a pretend server, with real builds from GitHub. **Not yet run on a real
 server:** the certificate, the firewall and systemd's restrictions while running.
 
+## The nightly deleting
+
+`gameshed-daily.timer` asks the live site to delete its old records after 3 each night (`specs/deletion.md`). It has nothing to do with games, and
+is here because this server is always on. To see how it went: `journalctl -u gameshed-daily -n 5`. To run it now: `sudo systemctl start gameshed-daily`.
+The secret is in `/etc/gameshed-daily/header`, readable by root alone. To change it, `gameshed-admin -production set tidy_secret`, then `make multiplayer-server`.
+
 ## The load test
 
 The target (SPEC.md §12) is 100 Helium High rooms with 99% of messages passed on within 5 ms. It starts its own copy of the

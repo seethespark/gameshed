@@ -11,14 +11,13 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** set up and connected on 30 December. Left to do:
-   - Run `make production` after each new migration. Five are waiting: 0008 and 0010 to 0013.
+   - Run `make production` after each new migration. 0013 is the newest.
    - Back it up: encrypted, and kept 30 days at most.
 4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
-5. **Deleting old records (GS41):** something must run `gameshed-admin -production tidy` once a day before accounts go live. The simplest is
-   a timer on a server of yours that can reach the database. The other ways are in `backlog.md`.
+5. **Deleting old records (GS41):** `make multiplayer-server` sets up a nightly timer on that server, and tries it once.
 6. **Online safety (GS36, GS43):** read `docs/online-safety/README.md`. An agent drafted the papers and couldn't read every page of the
    law's guidance, so check those it lists. Then decide, sign, and choose an address people can report to.
-7. **Multiplayer server (GS45):** add two DNS records, then run `make multiplayer-server` twice. See
+7. **Multiplayer server (GS45):** the DNS records are there. Run `make multiplayer-server`. See
    [`multiplayer/deploy/README.md`](multiplayer/deploy/README.md). The live site isn't told about it until online safety is signed.
 8. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
    `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`

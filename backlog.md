@@ -16,12 +16,13 @@ Set up on 30 December 2026: the live site connects, finds every migration applie
 ### GS39 Delete what has had its time
 **Status:** built · **Size:** S · **Plan:** stage 2 · **For:** person
 
-Built to `specs/deletion.md`. Nothing runs it daily until GS41. **To check:** run `gameshed-admin tidy` on your own machine, and look at `/admin/audit`.
+Built to `specs/deletion.md`. **To check:** run `gameshed-admin tidy` on your own machine, and look at `/admin/audit`.
 
 ### GS41 Run the deleting every day
-**Status:** todo · **Size:** S · **Plan:** stage 2 · **For:** person
+**Status:** built · **Size:** S · **Plan:** stage 2 · **For:** person
 
-Nick chooses. **Recommended:** a daily timer on one of his own servers, running `gameshed-admin -production tidy`: no web address and no secret to share. Or Vercel's cron, which can only send a secret held in an environment variable; or another scheduler that calls `/cron/tidy` with the `tidy_secret` setting. Must be in place before accounts go live. Then raise an alarm if no run has finished for two days.
+Nick chose his multiplayer server, 31 December. A timer there asks the live site to do it each night (`specs/deletion.md`). **To check:** run `make multiplayer-server`,
+which tries it once and says whether it works.
 
 ### GS7 Google sign-in
 **Status:** built · **Size:** S · **Plan:** stage 2 · **Waiting:** a Google OAuth client · **For:** person
@@ -152,9 +153,10 @@ Built with GS19. Nick installs it from `multiplayer/deploy/README.md`, then runs
 Built to `specs/multiplayer-library.md`: the lobby, tickets, reconnecting and packing, with a pretend network for tests. No game uses it until GS23 to GS26. **To check:** with the first of those, play a friend on two phones, and turn one's connection off and on.
 
 ### GS23 Tactical Command together
-**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Two or three players; the AI takes the rest. **Success:** a game survives the service restarting halfway.
+Built to `tacticalcommand/SPEC.md` §16, for two up to the number of powers. **To check:** play a war with a friend on two phones, turning one off and on. Is waiting
+bearable? Can you follow the computer's turns? Does it feel fair when the computer covers a friend's turn?
 
 ### GS24 Shed Golf together
 **Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person

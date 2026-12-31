@@ -8,6 +8,7 @@
 //	go run ./cmd/gameshed-admin make-admin           # asks for the address they sign in with
 //	go run ./cmd/gameshed-admin multiplayer-keys     # new keys for the multiplayer service
 //	go run ./cmd/gameshed-admin multiplayer-key      # just the public one, made if there is none
+//	go run ./cmd/gameshed-admin tidy-secret          # what the daily timer sends to start that, made if there is none
 //	go run ./cmd/gameshed-admin tidy                 # delete what has had its time (specs/deletion.md)
 //
 // With -production or -preview first, it reads .env.production or .env.preview and nothing else.
@@ -19,6 +20,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -105,6 +107,8 @@ func run(ctx context.Context, env setup.Env, in io.Reader, out io.Writer, args .
 		return setCollect(ctx, env, args[1], say)
 	case len(args) == 1 && args[0] == "tidy":
 		return tidyUp(ctx, env, say)
+	case len(args) == 1 && args[0] == "tidy-secret":
+		return tidySecret(ctx, env, out)
 	case len(args) == 1 && args[0] == "multiplayer-keys":
 		return multiplayerKeys(ctx, env, say)
 	case len(args) == 1 && args[0] == "multiplayer-key":
@@ -230,6 +234,29 @@ func multiplayerKey(ctx context.Context, env setup.Env, out io.Writer) error {
 		}
 	}
 	_, err = fmt.Fprintln(out, public)
+	return err
+}
+
+// tidySecret prints the secret that starts the daily deleting over the web, and makes one the first time.
+// All it can do is start a run that is due anyway. deploy.sh reads it.
+func tidySecret(ctx context.Context, env setup.Env, out io.Writer) error {
+	pool, live, err := env.OpenAs(ctx, env.App())
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	snap, err := live.Snapshot(ctx)
+	if err != nil {
+		return err
+	}
+	secret := snap.String(tidy.KeySecret)
+	if secret == "" {
+		secret = rand.Text() + rand.Text()
+		if _, err := live.Set(ctx, tidy.KeySecret, secret); err != nil {
+			return err
+		}
+	}
+	_, err = fmt.Fprintln(out, secret)
 	return err
 }
 

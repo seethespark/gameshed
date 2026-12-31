@@ -485,6 +485,13 @@ func TestAuditShowsTheDeleting(t *testing.T) {
 	v.want("the runs", code, body, 200, messages.Text("admin.tidy.accounts_unused", map[string]string{"count": "3"}))
 	v.want("a table with no words", code, body, 200, messages.Text("admin.tidy.rows", map[string]string{"count": "2", "what": "brand_new_table"}))
 	v.want("a run that stopped", code, body, 200, say("admin.audit.tidy.stopped"))
+	if strings.Contains(body, say("admin.audit.tidy.overdue")) {
+		t.Error("overdue on the day it ran")
+	}
+	old := w.now.Add(-49 * time.Hour)
+	w.pages.Runs = runs{{Started: w.now.Add(-time.Hour)}, {Started: old, Finished: &old}}
+	code, body = v.do("GET", "/admin/audit")
+	v.want("two days without a finished run", code, body, 200, say("admin.audit.tidy.overdue"))
 }
 
 func TestAccountPageLeadsHere(t *testing.T) {

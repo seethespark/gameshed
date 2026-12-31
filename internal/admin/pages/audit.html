@@ -2,6 +2,7 @@
 {{- if .Data.Show}}
 <section class="card">
 <h2>{{t "admin.audit.tidy"}}</h2>
+{{if and .Data.Runs .Data.Overdue}}<p role="alert">{{t "admin.audit.tidy.overdue"}}</p>{{end}}
 {{- range .Data.Runs}}
 <p><strong>{{at .At}}</strong>{{if .Stopped}} ({{t "admin.audit.tidy.stopped"}}){{end}}: {{range $i, $d := .Did}}{{if $i}}, {{end}}{{$d}}{{else}}{{t "admin.audit.tidy.nothing"}}{{end}}</p>
 {{- else}}
