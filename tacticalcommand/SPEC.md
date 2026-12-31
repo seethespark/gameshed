@@ -79,7 +79,7 @@ A dark operations-room map: deep blue-green ground, faint coastlines, routes as 
 
 ## 8. Code
 
-One `<script>` in sections: data, rules, AI, map and interface. All balance numbers, theatres, maps and nations sit in the data section at the top. The rules know nothing about the screen, so they can be tested without a browser, and the player and AI act through the same functions. The number of nations is read from the theatre, never assumed to be three.
+One `<script>` in sections: data, rules, AI, playing with friends (§16), map and interface. All balance numbers, theatres, maps and nations sit in the data section at the top. The rules know nothing about the screen, so they can be tested without a browser, and the player and AI act through the same functions. The number of nations is read from the theatre, never assumed to be three.
 
 ### Adding a theatre
 
@@ -105,7 +105,7 @@ Then add the theatre's id to `PLAYED` in `test/run.js`. The AI reads routes, the
 ### Saved games
 
 - The whole game is one plain object, the state: the board, the nations, any battle half fought, the dice seed and the difficulty. There is nothing else, so a loaded game plays on exactly as if it had never stopped.
-- `Rules.save(state)` gives JSON text with a version number. `Rules.load(text)` gives the state back, or nothing if the text is damaged or from another version. Neither touches the browser. Multiplayer will send the same text ([multiplayer](../multiplayer/SPEC.md) §11).
+- `Rules.save(state)` gives JSON text with a version number. `Rules.load(text)` gives the state back, or nothing if the text is damaged or from another version. Neither touches the browser. Playing with friends packs the same state smaller (§16).
 - The game is saved in the browser (`localStorage`) after every action, before it is animated. Nothing is sent anywhere. Without storage the game plays as before and forgets.
 - The start screen then offers **Carry on**, naming the nation, theatre, round and level, beside a new game. A new game replaces the save at its first action. A finished game clears it. The battle log is not kept.
 - Change the shape of the state and you must raise the version number.
@@ -235,3 +235,25 @@ Wins with the AI on all sides (1500 games at Easy and Medium, 300 at Hard), nati
 Balance holds at Medium, which is what it was tuned for. It does not hold at Easy or Hard: the Inca, Lunda and Babylon are the far ends. Easy games in South East Asia run long.
 
 **Impatience at Hard.** Careful rivals can wait for ever. After round 6 (8 in Central Africa, 10 in the Americas and 5 in South East Asia, set by the theatre's `patience`) each further round makes an attack worth more to a Hard AI.
+
+## 16. Playing with friends
+
+Two or more, each on their own screen: as many as the theatre has powers. The computer plays the rest. `specs/multiplayer-library.md` has the lobby and messages.
+
+**The fun is a rival who knows you, and never just sitting there.**
+
+- **Setting up.** The maker picks theatre and difficulty on the start screen. Once everybody is in, all pick a nation on one screen: the first tap gets it, and you can change until the war starts. The maker can change theatre or level there. **Start** waits for everyone who is here to choose; anyone else gets a free nation. If the maker is away for 30 seconds, the host can start. Who moves first is drawn by chance.
+- **While others play.** Every move is shown on every screen. Computer turns are brisk: about one move a second, faster if your screen is behind. You can **plan**: pick your land and a neighbour and see the odds as things stand. The plan is waiting when your attack phase comes. **Cheer** is the only thing you can say.
+- **Whose turn.** A strip over the map names every nation in turn order, with its badge and **You**, a friend's name or **Computer**, and marks the one playing. Your own lands have a dashed ring.
+- **A slow friend.** There is no clock. You can **nudge** them. If they drop out for 30 seconds, or are here but still for 2 minutes, anyone waiting may ask the **computer to play that turn**. If they haven't been seen since you opened the game, that takes 10 minutes: in a war of days, being away between turns is usual. It asks first. The friend can **take it back** at any moment, and the cover ends with the turn.
+- **Leaving** asks first. The computer takes the nation for good. To stop for now, close the page.
+- **Days.** A war waits 7 days with nobody in it. **Play with friends** lists it. Coming back shows which lands changed hands lately.
+- **The end.** The winner is named, nobody is told they lost badly, and if every friend's nation is knocked out the war ends there. **Play again** takes everybody back to choosing, same theatre and nations.
+
+**How browsers agree.** The rules use only whole-number dice and arithmetic that every browser does alike, and no `Math` function that may differ. So each browser applies the same rule actions to its own copy. The **host** alone works out the computer's moves and sends them as actions, so browsers never need to agree about the AI. Each action says which step of the war it is, so a late or repeated one does nothing. Each is checked for turn and legality. The snapshot is the state packed into under 1 KB.
+
+**The dice can be foreseen.** The seed is in every copy of the game, so a friend who digs into their browser could know each roll before attacking. Hiding it would need every player present at every battle, which would end games that last days. These are friends, let in by name, so it is accepted (`multiplayer/SPEC.md` §9).
+
+**STRIDE**, beyond the library's own. Spoofing: the seat comes from the library. A friend's nation moves only for its own seat. **Actions carry no proof of who is host**, so a doctored browser could send computer moves: only for a computer or covered nation, only legal ones, only the next step, never the dice (though it could pick which attack rolls them). It could also cover a turn, start early or say a friend has left without waiting; the friend undoes the first and last by doing anything. Tampering: every action is checked, a bad one ignored. Repudiation: nothing kept. Information: nicknames and the board, seen by the room. Denial of service: a covered or computer turn always ends. Elevation: nicknames are only drawn as text.
+
+**Success signal:** finished rooms (`finished_at`) for this game. A war survives the multiplayer service restarting halfway.

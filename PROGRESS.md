@@ -143,3 +143,6 @@ don't open to the public until GS4 is accepted.**
   last good build. `make test` now builds the server from only what Vercel is sent, and nothing is merged or deployed while Vercel's own build is failing.
 - **2026-12-31** GS41: the nightly timer asks the site over the web, where the backlog had recommended running `gameshed-admin` on the server. That would have
   put the live database's password on a machine facing the internet; this puts a secret there that can only start a run.
+- **2026-12-31** GS23 (PR 47) built by an agent, reviewed and merged. Accepted: a friend who digs into their browser can foresee the dice, or send legal moves for
+  the computer's nations, as the room can't prove who is host. Changed at review: a friend not seen since you came back can be covered after 10 minutes, not
+  30 seconds, because in a war of days everybody is away between turns.
