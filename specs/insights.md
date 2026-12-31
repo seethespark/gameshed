@@ -82,7 +82,7 @@ One group for each week, page (a game, or `shed`) and build, shown only if 5 dif
 then at most 20, in alphabetical order.
 
 **Comments are redacted by keeping, not by removing.** A list of names and places could never be whole, so only words on a
-list of about 1,600 everyday and game words are kept (`internal/insights/words.txt`), and a few marks. Everything else is
+list of about 1,600 everyday and game words are kept (`website/internal/insights/words.txt`), and a few marks. Everything else is
 `[x]`: names, nicknames, numbers, anything with a digit. Addresses, emails, links, handles and postcodes go whole. A capital
 letter in the middle of a sentence goes too, so that "Will" is not let through as a word. A comment with nothing left is
 dropped, and each is cut at 300 characters. A child can't write one.

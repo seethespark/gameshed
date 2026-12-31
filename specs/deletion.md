@@ -30,7 +30,7 @@ now. It runs whether or not `collect_data` is on: what is already held must stil
 
 ## A new table
 
-Every table in `internal/migrations/manifest.go` says one of two things: `Gone`, the SQL condition under which a row's
+Every table in `website/internal/migrations/manifest.go` says one of two things: `Gone`, the SQL condition under which a row's
 time is up (`$1` is now), or `Kept`, why the job needn't touch it. A test fails if a table says neither, or if one holding
 an account, address, username or nickname says it holds nothing about a person. So a new table adds one line. Its log, if
 it has one, is trimmed without saying anything.

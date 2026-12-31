@@ -5,7 +5,7 @@ play. `multiplayer/SPEC.md` has the web routes (§3) and the messages (§4 to §
 
 ## Where it is
 
-`internal/multiplayer/lib/multiplayer.js`, one file with no dependencies, served at `/lib/multiplayer.js`. The server adds it after
+`website/internal/multiplayer/lib/multiplayer.js`, one file with no dependencies, served at `/lib/multiplayer.js`. The server adds it after
 `/lib/shed.js`, only to games whose `game.json` allows two or more players. A game opened from disk has no `Shed`, and plays as ever.
 
 ## What a game writes
@@ -111,7 +111,7 @@ send anything.
 
 ## The pretend network
 
-`internal/multiplayer/lib/pretend.js` is for tests and never deployed. It speaks through the real library, by standing in for
+`website/internal/multiplayer/lib/pretend.js` is for tests and never deployed. It speaks through the real library, by standing in for
 `WebSocket`, `fetch` and the clock, so tests cover the library too. In Node it is `require`d; in a page it follows `multiplayer.js`
 as `window.pretend`.
 

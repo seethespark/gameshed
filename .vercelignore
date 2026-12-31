@@ -1,3 +1,0 @@
-# Not part of the deployed site. The first slash matters: without it, internal/multiplayer is left out too.
-/e2e/
-/multiplayer/
