@@ -17,7 +17,7 @@ import (
 // there are none to read.
 func (s *Store) Person(ctx context.Context, id ids.UUID, from, to time.Time) (evidence.Person, error) {
 	q := db.Q(ctx, s.pool)
-	p := evidence.Person{Account: id}
+	p := evidence.Person{Account: evidence.ID{UUID: id}}
 	err := q.QueryRow(ctx, `SELECT nickname, created_at, deleted_at IS NOT NULL FROM account WHERE account_id = $1`, id).Scan(&p.NicknameNow, &p.Joined, &p.Deleted)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, nil

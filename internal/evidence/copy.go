@@ -18,28 +18,40 @@ type Copy struct {
 	People  []Person  `json:"people"`
 }
 
+// ID is an identifier, written as text in the file. No account is all zeros.
+type ID struct{ ids.UUID }
+
+// MarshalText writes it in the usual form.
+func (i ID) MarshalText() ([]byte, error) { return []byte(i.String()), nil }
+
+// UnmarshalText reads it back.
+func (i *ID) UnmarshalText(b []byte) (err error) {
+	i.UUID, err = ids.ParseUUID(string(b))
+	return err
+}
+
 // Concern is what was reported, and who was there.
 type Concern struct {
-	ID          ids.UUID   `json:"concern_id"`
+	ID          ID         `json:"concern_id"`
 	Kind        string     `json:"kind"`
 	Raised      time.Time  `json:"raised"`
-	By          ids.UUID   `json:"raised_by_account_id"`
+	By          ID         `json:"raised_by_account_id"`
 	ByName      string     `json:"raised_by_nickname"`
 	ByChild     bool       `json:"raised_by_a_child"`
-	Room        ids.UUID   `json:"room_id"`
+	Room        ID         `json:"room_id"`
 	Game        string     `json:"game"`
 	RoomMade    *time.Time `json:"room_made"`
 	Present     []Present  `json:"who_was_there"`
 	ParentsTold *time.Time `json:"parents_emailed"`
 	AdminsTold  *time.Time `json:"administrators_emailed"`
 	Resolved    *time.Time `json:"dealt_with"`
-	ResolvedBy  ids.UUID   `json:"dealt_with_by_account_id"`
+	ResolvedBy  ID         `json:"dealt_with_by_account_id"`
 	Note        string     `json:"note"`
 }
 
 // Present is somebody who was in the room, or waiting outside it.
 type Present struct {
-	Account  ids.UUID   `json:"account_id"`
+	Account  ID         `json:"account_id"`
 	Name     string     `json:"nickname"`
 	Seat     int        `json:"seat"` // -1 if they were never let in
 	Maker    bool       `json:"made_the_room"`
@@ -50,7 +62,7 @@ type Present struct {
 
 // Person is what is held about one of the people in a concern.
 type Person struct {
-	Account      ids.UUID  `json:"account_id"`
+	Account      ID        `json:"account_id"`
 	NicknameThen string    `json:"nickname_then"`
 	NicknameNow  string    `json:"nickname_now"`
 	Deleted      bool      `json:"account_deleted"` // little is left of a deleted account
@@ -77,7 +89,7 @@ type Event struct {
 
 // Room is a room somebody was in, or asked to join.
 type Room struct {
-	ID       ids.UUID   `json:"room_id"`
+	ID       ID         `json:"room_id"`
 	Game     string     `json:"game"`
 	Made     time.Time  `json:"made"`
 	Ended    *time.Time `json:"ended"`
@@ -91,8 +103,8 @@ type Room struct {
 
 // Other is somebody else in a room.
 type Other struct {
-	Account ids.UUID `json:"account_id"`
-	Name    string   `json:"nickname_there"`
+	Account ID     `json:"account_id"`
+	Name    string `json:"nickname_there"`
 }
 
 // Visit is a game page somebody opened.

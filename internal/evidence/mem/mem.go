@@ -39,7 +39,7 @@ func (s *Store) Rows() []evidence.Hold {
 
 func (s *Store) Person(_ context.Context, id ids.UUID, _, _ time.Time) (evidence.Person, error) {
 	p := s.People[id]
-	p.Account, p.NicknameNow = id, s.Names[id]
+	p.Account, p.NicknameNow = evidence.ID{UUID: id}, s.Names[id]
 	return p, nil
 }
 

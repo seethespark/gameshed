@@ -88,7 +88,7 @@ func TestPerson(t *testing.T) {
 	if p.NicknameNow != "Sam Now" || p.Deleted || p.Joined.IsZero() || len(p.SignInWith) != 2 || len(p.SignIns) != 1 || len(p.Emails) != 1 || len(p.Visits) != 1 || len(p.Rooms) != 1 {
 		t.Fatalf("Person = %+v", p)
 	}
-	if r := p.Rooms[0]; r.Game != "golf" || r.Name != "Sam Then" || r.Admitted == nil || len(r.Others) != 1 || r.Others[0] != (evidence.Other{Account: kit, Name: "Kit Then"}) {
+	if r := p.Rooms[0]; r.Game != "golf" || r.Name != "Sam Then" || r.Admitted == nil || len(r.Others) != 1 || r.Others[0] != (evidence.Other{Account: evidence.ID{UUID: kit}, Name: "Kit Then"}) {
 		t.Errorf("room = %+v", r)
 	}
 	out, err := json.Marshal(p)

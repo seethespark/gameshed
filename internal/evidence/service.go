@@ -59,10 +59,10 @@ func (s *Service) Take(ctx context.Context, concern, by ids.UUID, chosen []ids.U
 		return ids.UUID{}, err
 	}
 	now := s.Now().UTC().Truncate(time.Microsecond)
-	cp := Copy{Taken: now, From: c.At.Add(-Window), To: c.At, Concern: Concern{ID: c.ID, Kind: c.Kind, Raised: c.At, By: c.By, ByName: c.ByName, ByChild: c.ByChild,
-		Room: c.Room, Game: c.Game, RoomMade: c.RoomMade, ParentsTold: c.ParentsTold, AdminsTold: c.AdminsTold, Resolved: c.Resolved, ResolvedBy: c.ResolvedBy, Note: c.Note}}
+	cp := Copy{Taken: now, From: c.At.Add(-Window), To: c.At, Concern: Concern{ID: ID{c.ID}, Kind: c.Kind, Raised: c.At, By: ID{c.By}, ByName: c.ByName, ByChild: c.ByChild,
+		Room: ID{c.Room}, Game: c.Game, RoomMade: c.RoomMade, ParentsTold: c.ParentsTold, AdminsTold: c.AdminsTold, Resolved: c.Resolved, ResolvedBy: ID{c.ResolvedBy}, Note: c.Note}}
 	for _, p := range c.Players {
-		cp.Concern.Present = append(cp.Concern.Present, Present(p))
+		cp.Concern.Present = append(cp.Concern.Present, Present{Account: ID{p.Account}, Name: p.Name, Seat: p.Seat, Maker: p.Maker, Asked: p.Asked, Admitted: p.Admitted, Left: p.Left})
 	}
 	for _, who := range In(c) {
 		if !slices.Contains(chosen, who.Account) {
