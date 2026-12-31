@@ -34,7 +34,7 @@ const (
 // Declarations declares them.
 var Declarations = []settings.Declaration{
 	{Key: KeyToken, Scope: settings.ScopeWeb, Kind: settings.KindString, Sensitive: true},
-	{Key: KeyFrom, Scope: settings.ScopeWeb, Kind: settings.KindString, Default: "shed@gameshed.fun", Validate: settings.ValidAddress(KeyFrom)},
+	{Key: KeyFrom, Scope: settings.ScopeWeb, Kind: settings.KindString, Default: "gameshed@seethespark.com", Validate: settings.ValidAddress(KeyFrom)},
 	{Key: KeyAddress, Scope: settings.ScopeWeb, Kind: settings.KindURL, Default: defaultAddress, HasConsequence: true},
 }
 

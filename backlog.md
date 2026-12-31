@@ -109,6 +109,17 @@ rivals play each other (58%).
 Somebody able to change the database could swap one encrypted setting for another, as nothing ties the value to its name. The cipher can do it since GS44
 (`EncryptFor`). Values already saved must still be read, and be bound when next saved.
 
+### GS49 A content security policy for games while collecting is on
+**Status:** todo · **Size:** S · **Plan:** stage 6 · **For:** agent.claude.sonnet
+
+While collecting is off, the browser is told to let pages send nothing anywhere. While it is on, game pages have no such rule. They should have one that allows
+this site and the multiplayer address and nobody else, so a mistake in a game can't send anything about a child elsewhere.
+
+### GS50 Send email from gameshed.fun again
+**Status:** blocked · **Size:** S · **Plan:** stage 1 · **For:** person · **Waiting:** Postmark lifting its temporary restriction
+
+Verify `gameshed.fun` in Postmark, then change the default of `email_from`. A child or parent should see an address that matches the site they signed up to.
+
 ### GS37 The "Something's wrong" button
 **Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 

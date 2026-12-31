@@ -13,7 +13,8 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 3. **Database (GS38):** set up and connected on 30 December. Left to do:
    - Run `make production` after each new migration. 0014 is the newest, and the nightly deleting needs it.
    - Back it up: encrypted, and kept 30 days at most.
-4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
+4. **Postmark:** make a server for Game Shed, check that `gameshed@seethespark.com` may send, and sign the data processing agreement.
+   Emails come from there until Postmark lets `gameshed.fun` send (GS50).
 5. **Deleting old records (GS41):** `make multiplayer-server` sets up a nightly timer on that server, and tries it once.
 6. **Online safety (GS36, GS43):** read `docs/online-safety/README.md`. An agent drafted the papers and couldn't read every page of the
    law's guidance, so check those it lists. Then decide, sign, and choose an address people can report to.
@@ -115,7 +116,7 @@ Keep a copy of `ENCRYPTION_KEY` in a password manager. `collect_data` stays off,
 |---|---|
 | `make dev` | Runs the server |
 | `make test` | Go tests and the game tests, a few minutes (needs Node) |
-| `make test-e2e` | Playwright, from the shed into every game. First time: `cd e2e && npm ci && npx playwright install chromium` |
+| `make test-e2e` | Playwright, from the shed into every game. First time: `cd website/e2e && npm ci && npx playwright install chromium` |
 | `make lint` | `go vet`, `gofmt`, the links in the documents and, if installed, `gitleaks` |
 | `make generate` | Rebuilds `website/games/duckface/index.html` |
 
@@ -166,4 +167,5 @@ Deployments include only those two files, so a game with separate images or scri
 
 ## Deploy
 
-Work is merged to `main` by pull request. Merging `main` into the `vercel` branch puts it live. Every other branch gets a preview.
+Work is merged to `main` by pull request. Merging `main` into the `vercel` branch puts it live.
+Vercel builds only those two branches (`website/vercel.json`), as the free plan limits builds a day. `make test` builds what Vercel would be sent.
