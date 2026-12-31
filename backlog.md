@@ -79,9 +79,10 @@ Built to `specs/feedback.md`. **To check:** open `feature.feedback` at `/admin/g
 Built to `specs/shelf.md`. The shelf holds any number of games and scrolls from six. **To check:** open `feature.votes` at `/admin/gates`, star a game, and see the count at `/admin/feedback`.
 
 ### GS17 Insights API
-**Status:** todo · **Size:** M · **Plan:** stage 4 · **Waiting:** GS13, GS15 · **For:** agent.claude.opus
+**Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 
-`standards.md` §6. Groups under five are suppressed and every call is audited.
+Built to `specs/insights.md`; `docs/insights.md` tells an agent how to use it. It needs collecting on, so it isn't on the live site yet. **To check:** with
+collecting on, make a token at `/admin/insights`, try the example in `docs/insights.md`, then revoke it and see it refused.
 
 ### GS45 A preview environment, and deploying the multiplayer server
 **Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person

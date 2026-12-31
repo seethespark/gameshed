@@ -32,6 +32,7 @@ type world struct {
 	company    map[ids.UUID]account.Company
 	closed     []string // gates
 	public     ed25519.PublicKey
+	store      *mem.Store
 }
 
 func (w *world) Company(_ context.Context, id ids.UUID) (account.Company, error) {
@@ -45,10 +46,10 @@ func (w *world) Company(_ context.Context, id ids.UUID) (account.Company, error)
 func open(t *testing.T) *world {
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w := &world{t: t, now: time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC), collecting: true, service: true, public: pub,
-		people: map[string]account.Account{}, company: map[ids.UUID]account.Company{}}
+		people: map[string]account.Account{}, company: map[ids.UUID]account.Company{}, store: mem.New()}
 	now := func() time.Time { return w.now }
 	web := rooms.NewWeb(rooms.Web{
-		Rooms: &rooms.Rooms{Store: mem.New(), People: w, Now: now, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: now},
+		Rooms: &rooms.Rooms{Store: w.store, People: w, Now: now, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: now},
 			Service: func(context.Context) (rooms.Service, bool) {
 				return rooms.Service{Address: "wss://play.example/v1", Key: key}, w.service
 			}},
@@ -414,5 +415,24 @@ func TestANameStaysTheSameInARoom(t *testing.T) {
 	}
 	if _, got = w.do("Sam", "GET", "/"+room, ""); got.Players[1].Nickname != "Zoe" {
 		t.Errorf("the room shows %q", got.Players[1].Nickname)
+	}
+}
+
+// Only somebody with a seat is counted as back, and only the day is kept.
+func TestComingBackIsCounted(t *testing.T) {
+	w := open(t)
+	room := w.room("Sam", "2")
+	for who, status := range map[string]int{"Sam": 200, "Zoe": 404, "": 401} {
+		if code, got := w.do(who, "POST", "/"+room+"/back", ""); code != status {
+			t.Errorf("%q: %d %+v", who, code, got)
+		}
+	}
+	w.do("Zoe", "POST", "/"+room+"/ask", "")
+	if code, _ := w.do("Zoe", "POST", "/"+room+"/back", ""); code != 404 {
+		t.Errorf("still waiting outside: %d", code)
+	}
+	day := time.Date(2026, 12, 30, 0, 0, 0, 0, time.UTC)
+	if len(w.store.Back) != 1 || w.store.Back[day] != 1 {
+		t.Errorf("counted %v", w.store.Back)
 	}
 }

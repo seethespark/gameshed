@@ -66,7 +66,7 @@
       }
 
       const errors = [];
-      const net = { errors, finished: 0, largest: { act: 0, cast: 0, save: 0 } };
+      const net = { errors, finished: 0, cameBacks: 0, largest: { act: 0, cast: 0, save: 0 } };
 
       // ---------- the service (multiplayer/SPEC.md) ----------
 
@@ -499,6 +499,7 @@
         }
         if (what === 'leave') { me.state = 'left'; return [200, {}]; }
         if (what === 'finished') { net.finished++; return [200, {}]; }
+        if (what === 'back') { net.cameBacks++; return [200, {}]; }
         return notFound;
       }
 

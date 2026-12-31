@@ -24,6 +24,7 @@ import (
 	"gameshed/internal/feedback"
 	"gameshed/internal/gate"
 	"gameshed/internal/ids"
+	"gameshed/internal/insights"
 	"gameshed/internal/limit"
 	"gameshed/internal/messages"
 	"gameshed/internal/passkey"
@@ -56,6 +57,8 @@ type Pages struct {
 	Usage  *usage.Service
 	// Feedback is what players say, and what they say is wrong.
 	Feedback *feedback.Service
+	// Insights are the tokens agents read production with.
+	Insights *insights.Tokens
 	// Stars are counted beside the feedback figures, and nowhere else. Optional.
 	Stars *votes.Service
 	// Runs are what the daily deleting did. Optional.
@@ -98,7 +101,7 @@ type Route struct {
 type section struct{ Path, Permission string }
 
 // The menu, in the standard's order.
-var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"concerns", ConcernsManage}, {"feedback", FeedbackRead}, {"usage", UsageRead}, {"errors", ErrorsRead}, {"audit", AuditRead}}
+var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"concerns", ConcernsManage}, {"feedback", FeedbackRead}, {"usage", UsageRead}, {"errors", ErrorsRead}, {"insights", InsightsRead}, {"audit", AuditRead}}
 
 // New prepares the pages.
 func New(p Pages) *Pages {
@@ -140,6 +143,9 @@ func New(p Pages) *Pages {
 		"POST /admin/concerns/resolve":        {ConcernsManage, false, p.resolveConcern},
 		"GET /admin/usage":                    {UsageRead, false, p.usage},
 		"GET /admin/errors":                   {ErrorsRead, false, p.errors},
+		"GET /admin/insights":                 {InsightsRead, false, p.insights},
+		"POST /admin/insights/tokens":         {InsightsRead, false, p.makeToken},
+		"POST /admin/insights/revoke":         {InsightsRead, false, p.revokeToken},
 		"GET /admin/audit":                    {AuditRead, false, p.audit},
 	}
 	p.layout = map[string]*template.Template{}
@@ -148,7 +154,7 @@ func New(p Pages) *Pages {
 		"day": func(t time.Time) string { return t.Format("2 Jan 2006") },
 		"at":  func(t time.Time) string { return t.In(london).Format("2 Jan 2006, 15:04") },
 	}
-	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups", "usage", "errors", "feedback", "concerns"} {
+	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups", "usage", "errors", "feedback", "concerns", "insights"} {
 		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
 	}
 	p.mux = http.NewServeMux()

@@ -114,6 +114,12 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS16 (PR 39) built by an agent, reviewed and merged with its table. With stars showing, shelves are taller and scroll from
   three games. The order is read once a minute; if it can't be, the shelf keeps its default order.
 - **2026-12-30** GS22 (PR 37) built by an agent, reviewed and merged. Somebody joining isn't told whose game it is until they have asked, as
+  the server tells a stranger nothing. Reconnections that succeed are counted from GS17 on.
+- **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
+  Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
+- **2026-12-30** GS17 (PR 41) built by an agent, reviewed and merged with its tables. It departs from `standards.md` §6: no SLO burn, as there are no
+  targets yet; errors come without their messages, as anybody can send one saying anything; and all of it is missing while collecting is off, as
+  tokens couldn't be revoked then. On a small site most counts will be held back. It reads Vercel's own `VERCEL_GIT_COMMIT_SHA`, not a setting of ours.
   the server tells a stranger nothing. Reconnections that succeed aren't counted anywhere yet, so half its success signal waits for GS17.
 - **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
   Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.

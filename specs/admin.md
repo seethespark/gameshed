@@ -12,6 +12,7 @@ Where the site is looked after. Like accounts, none of it exists while `collect_
 | `/admin/accounts` | `accounts.manage` | Find somebody, stop or allow them, reset their nickname, or allow them another |
 | `/admin/roles` | `roles.assign` | Who holds each role, giving and taking away. Making and deleting takes `roles.manage` |
 | `/admin/settings` | `settings.manage` | Every setting. `collect_data` can be turned off here, never on |
+| `/admin/insights` | `insights.read` | Make and revoke the tokens agents read production with (`specs/insights.md`) |
 | `/admin/audit` | `audit.read` | Who changed what, and when. Never the values |
 
 Gates, Groups, Usage, Votes, Feedback and Errors arrive with their own items.

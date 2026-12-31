@@ -356,6 +356,35 @@ test.describe('an account', () => {
     await expect(page.locator('main')).toContainText(/index\.html:\d+:\d+/);
     await shot('admin-errors');
 
+    // The Insights API (GS17): a token is made on the page, shown once, reads, and can be revoked.
+    await page.goto('/admin');
+    await page.getByRole('navigation').getByRole('link', { name: 'Insights access' }).click();
+    await page.getByLabel('Agent').fill(`agent.test.e2e-${info.project.name}`);
+    await page.getByRole('button', { name: 'Make the token' }).click();
+    const token = await page.locator('.secret').textContent();
+    expect(token).toMatch(/^gsi_[\w-]{43}$/);
+    await shot('admin-insights-new');
+    const read = (what, key) => page.request.get(`/insights/v1/${what}`, { headers: { Authorization: `Bearer ${key}` } });
+    for (const what of ['events', 'feedback', 'errors', 'jobs', 'deploys']) {
+      const answer = await read(what, token);
+      expect(answer.status(), what).toBe(200);
+      const body = await answer.text();
+      expect(body, what).not.toMatch(/Shed Keeper|Sam Smith|lost the moth|@/);
+      if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, `insights-${what}.json`), body);
+    }
+    await page.goto('/admin/insights');
+    await expect(page.locator('main')).not.toContainText(token);
+    const size = page.viewportSize();
+    for (const [width, height] of [[1280, 800], [390, 844]]) {
+      await page.setViewportSize({ width, height });
+      await shot(`admin-insights-${width}`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `insights is too wide at ${width}`).toBeLessThanOrEqual(0);
+    }
+    await page.setViewportSize(size);
+    await page.locator('tbody tr', { hasText: `agent.test.e2e-${info.project.name}` }).first().getByRole('button', { name: 'Revoke' }).click();
+    await expect(page.getByRole('status')).toContainText('no longer works');
+    expect((await read('events', token)).status()).toBe(401);
+
     // Statistics off, on the privacy page: nothing more is sent, errors included.
     await game.goto('/privacy');
     await game.getByLabel('Send play statistics and error reports').uncheck();

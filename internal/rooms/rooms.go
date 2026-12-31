@@ -15,6 +15,7 @@ import (
 	"gameshed/internal/code"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
+	"gameshed/internal/usage"
 )
 
 const (
@@ -51,6 +52,7 @@ var (
 	makeRoom  = limit.Rule{Name: "room_make", Max: 10, Window: time.Hour}
 	askToJoin = limit.Rule{Name: "room_ask", Max: 30, Window: time.Hour}
 	getTicket = limit.Rule{Name: "room_ticket", Max: 200, Window: time.Hour}
+	cameBack  = limit.Rule{Name: "room_back", Max: 60, Window: time.Hour}
 )
 
 // Room is a game somebody made for their friends.
@@ -126,6 +128,8 @@ type Store interface {
 	// Extend puts off a room's end, and never brings it forward.
 	Extend(ctx context.Context, room ids.UUID, until time.Time) error
 	Finish(ctx context.Context, room ids.UUID, at time.Time) error
+	// CameBack counts, for the UK day, somebody who got back into a room. Nothing says who.
+	CameBack(ctx context.Context, day time.Time) error
 	End(ctx context.Context, room ids.UUID, at time.Time) error
 }
 
@@ -429,6 +433,21 @@ func (s *Rooms) Remove(ctx context.Context, maker ids.UUID, code string, seat in
 		return Room{}, err
 	}
 	return r, nil
+}
+
+// Back counts that somebody who had lost a room got back into it (specs/insights.md). Only their
+// browser can know that it worked, so it is its word that is taken.
+func (s *Rooms) Back(ctx context.Context, who ids.UUID, code string) error {
+	_, p, err := s.Look(ctx, who, code)
+	if err != nil {
+		return err
+	} else if !p.In() {
+		return ErrNotFound
+	}
+	if err := s.Limits.Allow(ctx, cameBack, who.String()); err != nil {
+		return err
+	}
+	return s.Store.CameBack(ctx, usage.UKDay(s.Now()))
 }
 
 // Finish records that a game was played to its end, which is how we know that this works.

@@ -37,6 +37,8 @@ import (
 	gates "gameshed/internal/gate/pg"
 	"gameshed/internal/google"
 	"gameshed/internal/ids"
+	"gameshed/internal/insights"
+	asked "gameshed/internal/insights/pg"
 	"gameshed/internal/limit"
 	"gameshed/internal/mail"
 	"gameshed/internal/members"
@@ -98,7 +100,7 @@ func main() {
 		log.Fatal(messages.ForError(err))
 	}
 	if d != nil {
-		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage, d.feedback, d.votes, multiplayer.Pages{}}
+		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage, d.feedback, d.votes, multiplayer.Pages{}, d.insights}
 		o.Stars = d.votes.Service
 		o.Script, o.Together = usage.Script, multiplayer.Script
 		o.Gates, o.Viewer = d.gates, d.viewer
@@ -140,6 +142,7 @@ type database struct {
 	tidy    *tidy.Route
 
 	feedback *feedback.Web
+	insights *insights.API
 	votes    *votes.Web
 }
 
@@ -166,11 +169,18 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
+	read := asked.New(pool)
+	build, committed := insights.Running(os.Getenv("VERCEL_GIT_COMMIT_SHA")) // the host's own, not one we set
 	if err := ready(ctx); errors.Is(err, shadowlog.ErrUnsafeRole) && env.Production() {
 		pool.Close()
 		return nil, err
 	} else if err != nil {
 		slog.Warn("the database isn't ready; the games are unaffected", "problem", err)
+	} else if build != "" {
+		// Nothing about anybody, so it is noted whether or not collecting is on.
+		if err := read.Deployed(ctx, insights.Deploy{Build: build, Committed: committed, FirstSeen: time.Now().Truncate(time.Minute)}); err != nil {
+			slog.Warn("this build couldn't be noted", "problem", err)
+		}
 	}
 	limitKey, err := env.LimitKey()
 	if err != nil {
@@ -211,6 +221,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 	daily := &tidy.Job{Pool: pool, Accounts: people, Tables: migrations.Tables, Collecting: collecting.Allowed, Usage: counted.Tidy, Feedback: told.Scrub,
 		Quiet: &mail.Sender{Settings: live, Development: env.Development()}}
 	var joining *members.Pages
+	tokens := &insights.Tokens{Store: read, Now: time.Now}
 	looking := admin.New(admin.Pages{
 		Who:      func(r *http.Request) (account.Account, string, bool, error) { return joining.Who(r) },
 		Accounts: people,
@@ -223,6 +234,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		Gates:    doors,
 		Usage:    counted,
 		Feedback: told,
+		Insights: tokens,
 		Stars:    stars,
 		Fixed:    []string{collect.Key},
 	})
@@ -310,6 +322,8 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 			return err == nil && doors.For(r.Context(), v)(feedback.Gate, false).Answer == gate.Open
 		},
 	})
+	answering := &insights.API{Store: read, Source: read, Runs: tidy.Runs{Pool: pool}, Limits: limits, Now: time.Now, Build: build, Committed: committed,
+		From: func(r *http.Request) string { return joining.From(r) }}
 	voting := votes.NewWeb(votes.Web{Service: stars, Limits: limits, Who: joining.Seen,
 		May: func(r *http.Request, game string, on bool) bool {
 			v, err := viewer(r)
@@ -326,7 +340,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 			})
 		},
 	})
-	return &database{votes: voting, feedback: listening, collect: collecting, gates: doors,
+	return &database{insights: answering, votes: voting, feedback: listening, collect: collecting, gates: doors,
 		viewer:  viewer,
 		members: joining, admin: looking, rooms: playing, usage: measured,
 		tidy: &tidy.Route{Job: daily, Secret: func(ctx context.Context) string {

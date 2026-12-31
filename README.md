@@ -11,7 +11,7 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** set up and connected on 30 December. Left to do:
-   - Run `make production` after each new migration. Three are waiting: 0008, 0010 and 0011.
+   - Run `make production` after each new migration. Five are waiting: 0008 and 0010 to 0013.
    - Back it up: encrypted, and kept 30 days at most.
 4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
 5. **Deleting old records (GS41):** something must run `gameshed-admin -production tidy` once a day before accounts go live. The simplest is

@@ -1,0 +1,39 @@
+{{define "content"}}
+<p>{{t "admin.insights.why"}}</p>
+{{- with .Data.Secret}}
+<div class="card" role="status">
+<h2>{{t "admin.insights.new"}}</h2>
+<p class="secret">{{.}}</p>
+<p>{{t "admin.insights.once"}}</p>
+</div>
+{{- end}}
+<section class="card">
+<h2>{{t "admin.insights.make"}}</h2>
+<form method="post" action="/admin/insights/tokens">
+<label for="agent">{{t "admin.insights.agent"}}</label>
+<p class="why" id="agent-why">{{t "admin.insights.agent.why"}}</p>
+<input id="agent" name="agent" maxlength="60" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="agent-why" required>
+<button class="main">{{t "admin.insights.go"}}</button>
+</form>
+</section>
+{{- if .Data.Tokens}}
+<div class="wide"><table>
+<thead><tr><th>{{t "admin.insights.agent"}}</th><th>{{t "admin.insights.state"}}</th><th>{{t "admin.insights.by"}}</th><th>{{t "admin.insights.made"}}</th><th>{{t "admin.insights.ends"}}</th><th>{{t "admin.insights.used"}}</th><th></th></tr></thead>
+<tbody>
+{{- range .Data.Tokens}}
+<tr>
+<td data-is="{{t "admin.insights.agent"}}">{{.Agent}}</td>
+<td data-is="{{t "admin.insights.state"}}">{{.State}}</td>
+<td data-is="{{t "admin.insights.by"}}">{{.MadeByName}}</td>
+<td data-is="{{t "admin.insights.made"}}">{{day .Made}}</td>
+<td data-is="{{t "admin.insights.ends"}}">{{day .Expires}}</td>
+<td data-is="{{t "admin.insights.used"}}">{{with .LastUsed}}{{at .}}{{else}}{{t "admin.insights.never"}}{{end}}</td>
+<td>{{if not .Revoked}}<form method="post" action="/admin/insights/revoke"><input type="hidden" name="token" value="{{.ID}}"><button class="grave">{{t "admin.insights.revoke"}}</button></form>{{end}}</td>
+</tr>
+{{- end}}
+</tbody>
+</table></div>
+{{- else}}
+<p>{{t "admin.insights.none"}}</p>
+{{- end}}
+{{end}}

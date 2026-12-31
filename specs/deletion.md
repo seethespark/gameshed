@@ -21,6 +21,8 @@ now. It runs whether or not `collect_data` is on: what is already held must stil
 | Error | 90 days after it last happened |
 | Comment in feedback | 2 years, the face staying, or when the account is deleted (`specs/feedback.md`) |
 | Concern, and who was there | 2 years after it is resolved |
+| Calls to the Insights API, builds that have run, counts of events | 2 years (`specs/insights.md`) |
+| Which agents had leave to read | Kept |
 | Star on a game | Marked deleted when taken back, or when the account is deleted (`specs/shelf.md`) |
 | Totals of play | Kept: they hold nothing about a person |
 
