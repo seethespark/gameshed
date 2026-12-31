@@ -36,6 +36,11 @@ Your parent can:
 
 Until they say yes, you can only play together with your family.
 
+## If something very serious happens
+
+If somebody may be hurting a child, we keep a locked copy of what happened for a year, to give to the police. If somebody
+breaks the rules very badly, we can stop them coming back.
+
 ## Your choices
 
 You can ask what we know about you, ask us to fix it, or ask us to delete it. Ask a grown-up to help.

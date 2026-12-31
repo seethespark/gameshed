@@ -49,6 +49,7 @@ an IP address, or a /64 for IPv6, kept only as a keyed hash until its time is up
 |---|---|
 | **Guessing passwords** | Argon2id, the limits above, and refusing passwords already on attackers' lists |
 | **Finding out who has an account** | The same words, status and work for every failure. Joining and forgotten passwords take at least 1.5 seconds whatever happens. The owner is told by email instead |
+| **Finding out who is banned** | A banned address gets the same words, status and time as any other, and is told by email (`specs/evidence.md`) |
 | **Planting a password on somebody's address** | Confirming takes the password, and a newer attempt ends an older one |
 | **Forms posted from other sites** | Refused unless the browser says they came from this address. Cookies are `SameSite=Lax` |
 | **Stealing a session** | Cookies are out of reach of scripts, HTTPS only and tied to this address by `__Host-`. Only a hash is stored |
