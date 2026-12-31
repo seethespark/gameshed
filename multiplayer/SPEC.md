@@ -361,13 +361,14 @@ game data.
 
 ### Tactical Command
 
-- A player's choices are actions, in the form its rules already use. `Rules.save` and `Rules.load` are the snapshot.
-- Nations without a player stay with the AI. Its choices depend only on the shared state, so every browser works them out alike and
-  nothing is sent.
+`tacticalcommand/SPEC.md` §16.
+
+- A player's choices are actions, in the form its rules already use. The snapshot is the game's state, packed small.
+- The host alone works out the computer's moves and sends them as actions, so browsers need not agree about the AI.
 - If a player leaves for good, the host sends an action that hands their nation to the AI. It has to be an action, so that every browser
   switches at the same point.
-- The host saves after each turn. `keep` is 7 days, so a game can stretch over a week.
-- It doesn't pause when someone drops. It waits when it's their turn.
+- The host saves as the war changes. `keep` is 7 days, so a game can stretch over a week.
+- It doesn't pause when someone drops. It waits when it's their turn, unless somebody asks the computer to play that turn.
 
 ### Helium High
 
