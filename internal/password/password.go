@@ -16,8 +16,9 @@ import (
 	"gameshed/internal/code"
 )
 
-// MinLength is the only rule about what a password contains (standards features.md).
-const MinLength = 15
+// MinLength is the only rule about what a password contains. The standard says 15; Nick chose 8, as
+// this is a site for fun (PROGRESS.md D28). common.txt must hold every common password this long.
+const MinLength = 8
 
 // ErrTooShort is a password shorter than MinLength. It carries "min".
 var ErrTooShort = code.New("password.too_short")
