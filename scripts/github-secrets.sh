@@ -57,7 +57,9 @@ for site in preview production; do
 	value ".env.$site" DATABASE_URL | gh secret set DATABASE_URL --env $env
 	value ".env.$site" ENCRYPTION_KEY | gh secret set ENCRYPTION_KEY --env $env
 	printf %s "$SERVER" | gh secret set SERVER --env $env
-	gh secret set SERVER_KEY --env $env <"$key"
+	# A pipe, not <"$key": gh installed as a snap may not read files in ~/.ssh, even ones handed to it.
+	# shellcheck disable=SC2002
+	cat "$key" | gh secret set SERVER_KEY --env $env
 	printf %s "$known" | gh secret set SERVER_KNOWN_AS --env $env
 	echo "$site: ready, for $branch only"
 done
