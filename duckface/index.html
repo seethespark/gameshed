@@ -92,6 +92,21 @@
   .shot p { margin-top: 5px; font-size: 14px; }
   .shot button { margin-top: 8px; }
   .shot.near { background: #f1ead8; border-style: dashed; }
+  /* With friends: the shared script's line sits at the top centre, so everything starts below it. */
+  body.together #app { top: calc(env(safe-area-inset-top) + 40px); }
+  body.together .screen { padding-top: max(52px, env(safe-area-inset-top)); }
+  body.together #meta b { display: block; }
+  #mates { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-left: auto; font-size: 14px; font-weight: 700; }
+  #mates span { background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; padding: 0 7px; line-height: 18px; white-space: nowrap; }
+  #hud.col #mates { flex-basis: 100%; margin-left: 0; flex-direction: column; align-items: flex-start; }
+  @media (max-aspect-ratio: 28/25) { #mates { flex-basis: 100%; margin-left: 0; flex-wrap: nowrap; justify-content: center; overflow: hidden; } }
+  @media (max-aspect-ratio: 28/25) and (max-width: 520px) { #mates { font-size: 12px; gap: 4px; } #mates span { padding: 0 3px; overflow: hidden; text-overflow: ellipsis; min-width: 0; } }
+  #waiting { position: absolute; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  #waitingText { background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; padding: 4px 10px; font-weight: 700; font-size: 15px; text-align: center; }
+  #cardRows { list-style: none; margin-top: 10px; text-align: left; }
+  #cardRows li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 2px dashed rgba(43,23,16,.35); padding: 4px 0; }
+  #cardDuck { display: block; margin: 10px auto 0; width: 150px; height: 150px; border: 2px solid var(--ink); }
+  @media (max-height: 460px) { #cardDuck { float: right; width: 100px; height: 100px; margin: 0 0 0 10px; } }
   @media (max-height: 460px) {
     .sheet { padding: 12px 18px 14px; max-width: 640px; }
     .sheet::before { display: none; }
@@ -115,6 +130,7 @@
 <canvas id="play" tabindex="0" role="application" aria-label="Craft table. Tab chooses a scrap, arrow keys move it, Q and E turn it, F flips it, square brackets change the order, Delete puts it away."></canvas>
 <div id="app">
   <div id="hud" class="box" hidden>
+    <button id="bLeave" aria-label="Leave the game" hidden><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M9 12h9"/></svg></button>
     <button id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
     <div id="clock"><span id="time">90</span><span id="meta"><b id="round">Round 1</b><span id="score">0 points</span></span></div>
     <button id="bNew">New scraps</button>
@@ -122,6 +138,7 @@
     <button id="bDone">Gallery</button>
     <button id="bMute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="waves" d="M16 9q2.5 3 0 6M19 6.5q4.500 5.500 0 11"/></svg></button>
     <div id="pile" aria-hidden="true"></div>
+    <div id="mates" aria-label="Friends" hidden></div>
   </div>
   <div id="quack" class="box" hidden>
     <svg id="dial" viewBox="0 0 240 150" aria-hidden="true"></svg>
@@ -138,6 +155,7 @@
     <button id="tDown" aria-label="Send back"><svg viewBox="0 0 24 24"><path d="M4 4h11v11H4z"/><path d="M19 9h1v11H9v-1" /><path d="M12 18h6v-6" stroke-width="1.5"/></svg></button>
   </div>
   <div id="hint" class="box" hidden></div>
+  <div id="waiting" class="box" hidden><span id="waitingText"></span><button id="bQuack">Quack!</button></div>
 </div>
 <div id="flash"></div>
 
@@ -155,7 +173,7 @@
       <li>Double-click or double-tap to flip.</li>
       <li>Hold the needle on DUCK for one second.</li>
     </ul>
-    <div class="row-b"><button id="bPlay" class="main">Play</button><button id="bJust">Just Ducks (no clock)</button></div>
+    <div class="row-b"><button id="bPlay" class="main">Play</button><button id="bJust">Just Ducks (no clock)</button><button id="bFriends" hidden>Play with friends</button></div>
     <p id="bestLine" hidden></p>
   </div>
 </div>
@@ -172,6 +190,23 @@
     <p id="galLine"></p>
     <div class="row-b"><button id="bAgain" class="main">Play again</button><button id="bJust2">Just Ducks</button></div>
     <div id="shots"></div>
+  </div>
+</div>
+<div id="card" class="screen" role="dialog" aria-modal="true" aria-labelledby="hCard" hidden>
+  <div class="sheet">
+    <h2 id="hCard"></h2>
+    <p id="cardLine"></p>
+    <canvas id="cardDuck" width="200" height="200" role="img" aria-label="Your duck"></canvas>
+    <ul id="cardRows"></ul>
+    <p id="cardNext"></p>
+    <div class="row-b"><button id="bMatch" class="main">Play again</button><button id="bCardLeave">Leave</button></div>
+  </div>
+</div>
+<div id="leave" class="screen" role="dialog" aria-modal="true" aria-labelledby="hLeave" hidden>
+  <div class="sheet">
+    <h2 id="hLeave">Leave the game?</h2>
+    <p>Your friends will play on without you.</p>
+    <div class="row-b"><button id="bStay" class="main">Stay</button><button id="bGo">Yes, leave the game</button></div>
   </div>
 </div>
 <div class="sr" aria-live="polite" id="live"></div>
@@ -695,6 +730,247 @@ const Judge = (function () {
   return { SIZE: SIZE, CLASSES: CLASSES, rasterise: rasterise, look: look, run: run };
 })();
 if (typeof module === 'object' && module.exports) module.exports = Judge;
+
+// ===== PLAYING WITH FRIENDS (SPEC.md §8): no DOM =====
+// The shared record, the actions that change it, and one player's clock. Nothing here knows where a
+// scrap is: each page judges its own duck, and says only that it has one.
+const Together = (function () {
+  const RULES = {
+    most: 4,
+    rounds: 5,
+    finish: 20,      // s the others have once the first duck is in
+    grace: 3,        // s after the bell before the host calls time, for a duck already on its way
+    awayWait: 10,    // s, when only players who are away are still making
+    card: 8,         // s the card shows before the next round
+    firstStars: 3,
+    duckStars: 1,
+  };
+  const SAY = { round: 1, duck: 2, time: 3, gone: 4, again: 5, quack: 6, clock: 7 };
+  const WAITING = 0, MAKING = 1, CARD = 2, OVER = 3;
+  const NOBODY = 255;
+
+  const eachSeat = f => Array.from({ length: RULES.most }, (_, i) => f(i));
+  const bit = (mask, seat) => (mask & (1 << seat)) !== 0;
+  const fresh = () => ({ seats: 0, match: 1, round: 0, phase: WAITING, seed: 0, types: [], first: NOBODY, done: 0, quacked: 0, gone: 0, stars: eachSeat(() => 0) });
+
+  const seatsIn = g => eachSeat(i => i).filter(i => i < g.seats && !bit(g.gone, i));
+  const winners = g => {
+    const most = Math.max.apply(null, seatsIn(g).map(i => g.stars[i]));
+    return seatsIn(g).filter(i => g.stars[i] === most);
+  };
+
+  function pack_(pack, Rules, g) {
+    const type = i => g.types[i] ? Rules.ORDERS.indexOf(g.types[i]) + 1 : 0;
+    const w = pack.writer().u8(1).u8(g.seats).varint(g.match).u8(g.round).u8(g.phase).u32(g.seed)
+      .u8(type(0)).u8(type(1)).u8(g.first).u8(g.done).u8(g.quacked).u8(g.gone);
+    g.stars.forEach(n => w.u8(n));
+    return w.done();
+  }
+  function unpack(pack, Rules, bytes) {
+    const r = pack.reader(bytes), g = fresh();
+    if (r.u8() !== 1) throw new RangeError('another version');
+    g.seats = r.u8(); g.match = r.varint(); g.round = r.u8(); g.phase = r.u8(); g.seed = r.u32();
+    g.types = [r.u8(), r.u8()].filter(n => n).map(n => Rules.ORDERS[n - 1]);
+    g.first = r.u8(); g.done = r.u8(); g.quacked = r.u8(); g.gone = r.u8();
+    g.stars = eachSeat(() => r.u8());
+    r.done();
+    if (g.seats > RULES.most || g.round > RULES.rounds || g.phase > OVER || g.types.some(t => !t)) throw new RangeError('no such game');
+    return g;
+  }
+
+  const over = g => g.round >= RULES.rounds ? OVER : CARD;
+  // The round ends by itself once everybody still in the game has a duck.
+  function settle(g) {
+    const left = seatsIn(g);
+    if (g.seats && left.length < 2) g.phase = OVER;
+    else if (g.phase === MAKING && left.every(i => bit(g.done, i))) g.phase = over(g);
+  }
+
+  /* One action, the same in every browser. An illegal, late or repeated one changes nothing and
+     answers null; otherwise what happened, for the screen. Only the record and the bytes decide. */
+  function apply(pack, Rules, rng, g, seat, bytes) {
+    let kind, a = {};
+    try {
+      const r = pack.reader(bytes);
+      kind = r.u8();
+      if (kind === SAY.gone) a.who = r.u8();
+      else {
+        a.match = r.varint();
+        if (kind === SAY.round) { a.round = r.u8(); a.seats = r.u8(); a.seed = r.u32(); }
+        else if (kind === SAY.duck || kind === SAY.time || kind === SAY.quack) a.round = r.u8();
+        else if (kind !== SAY.again) return null;
+      }
+      r.done();
+    } catch (e) {
+      return null;
+    }
+
+    if (kind === SAY.round) {
+      if (a.match !== g.match || (g.phase !== WAITING && g.phase !== CARD) || a.round !== g.round + 1 || a.round > RULES.rounds) return null;
+      if (g.seats ? a.seats !== g.seats : a.seats < 2 || a.seats > RULES.most) return null;
+      if (!(seat >= 0 && seat < a.seats)) return null;
+      g.seats = a.seats;
+      g.round = a.round;
+      g.seed = a.seed;
+      g.types = Rules.chooseOrder(a.round, g.types, rng((a.seed ^ 0x3c3c) >>> 0));
+      g.first = NOBODY;
+      g.done = g.quacked = 0;
+      g.phase = MAKING;
+      return { t: 'round' };
+    }
+    if (!(seat >= 0 && seat < g.seats) || bit(g.gone, seat)) return null;
+    if (kind === SAY.gone) {
+      if (a.who >= g.seats || a.who === seat || bit(g.gone, a.who)) return null;
+      g.gone |= 1 << a.who;
+      settle(g);
+      return { t: 'gone', seat: a.who };
+    }
+    if (a.match !== g.match) return null;
+    if (kind === SAY.again) {
+      if (g.phase !== OVER || seatsIn(g).length < 2) return null;
+      Object.assign(g, fresh(), { seats: g.seats, match: g.match + 1, gone: g.gone });
+      return { t: 'again' };
+    }
+    if (a.round !== g.round) return null;
+    if (kind === SAY.quack) {
+      if (g.phase === WAITING || !bit(g.done, seat) || bit(g.quacked, seat)) return null;
+      g.quacked |= 1 << seat;
+      return { t: 'quack', seat: seat };
+    }
+    if (g.phase !== MAKING) return null;
+    if (kind === SAY.time) {
+      g.phase = over(g);
+      return { t: 'time' };
+    }
+    if (bit(g.done, seat)) return null;
+    const first = g.first === NOBODY;
+    if (first) g.first = seat;
+    g.done |= 1 << seat;
+    g.stars[seat] = Math.min(255, g.stars[seat] + (first ? RULES.firstStars : RULES.duckStars));
+    settle(g);
+    return { t: 'duck', seat: seat, first: first };
+  }
+
+  /* One player's part. `shed` is the shared script, `now` gives milliseconds and `random` is 0 to 1. */
+  function create(shed, now, Rules, rng, random) {
+    const pack = shed.pack;
+    let game = fresh(), room = null, clock = null, cast = 0;
+    const said = {};
+    const F = { events: [], players: [], onOver: null };
+
+    const head = kind => pack.writer().u8(kind);
+    const about = kind => head(kind).varint(game.match).u8(game.round);
+    const send = w => room.act(w.done());
+    const key = () => game.match + ':' + game.round;
+    /* The host says some things itself, and says them again only after a while. */
+    const saidLately = (what, t) => { if (t - (said[what] || -1e9) < 3000) return true; said[what] = t; return false; };
+    const away = seat => { const p = F.players.find(x => x.seat === seat); return !p || p.state !== 'here'; };
+
+    /* This browser's clock for the round, started when it first hears of it. */
+    function watch() {
+      const t = now();
+      if (game.phase === OVER || game.phase === CARD) {
+        if (!clock || clock.ended !== key()) clock = { ended: key(), at: t };
+        return;
+      }
+      if (game.phase !== MAKING) return;
+      if (!clock || clock.key !== key()) clock = { key: key(), end: t + Rules.spec(game.round).time * 1000, first: false, alone: 0 };
+      if (game.first !== NOBODY && !clock.first) { clock.first = true; clock.end = Math.min(clock.end, t + RULES.finish * 1000); }
+    }
+
+    F.handlers = {
+      seats: [2, 4],
+      build: 'duck-1',
+      load(bytes) {
+        let g = fresh();
+        if (bytes) { try { g = unpack(pack, Rules, bytes); } catch (e) { g = fresh(); } }
+        game = g;
+        F.events.length = 0;
+        watch();
+      },
+      action(seat, bytes) {
+        const ev = apply(pack, Rules, rng, game, seat, bytes);
+        if (!ev) return;
+        F.events.push(ev);
+        F.dirty = true;
+        watch();
+      },
+      cast(seat, bytes) {
+        try {
+          const r = pack.reader(bytes);
+          if (r.u8() !== SAY.clock) return;
+          const match = r.varint(), round = r.u8(), left = r.u8();
+          r.done();
+          watch();
+          // Everybody takes the shortest clock, so one opened again mid-round soon agrees.
+          if (game.phase === MAKING && match === game.match && round === game.round) clock.end = Math.min(clock.end, now() + left * 1000);
+        } catch (e) { /* not for us */ }
+      },
+      snapshot: () => pack_(pack, Rules, game),
+      checksum: () => shed.checksum(pack_(pack, Rules, game)),
+      players(list) { F.players = list; },
+      over(reason) { room = null; if (F.onOver) F.onOver(reason); }
+    };
+
+    F.attach = r => { room = r; F.players = r.players; watch(); };
+
+    function hostDuties(t) {
+      const gone = F.players.find(p => p.state === 'left' && p.seat < game.seats && !bit(game.gone, p.seat));
+      if (gone && !saidLately('gone' + gone.seat, t)) send(head(SAY.gone).u8(gone.seat));
+      const next = () => head(SAY.round).varint(game.match).u8(game.round + 1).u8(game.seats || room.seats).u32(Math.floor(random() * 4294967296));
+      if (game.phase === WAITING) { if (!saidLately('round' + key(), t)) send(next()); }
+      else if (game.phase === CARD) { if (t - clock.at >= RULES.card * 1000 && !saidLately('round' + key(), t)) send(next()); }
+      else if (game.phase === MAKING) {
+        const making = seatsIn(game).filter(i => !bit(game.done, i));
+        const onlyAway = making.length < seatsIn(game).length && making.every(away);
+        clock.alone = onlyAway ? clock.alone || t : 0;
+        const bell = t >= clock.end + RULES.grace * 1000;
+        if ((bell || (clock.alone && t - clock.alone >= RULES.awayWait * 1000)) && !saidLately('time' + key(), t)) send(about(SAY.time));
+      }
+    }
+
+    /* Call a few times a second. */
+    F.update = () => {
+      if (!room) return;
+      const t = now();
+      watch();
+      if (room.isHost) {
+        hostDuties(t);
+        if (F.dirty) { F.dirty = false; room.save(); }
+      }
+      if (game.phase === MAKING && t - cast >= 1000) {
+        cast = t;
+        room.cast(head(SAY.clock).varint(game.match).u8(game.round).u8(Math.min(255, F.left())).done());
+      }
+      if (game.phase === OVER && F.finished !== game.match) { F.finished = game.match; room.finished(); }
+    };
+
+    /* Whole seconds, or with a fraction for the page's own clock. */
+    F.secondsLeft = () => game.phase === MAKING && clock && clock.key === key() ? Math.max(0, (clock.end - now()) / 1000) : 0;
+    F.left = () => Math.ceil(F.secondsLeft());
+    F.nextIn = () => game.phase === CARD && clock ? Math.max(0, Math.ceil(RULES.card - (now() - clock.at) / 1000)) : null;
+    F.done = seat => bit(game.done, seat);
+    F.hasQuacked = () => !!room && bit(game.quacked, room.seat);
+    F.making = () => seatsIn(game).filter(i => !bit(game.done, i));
+
+    /* The judge has accepted our duck. There is nothing more to send than that. */
+    F.duck = () => { if (room && game.phase === MAKING && !bit(game.done, room.seat)) send(about(SAY.duck)); };
+    F.quack = () => { if (room && game.phase !== WAITING && bit(game.done, room.seat) && !bit(game.quacked, room.seat)) send(about(SAY.quack)); };
+    F.again = () => { if (room && game.phase === OVER) send(head(SAY.again).varint(game.match)); };
+    F.leave = () => { if (room) room.leave(); };
+    F.nameOf = seat => { const p = F.players.find(x => x.seat === seat); return p ? p.nickname : 'Player ' + (seat + 1); };
+
+    Object.defineProperties(F, {
+      game: { get: () => game },
+      room: { get: () => room },
+      seat: { get: () => room ? room.seat : -1 }
+    });
+    return F;
+  }
+
+  return { RULES, SAY, WAITING, MAKING, CARD, OVER, NOBODY, fresh, apply, pack: pack_, unpack, create, seatsIn, winners };
+})();
+if (typeof module !== 'undefined') module.exports = Together;
 
 // ===== RULES: no DOM, no drawing =====
 const Rules = {
@@ -1438,6 +1714,7 @@ if (typeof document !== 'undefined') (() => {
   let state = null, items = [], cycle = [], selected = null, drag = null, twist = null, handle = null;
   let order = { types: [] }, ordered = { met: true, parts: [] }, lastTypes = [], marks = [], adrift = null;
   let needle = 0, reading = null, onCount = 0, dirty = true, lastLook = 0, lookCost = 0;
+  let friends = null; // the record and our part in it, while playing with friends
   let paused = false, screen = 'start', sequence = null, peak = null, firstGuess = null, shots = [];
   let now = 0, lastTick = 99, blinkAt = 3, dealSeed = (Date.now() & 0xffffff) || 1;
   const say = { text: '', key: '', at: -9, liveAt: -9, pending: null, turn: 0 };
@@ -1450,6 +1727,7 @@ if (typeof document !== 'undefined') (() => {
     const X = app.left, Y = app.top, w = app.width, h = app.height, p = 8;
     const rect = (x, y, rw, rh) => ({ x: X + x, y: Y + y, w: rw, h: rh });
     let l;
+    const names = friends ? friends.game.seats || (friends.room && friends.room.seats) || 2 : 0;
     if (w / h >= 1.12 && h >= 560) {
       const bar = 60, toolH = 56;
       const s = Math.min(h - bar - toolH - 10, w - 2 * Math.max(250, w * 0.21));
@@ -1470,7 +1748,7 @@ if (typeof document !== 'undefined') (() => {
       const left = Math.floor(rest * 0.46), right = rest - left;
       const mx = left + 2 * p + tw;
       const qh = Math.min(right * 1.2, h * 0.7);
-      const hudH = 104;
+      const hudH = 104 + (names ? names * 20 + 8 : 0);
       l = {
         mat: { x: X + mx, y: Y + p + 2, s },
         hud: rect(p, p, left, hudH),
@@ -1480,7 +1758,7 @@ if (typeof document !== 'undefined') (() => {
         col: true,
       };
     } else {
-      const bar = 60, toolH = 56;
+      const bar = names ? 92 : 60, toolH = 56;
       const qh = clamp(h * 0.19, 134, 250);
       const s = Math.min(w - 12, h - bar - qh - toolH - clamp(h * 0.23, 150, 300));
       const mx = (w - s) / 2;
@@ -1489,7 +1767,7 @@ if (typeof document !== 'undefined') (() => {
       const qw = Math.min(w - 16, 560);
       l = {
         mat: { x: X + mx, y: Y + top, s },
-        hud: rect(8, 8, w - 16, 48),
+        hud: rect(8, 8, w - 16, bar - 12),
         quack: rect((w - qw) / 2, bar, qw, qh),
         tools: rect(4, top + s + 8, w - 8, 48),
         trays: [rect(6, ty, w - 12, h - ty - 4)],
@@ -1519,6 +1797,7 @@ if (typeof document !== 'undefined') (() => {
     place($('hud'), L.hud);
     place($('quack'), L.quack);
     place($('tools'), L.tools);
+    place($('waiting'), L.col ? { x: L.mat.x, y: L.mat.y + L.mat.s - 112, w: L.mat.s, h: 108 } : L.tools);
     place($('hint'), L.col ? { x: L.tools.x, y: L.tools.y, w: 0, h: 0 } : L.tools);
     $('tools').classList.toggle('col', L.col);
     $('hud').classList.toggle('col', L.col);
@@ -1933,14 +2212,15 @@ if (typeof document !== 'undefined') (() => {
     const box = overlay();
     if (box) {
       if (key === 'Escape' && screen === 'pause') resume();
+      if (key === 'Escape' && screen === 'leave') stay();
       if (key === 'Tab') {
-        const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+        const f = [...box.querySelectorAll('button:not([hidden])')], i = f.indexOf(document.activeElement);
         e.preventDefault();
         if (f.length) f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
       }
       return;
     }
-    if (key === 'Escape') { pause(); return; }
+    if (key === 'Escape') { if (friends) askLeave(); else pause(); return; }
     if (state && state.phase === 'passed' && (key === 'Enter' || key === ' ')) { skip(); e.preventDefault(); return; }
     if (!active()) return;
     if (key === 'Tab' && document.activeElement === play) {
@@ -1983,12 +2263,12 @@ if (typeof document !== 'undefined') (() => {
   // ===== SHELL: screens and the run of play =====
   function show(name) {
     screen = name;
-    for (const id of ['start', 'pause', 'gallery']) $(id).hidden = id !== name;
+    for (const id of ['start', 'pause', 'gallery', 'card', 'leave']) $(id).hidden = id !== name;
     const playing = name !== 'start';
     $('hud').hidden = $('quack').hidden = !playing;
     if (name) {
       $('tools').hidden = $('hint').hidden = true;
-      const b = $(name).querySelector('button.main') || $(name).querySelector('button');
+      const b = $(name).querySelector('button.main:not([hidden])') || $(name).querySelector('button:not([hidden])');
       b.focus({ preventScroll: true });
       $(name).scrollTop = 0;
     } else play.focus({ preventScroll: true, focusVisible: false });
@@ -1996,6 +2276,8 @@ if (typeof document !== 'undefined') (() => {
   function hudButtons() {
     const just = state.mode === 'just';
     $('bNew').hidden = $('bSnap').hidden = $('bDone').hidden = !just;
+    $('bPause').hidden = !!friends;
+    $('bLeave').hidden = $('mates').hidden = !friends;
     $('clock').hidden = just;
     $('pile').hidden = just && L.col;
   }
@@ -2018,6 +2300,9 @@ if (typeof document !== 'undefined') (() => {
     pointers.clear();
     const types = state.mode === 'just' ? [] : Rules.chooseOrder(state.round, lastTypes, Scraps.rng(dealSeed ^ 0x3c3c));
     lastTypes = types;
+    table_(types);
+  }
+  function table_(types) {
     if (state.mode !== 'just') state.pass = Rules.passFor(state.round, types);
     deal(state.mode === 'just' ? 1 + (state.round % 6) : state.round, types);
     onCount = 0;
@@ -2033,7 +2318,7 @@ if (typeof document !== 'undefined') (() => {
     $('live2').textContent = (state.mode === 'just' ? 'Just Ducks. ' : 'Round ' + state.round + '. ' + state.timeLeft + ' seconds, ' + Math.round(state.pass * 100) + ' per cent needed. ') + items.length + ' scraps dealt.' + (types.length ? ' Order: ' + types.map(t => ASK[t]()).join('. ') + '.' : '');
   }
   function pause() {
-    if (!state || screen || state.phase === 'over') return;
+    if (friends || !state || screen || state.phase === 'over') return;
     paused = true;
     for (const id of [...pointers.keys()]) pointerUp({ pointerId: id, type: 'pointercancel' });
     show('pause');
@@ -2139,6 +2424,7 @@ if (typeof document !== 'undefined') (() => {
     const ys = list.flatMap(p => p.scrap.points.map(q => p.y + Math.sin(p.angle) * (p.flipped ? -q[0] : q[0]) + Math.cos(p.angle) * q[1]));
     const at = [0.66, 600 - Math.max(...ys) >= Math.min(...ys) ? 0.88 : 0.13];
     sequence = { kind: 'pass', t: 0, done: {}, certainty, points: pts, at };
+    if (friends) friends.duck();
     Sound.quack();
     const verdict = fresh.likeness === null ? '' : fresh.likeness >= CONFIG.sameLikeness ? ' That one again?' : fresh.likeness <= CONFIG.newLikeness + 0.15 ? ' Now that is new.' : '';
     speak('pass', verdict ? EXTRA.pass.map(t => t.split('. ')[0] + '.' + verdict) : EXTRA.pass, true);
@@ -2146,7 +2432,7 @@ if (typeof document !== 'undefined') (() => {
     $('live2').textContent = 'Quack! A duck, ' + Math.round(certainty * 100) + ' per cent. ' + pts + ' points. ' + say.text + ' ' + sequence.extra;
   }
   function skip() {
-    if (sequence && sequence.kind === 'pass' && sequence.t > 0.6) {
+    if (!friends && sequence && sequence.kind === 'pass' && sequence.t > 0.6) {
       if (!sequence.done.snap) snapPass();
       Rules.next(state);
       newRound();
@@ -2327,6 +2613,8 @@ if (typeof document !== 'undefined') (() => {
       needle += (raw - needle) * (1 - Math.exp(-dt / CONFIG.needleTau));
       if (Math.abs(raw - needle) < 0.002) needle = raw;
       if (reading && state.mode !== 'just' && (!peak || reading.duck > peak.duck + 0.005)) peak = { duck: reading.duck, list: layoutNow(), top: reading.top };
+      // With friends the clock is everybody's.
+      if (friends) state.timeLeft = friends.secondsLeft() + dt;
       const event = Rules.step(state, dt, needle, ordered.met);
       if (event === 'pass') passed();
       else if (event === 'quack') { Sound.quack(); speak('pass', EXTRA.pass, true); say.key = 'hold'; }
@@ -2345,10 +2633,12 @@ if (typeof document !== 'undefined') (() => {
         if (t > 0.3 && !sequence.done.stamp) { sequence.done.stamp = true; Sound.stamp(); }
         if (t > 0.75 && !sequence.done.snap) snapPass();
         if (t > 1.05 && !sequence.done.fly) { sequence.done.fly = true; flyToPile(sequence.shot); }
-        if (t > CONFIG.nextDelay) { Rules.next(state); newRound(); }
+        if (t > CONFIG.nextDelay) {
+          if (!friends) { Rules.next(state); newRound(); } else sequence = null;
+        }
       } else if (t > CONFIG.overDelay) {
         sequence = null;
-        gallery();
+        if (!friends) gallery();
       }
     }
     remark();
@@ -2362,7 +2652,8 @@ if (typeof document !== 'undefined') (() => {
       const t = Math.ceil(state.timeLeft);
       put('time', t >= 60 ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') : String(t), v => { $('time').textContent = v; });
       put('low', t <= CONFIG.lowTime, v => $('clock').classList.toggle('low', v));
-      put('score', state.score + ' points', v => { $('score').textContent = v; });
+      const score = friends ? (friends.game.stars[friends.seat] || 0) + ' ★' : state.score + ' points';
+      put('score', score, v => { $('score').textContent = v; });
     }
     const n = Math.round(needle * 1000) / 1000;
     put('needle', n, v => {
@@ -2401,6 +2692,7 @@ if (typeof document !== 'undefined') (() => {
     const tools = !!selected && !drag && state.phase === 'playing' && !screen;
     $('tools').hidden = !tools;
     const hint = !screen && !tools && !L.col && state.phase === 'playing' && !drag;
+    if (friends) chromeFriends();
     $('hint').hidden = !hint;
     if (hint) {
       const touch = document.body.dataset.touch;
@@ -2553,7 +2845,7 @@ if (typeof document !== 'undefined') (() => {
     pg.fillText(over ? 'Time!' : 'DUCK', 0, over ? 0 : -size * 0.12);
     if (!over) {
       pg.font = '900 ' + size * 0.36 + 'px "Courier New", monospace';
-      pg.fillText(Math.round(sequence.certainty * 100) + '%  +' + sequence.points, 0, size * 0.5);
+      pg.fillText(Math.round(sequence.certainty * 100) + (friends ? '% duck' : '%  +' + sequence.points), 0, size * 0.5);
     }
     pg.restore();
   }
@@ -2573,6 +2865,177 @@ if (typeof document !== 'undefined') (() => {
     requestAnimationFrame(frame);
   }
 
+  // ===== SHELL: playing with friends (SPEC.md §8) =====
+  let dealt = '', carded = '', ticker = 0, behind = null;
+  // The Quackometer's only remarks about friends: who has a duck. Nothing about how anybody is getting on.
+  const FRIEND_SAYS = {
+    first: ['{name}’s duck is in first. {time} for yours!', '{name} was first! Yours still counts: {time}.'],
+    also: ['{name} has a duck too.', 'Another duck in: {name}’s.'],
+    last: ['{name} has a duck in. Take your time with yours.'],
+    quack: '{name} quacked!',
+  };
+  const names = list => list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k]);
+  function tell(text) {
+    speak('friend', [text], true);
+    say.at = now + 2;
+    say.pending = null;
+    $('live2').textContent = text;
+  }
+
+  async function playFriends() {
+    if (friends) return;
+    Sound.wake();
+    const f = Together.create(window.Shed, () => performance.now(), Rules, Scraps.rng, Math.random);
+    f.onOver = () => soloAgain();
+    const room = await window.Shed.multiplayer.open(f.handlers);
+    if (!room) return;
+    friends = f;
+    state = Rules.create('clock');
+    state.phase = 'waiting';
+    shots = [];
+    marks = [];
+    paused = false;
+    sequence = null;
+    dealt = carded = '';
+    pointers.clear();
+    $('pile').textContent = '';
+    $('clock').hidden = false;
+    document.body.classList.add('together');
+    f.attach(room);
+    hudButtons();
+    show(null);
+    layoutAll();
+    deal(1);
+    for (const it of items) it.wait = 1e9; // nothing on the table until the round is dealt
+    speak('empty', ['Waiting for the first scraps.'], true);
+    ticker = setInterval(() => f.update(), 200);
+    f.update();
+  }
+  function soloAgain() {
+    if (!friends) return;
+    clearInterval(ticker);
+    friends = null;
+    document.body.classList.remove('together');
+    $('bQuack').hidden = $('waiting').hidden = true;
+    hudButtons();
+    quit();
+    layoutAll();
+  }
+  function askLeave() { if (screen !== 'leave') { behind = screen; show('leave'); } }
+  function stay() { show(behind === 'card' ? 'card' : null); }
+
+  // A new round from the record: the same seed deals everybody the same pile and the same order.
+  function dealFriends() {
+    const g = friends.game;
+    state.round = g.round;
+    state.phase = 'playing';
+    state.hold = 0;
+    state.armed = true;
+    state.timeLeft = friends.secondsLeft();
+    sequence = null;
+    pointers.clear();
+    dealSeed = (g.seed % 2147483646) + 1;
+    if (screen !== 'leave') show(null);
+    table_(g.types.slice());
+    if (friends.done(friends.seat)) { state.phase = 'passed'; for (const it of items) it.wait = 1e9; }
+  }
+
+  function friendsNews() {
+    const g = friends.game;
+    for (const ev of friends.events.splice(0)) {
+      if (ev.t === 'duck' && ev.seat !== friends.seat && g.phase === Together.MAKING) {
+        const name = friends.nameOf(ev.seat);
+        const list = friends.done(friends.seat) ? FRIEND_SAYS.also : ev.first ? FRIEND_SAYS.first : FRIEND_SAYS.last;
+        tell(fill(list[(g.round + ev.seat) % list.length], { name, time: Math.min(Together.RULES.finish, friends.left()) + ' seconds' }));
+        if (ev.first) Sound.hum(true);
+      } else if (ev.t === 'quack') {
+        if (ev.seat !== friends.seat) tell(fill(FRIEND_SAYS.quack, { name: friends.nameOf(ev.seat) }));
+        Sound.quack();
+      }
+    }
+  }
+
+  // Everything on screen that is about friends, from the record.
+  function chromeFriends() {
+    const g = friends.game;
+    friendsNews();
+    const key = g.match + ':' + g.round;
+    if (g.phase === Together.MAKING && dealt !== key) { dealt = key; dealFriends(); }
+    // Once our duck is in, the clock still shows what the others have.
+    if (g.phase === Together.MAKING && state.phase === 'passed') state.timeLeft = friends.secondsLeft();
+    const playing = g.phase === Together.MAKING;
+    const mine = friends.done(friends.seat);
+    const seats = Together.seatsIn(g);
+    const rows = (g.seats ? seats : []).map(i => (friends.done(i) ? '✓ ' : '') + (i === friends.seat ? 'You' : friends.nameOf(i)) + ' ' + g.stars[i] + ' ★');
+    put('mates', rows.join('|'), () => {
+      $('mates').textContent = '';
+      for (const text of rows) { const e = document.createElement('span'); e.textContent = text; $('mates').appendChild(e); }
+    });
+    const wait = playing && mine;
+    const others = friends.making().filter(i => i !== friends.seat).map(i => friends.nameOf(i));
+    $('waiting').hidden = !wait || !!screen;
+    $('bQuack').hidden = !wait || !!screen || friends.hasQuacked();
+    if (wait) put('waiting', 'Your duck is in! ' + (others.length ? 'Still making: ' + names(others) + '.' : ''), v => { $('waitingText').textContent = v; });
+    if (playing && !mine && state.phase === 'over' && !sequence) put('bell', key, () => tell('Time! Let’s see how everybody did.'));
+
+    if (g.phase !== Together.CARD && g.phase !== Together.OVER) {
+      if (screen === 'card') show(null);
+      return;
+    }
+    if (screen !== 'leave') {
+      const shown = key + ':' + g.phase + ':' + g.done + ':' + seats.length;
+      if (screen !== 'card' || carded !== shown) { carded = shown; drawCard(); }
+    }
+    const next = friends.nextIn();
+    put('next', next === null ? '' : next ? 'Next round in ' + next : 'Next round…', v => { $('cardNext').textContent = v; });
+  }
+
+  function drawCard() {
+    const g = friends.game, seats = Together.seatsIn(g), over = g.phase === Together.OVER;
+    for (const id of [...pointers.keys()]) pointerUp({ pointerId: id, type: 'pointercancel' });
+    selected = null;
+    if (sequence && sequence.kind === 'pass' && !sequence.done.snap) snapPass();
+    sequence = null;
+    state.phase = 'over';
+    const won = Together.winners(g), you = won.includes(friends.seat);
+    const who = names(won.map(i => i === friends.seat ? 'you' : friends.nameOf(i)));
+    const title = !over ? 'Round ' + g.round + ' done'
+      : seats.length < 2 ? 'Everyone else has gone' : won.length > 1 ? 'A tie: ' + who + '!' : you ? 'You win!' : who + ' wins!';
+    $('hCard').textContent = title;
+    $('cardLine').textContent = over && seats.length < 2 ? 'Make a new game to play with friends again.'
+      : (over ? 'Last round. ' : '') + (g.first === Together.NOBODY ? 'No ducks this time. The Quackometer blames the scraps.'
+        : 'First duck: ' + (g.first === friends.seat ? 'you!' : friends.nameOf(g.first) + '.'));
+    $('cardRows').textContent = '';
+    for (const i of seats) {
+      const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
+      a.textContent = (i === friends.seat ? 'You' : friends.nameOf(i)) + (friends.done(i) ? ' · made a duck' : '');
+      b.textContent = g.stars[i] + ' ★';
+      li.append(a, b);
+      $('cardRows').appendChild(li);
+    }
+    const picture = $('cardDuck');
+    picture.hidden = !friends.done(friends.seat) || !shots.length || shots[shots.length - 1].round !== g.round;
+    if (!picture.hidden) picture.getContext('2d').drawImage(shots[shots.length - 1].canvas, 0, 0, 200, 200);
+    $('bMatch').hidden = !over || seats.length < 2;
+    $('cardNext').hidden = over;
+    $('live2').textContent = title + '. ' + $('cardLine').textContent;
+    show('card');
+  }
+
+  $('bFriends').addEventListener('click', playFriends);
+  $('bQuack').addEventListener('click', () => { if (friends) friends.quack(); });
+  $('bMatch').addEventListener('click', () => { if (friends) friends.again(); });
+  $('bLeave').addEventListener('click', askLeave);
+  $('bCardLeave').addEventListener('click', askLeave);
+  $('bStay').addEventListener('click', stay);
+  $('bGo').addEventListener('click', () => { if (friends) friends.leave(); });
+  addEventListener('load', async () => {
+    if (!await window.Shed?.multiplayer?.available()) return;
+    $('bFriends').hidden = false;
+    if (location.hash.startsWith('#room=')) playFriends();
+  });
+
   // For automated play-throughs: a look at the table, and a way to hurry the clock along.
   window.duckface = {
     peek: () => ({
@@ -2583,6 +3046,16 @@ if (typeof document !== 'undefined') (() => {
       items: items.map(it => ({ id: it.scrap.id, scrap: it.scrap, role: it.scrap.role, on: it.on, x: it.x, y: it.y, px: it.px, py: it.py, ds: it.ds, angle: it.angle, flipped: it.flipped })),
     }),
     hasten: s => { if (state) state.timeLeft = Math.min(state.timeLeft, s); },
+    // Lays scraps on the mat where a test says, bottom first.
+    arrange: list => {
+      for (const p of list) {
+        const it = items.find(i => i.scrap.id === p.scrap.id);
+        Object.assign(it, { on: true, x: p.x, y: p.y, angle: p.angle, turnTo: p.angle, flipped: p.flipped, wait: 0 });
+        raise(it);
+      }
+      dirty = true;
+    },
+    together: () => friends && { game: friends.game, left: friends.left(), seat: friends.seat, host: friends.room && friends.room.isHost },
   };
 
   layoutAll();

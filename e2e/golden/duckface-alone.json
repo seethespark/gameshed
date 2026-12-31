@@ -1,0 +1,730 @@
+[
+ {
+  "what": "front page",
+  "screen": "start",
+  "round": null,
+  "time": 0,
+  "score": null,
+  "needle": 0,
+  "said": "",
+  "order": {
+   "types": [],
+   "n": 5,
+   "axis": "y"
+  },
+  "items": [
+   [
+    "r1-0-j6gf",
+    false,
+    300,
+    300,
+    -0.05,
+    false
+   ],
+   [
+    "r1-1-60y6",
+    false,
+    300,
+    300,
+    0.33,
+    false
+   ],
+   [
+    "r1-2-2sdj",
+    false,
+    300,
+    300,
+    0.09,
+    false
+   ],
+   [
+    "r1-3-gxu5",
+    false,
+    300,
+    300,
+    0.31,
+    false
+   ],
+   [
+    "r1-4-5gey",
+    false,
+    300,
+    300,
+    -0.27,
+    false
+   ],
+   [
+    "r1-5-709f",
+    false,
+    300,
+    300,
+    0.11,
+    false
+   ],
+   [
+    "r1-6-i74k",
+    false,
+    300,
+    300,
+    0.19,
+    false
+   ],
+   [
+    "r1-7-7wkt",
+    false,
+    300,
+    300,
+    -0.26,
+    false
+   ]
+  ],
+  "shown": [
+   "Duck Face",
+   "Make a duck out of scraps before the Quackometer loses patience.",
+   "Drag scraps onto the mat. Overlap them.",
+   "Turn them: wheel, two fingers, or Q and E.",
+   "Double-click or double-tap to flip.",
+   "Hold the needle on DUCK for one second.",
+   "Play",
+   "Just Ducks (no clock)"
+  ]
+ },
+ {
+  "what": "dealt",
+  "screen": null,
+  "round": 1,
+  "time": 88.52,
+  "score": 0,
+  "needle": 0,
+  "said": "Nothing on the mat. I can wait.",
+  "order": {
+   "types": [],
+   "n": 5,
+   "axis": "x"
+  },
+  "items": [
+   [
+    "r1-0-835n",
+    false,
+    300,
+    300,
+    0.24,
+    false
+   ],
+   [
+    "r1-1-7enl",
+    false,
+    300,
+    300,
+    0.05,
+    false
+   ],
+   [
+    "r1-2-7gp5",
+    false,
+    300,
+    300,
+    0.33,
+    false
+   ],
+   [
+    "r1-3-4629",
+    false,
+    300,
+    300,
+    0.17,
+    false
+   ],
+   [
+    "r1-4-cokl",
+    false,
+    300,
+    300,
+    -0.2,
+    false
+   ],
+   [
+    "r1-5-jw4j",
+    false,
+    300,
+    300,
+    0.05,
+    false
+   ],
+   [
+    "r1-6-71k1",
+    false,
+    300,
+    300,
+    -0.1,
+    false
+   ],
+   [
+    "r1-7-1hd5",
+    false,
+    300,
+    300,
+    -0.3,
+    false
+   ]
+  ],
+  "shown": [
+   "",
+   "1:29",
+   "Round 1",
+   ""
+  ]
+ },
+ {
+  "what": "placed 0",
+  "screen": null,
+  "round": 1,
+  "time": 87.52,
+  "score": 0,
+  "needle": 0.02,
+  "said": "I see scraps. Only scraps.",
+  "order": {
+   "types": [],
+   "n": 5,
+   "axis": "x"
+  },
+  "items": [
+   [
+    "r1-0-835n",
+    false,
+    300,
+    300,
+    0.24,
+    false
+   ],
+   [
+    "r1-1-7enl",
+    false,
+    300,
+    300,
+    0.05,
+    false
+   ],
+   [
+    "r1-2-7gp5",
+    false,
+    300,
+    300,
+    0.33,
+    false
+   ],
+   [
+    "r1-3-4629",
+    false,
+    300,
+    300,
+    0.17,
+    false
+   ],
+   [
+    "r1-4-cokl",
+    false,
+    300,
+    300,
+    -0.2,
+    false
+   ],
+   [
+    "r1-5-jw4j",
+    false,
+    300,
+    300,
+    0.05,
+    false
+   ],
+   [
+    "r1-6-71k1",
+    false,
+    300,
+    300,
+    -0.1,
+    false
+   ],
+   [
+    "r1-7-1hd5",
+    true,
+    180,
+    300,
+    -0.21,
+    true
+   ]
+  ],
+  "shown": [
+   "",
+   "1:28",
+   "Round 1",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ]
+ },
+ {
+  "what": "placed 1",
+  "screen": null,
+  "round": 1,
+  "time": 86.52,
+  "score": 0,
+  "needle": 0,
+  "said": "I see scraps. Only scraps.",
+  "order": {
+   "types": [],
+   "n": 5,
+   "axis": "x"
+  },
+  "items": [
+   [
+    "r1-0-835n",
+    false,
+    300,
+    300,
+    0.24,
+    false
+   ],
+   [
+    "r1-1-7enl",
+    false,
+    300,
+    300,
+    0.05,
+    false
+   ],
+   [
+    "r1-2-7gp5",
+    false,
+    300,
+    300,
+    0.33,
+    false
+   ],
+   [
+    "r1-3-4629",
+    false,
+    300,
+    300,
+    0.17,
+    false
+   ],
+   [
+    "r1-4-cokl",
+    false,
+    300,
+    300,
+    -0.2,
+    false
+   ],
+   [
+    "r1-5-jw4j",
+    false,
+    300,
+    300,
+    0.05,
+    false
+   ],
+   [
+    "r1-7-1hd5",
+    true,
+    180,
+    300,
+    -0.21,
+    true
+   ],
+   [
+    "r1-6-71k1",
+    true,
+    300,
+    300,
+    -0.01,
+    true
+   ]
+  ],
+  "shown": [
+   "",
+   "1:27",
+   "Round 1",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ]
+ },
+ {
+  "what": "placed 2",
+  "screen": null,
+  "round": 1,
+  "time": 85.5,
+  "score": 0,
+  "needle": 0,
+  "said": "I keep looking at that lonely piece.",
+  "order": {
+   "types": [],
+   "n": 5,
+   "axis": "x"
+  },
+  "items": [
+   [
+    "r1-0-835n",
+    false,
+    300,
+    300,
+    0.24,
+    false
+   ],
+   [
+    "r1-1-7enl",
+    false,
+    300,
+    300,
+    0.05,
+    false
+   ],
+   [
+    "r1-2-7gp5",
+    false,
+    300,
+    300,
+    0.33,
+    false
+   ],
+   [
+    "r1-3-4629",
+    false,
+    300,
+    300,
+    0.17,
+    false
+   ],
+   [
+    "r1-4-cokl",
+    false,
+    300,
+    300,
+    -0.2,
+    false
+   ],
+   [
+    "r1-7-1hd5",
+    true,
+    180,
+    300,
+    -0.21,
+    true
+   ],
+   [
+    "r1-6-71k1",
+    true,
+    300,
+    300,
+    -0.01,
+    true
+   ],
+   [
+    "r1-5-jw4j",
+    true,
+    420,
+    300,
+    0.14,
+    true
+   ]
+  ],
+  "shown": [
+   "",
+   "1:26",
+   "Round 1",
+   "",
+   "",
+   "",
+   "",
+   "",
+   ""
+  ]
+ },
+ {
+  "what": "paused",
+  "screen": "pause",
+  "round": 1,
+  "time": 85.5,
+  "score": 0,
+  "needle": 0,
+  "said": "I keep looking at that lonely piece.",
+  "order": {
+   "types": [],
+   "n": 5,
+   "axis": "x"
+  },
+  "items": [
+   [
+    "r1-0-835n",
+    false,
+    300,
+    300,
+    0.24,
+    false
+   ],
+   [
+    "r1-1-7enl",
+    false,
+    300,
+    300,
+    0.05,
+    false
+   ],
+   [
+    "r1-2-7gp5",
+    false,
+    300,
+    300,
+    0.33,
+    false
+   ],
+   [
+    "r1-3-4629",
+    false,
+    300,
+    300,
+    0.17,
+    false
+   ],
+   [
+    "r1-4-cokl",
+    false,
+    300,
+    300,
+    -0.2,
+    false
+   ],
+   [
+    "r1-7-1hd5",
+    true,
+    180,
+    300,
+    -0.21,
+    true
+   ],
+   [
+    "r1-6-71k1",
+    true,
+    300,
+    300,
+    -0.01,
+    true
+   ],
+   [
+    "r1-5-jw4j",
+    true,
+    420,
+    300,
+    0.14,
+    true
+   ]
+  ],
+  "shown": [
+   "",
+   "1:26",
+   "Round 1",
+   "",
+   "Paused",
+   "The clock has stopped. The Quackometer has not stopped judging.",
+   "Carry on",
+   "Start again",
+   "Front page"
+  ]
+ },
+ {
+  "what": "time up",
+  "screen": "gallery",
+  "round": 1,
+  "time": 0,
+  "score": 0,
+  "needle": 0,
+  "said": "That is your lot.",
+  "order": {
+   "types": [],
+   "n": 5,
+   "axis": "x"
+  },
+  "items": [
+   [
+    "r1-0-835n",
+    false,
+    300,
+    300,
+    0.24,
+    false
+   ],
+   [
+    "r1-1-7enl",
+    false,
+    300,
+    300,
+    0.05,
+    false
+   ],
+   [
+    "r1-2-7gp5",
+    false,
+    300,
+    300,
+    0.33,
+    false
+   ],
+   [
+    "r1-3-4629",
+    false,
+    300,
+    300,
+    0.17,
+    false
+   ],
+   [
+    "r1-4-cokl",
+    false,
+    300,
+    300,
+    -0.2,
+    false
+   ],
+   [
+    "r1-7-1hd5",
+    true,
+    180,
+    300,
+    -0.21,
+    true
+   ],
+   [
+    "r1-6-71k1",
+    true,
+    300,
+    300,
+    -0.01,
+    true
+   ],
+   [
+    "r1-5-jw4j",
+    true,
+    420,
+    300,
+    0.14,
+    true
+   ]
+  ],
+  "shown": [
+   "",
+   "0",
+   "Round 1",
+   "",
+   "No ducks today",
+   "0 ducks, 0 points. Best: 0.",
+   "Play again",
+   "Just Ducks",
+   "Not yet a duck.",
+   "Best: 2% of the 70% needed",
+   "At first: mess"
+  ]
+ },
+ {
+  "what": "just ducks",
+  "screen": null,
+  "round": 1,
+  "time": null,
+  "score": 0,
+  "needle": 0,
+  "said": "An empty mat. Bold opening.",
+  "order": {
+   "types": [],
+   "n": 5,
+   "axis": "y"
+  },
+  "items": [
+   [
+    "r2-0-9axp",
+    false,
+    300,
+    300,
+    -0.12,
+    false
+   ],
+   [
+    "r2-1-qs6",
+    false,
+    300,
+    300,
+    0.17,
+    false
+   ],
+   [
+    "r2-2-ks6x",
+    false,
+    300,
+    300,
+    0.25,
+    false
+   ],
+   [
+    "r2-3-ainj",
+    false,
+    300,
+    300,
+    0.35,
+    false
+   ],
+   [
+    "r2-4-bpuz",
+    false,
+    300,
+    300,
+    0.09,
+    false
+   ],
+   [
+    "r2-5-1vdp",
+    false,
+    300,
+    300,
+    0.19,
+    false
+   ],
+   [
+    "r2-6-jlj5",
+    false,
+    300,
+    300,
+    0.08,
+    false
+   ],
+   [
+    "r2-7-cbxd",
+    false,
+    300,
+    300,
+    -0.18,
+    false
+   ],
+   [
+    "r2-8-da3w",
+    false,
+    300,
+    300,
+    0.15,
+    false
+   ]
+  ],
+  "shown": [
+   "",
+   "New scraps",
+   "Photograph it",
+   "Gallery",
+   ""
+  ]
+ }
+]

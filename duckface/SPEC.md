@@ -101,6 +101,29 @@ Sound is made in code: paper rustles, a ticking clock that quickens, unimpressed
 
 One `<script>` in sections: `CONFIG`, the network's weights, the judge, scraps, rules, drawing, sound and shell. The training program is kept in `training/`, so the judge can be retrained.
 
-## 8. Later
+## 8. Playing with friends
 
-Other things to build: "make me a teapot"; one snip of the scissors per round; two players passing the same scraps back and forth.
+Two to four, each on their own screen, with the same scraps and the same clock. `specs/multiplayer-library.md` has the lobby and messages.
+
+**The fun is the race you can't see.** Everybody gets the same pile, so every duck is somebody's answer to the same puzzle. Then "Heron made a duck!" arrives while yours is still a teapot.
+
+- **You never see a friend's table, scraps or duck,** and nothing that hints at them. Only two things cross: that the judge accepted somebody's duck, and that somebody pressed **Quack**. So no picture can be rude to anybody, and no message can say where a scrap is. The judge says nothing about how a friend is getting on, as that would be a hint. Its remarks about friends are a short fixed list, about who has finished.
+- **Rounds.** Five of them, timed as in §3, with orders from round 3. The first duck wins the round: **3 stars**. It doesn't stop the others. They have **20 seconds** more (less if the clock has less), and every duck made is **1 star**. A duck is never wasted and nobody is called last.
+- **Once your duck is in,** you see who is still making theirs, and may press **Quack** to cheer. There are no words to type.
+- **A round ends** when everybody here has a duck or has left, or the clock runs out. A player who is away doesn't stretch it. A card shows names and stars, and your own duck, and the next round starts by itself after 8 seconds. No pass mark is eased and no time is added for anybody.
+- **The end.** Most stars wins, and a tie is shared. **Play again** starts a new match for everybody; the first press does it.
+- **No pause** with friends. Hiding the page doesn't stop the clock. **Leave** asks first, and the others play on. Friends' games don't change your best score.
+
+**How browsers agree.** The shared record holds the round, the seed the scraps come from, who has a duck in and the stars. The host picks each seed and calls time. Every player's browser judges its own duck, and then sends "duck" with the round's number and nothing else. The host also sends the seconds left once a second, so that everybody's clock agrees. A late, repeated or impossible message changes nothing. A doctored browser could claim a duck it hasn't made; these are friends, let in by name, so that is accepted. Your scraps are kept only in your page: open it again mid-round and the same pile is back, unplaced.
+
+**STRIDE**, beyond the library's own. Spoofing: the seat comes from the library. Tampering: every action is checked. Repudiation: nothing kept. Information: nicknames, stars and who finished, seen only by the room; no layout or picture ever leaves a page. Denial of service: rounds end by themselves. Elevation: nicknames are only ever drawn as text.
+
+**Success signal:** finished rooms (`finished_at`) for this game.
+
+## 9. The game alone
+
+Playing with friends changes nothing for one player, or for the page opened from disk. `test/golden.js` and `e2e/tests/alone-golden.spec.js` hold what it did before.
+
+## 10. Later
+
+Other things to build: "make me a teapot"; one snip of the scissors per round.

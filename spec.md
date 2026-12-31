@@ -302,7 +302,7 @@ the result. If another browser disagrees, it takes the host's snapshot.
 | **Tactical Command** | 2–3 | Each takes a nation; the AI plays the rest. Can last for days |
 | **Shed Golf** | 2–4 | All putt at once on the same hole. Fewest wins |
 | **Helium High** | 2 | One sky, fighting for balloons. Burps shove. Last one up wins |
-| **Duck Face** | 2–4 | Same scraps, same clock. First duck the judge accepts wins the round |
+| **Duck Face** | 2–4 | Same scraps, same clock. First duck the judge accepts gets most stars. Nobody sees another's table |
 | **Moth to a Flame** | 2 | Together: each controls half the lights |
 
 Tactical Command first, as it is the most forgiving of delay. Helium High's simulation assumes one player and needs

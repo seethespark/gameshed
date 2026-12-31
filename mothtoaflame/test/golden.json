@@ -1,0 +1,380 @@
+{
+ "level 1 run 1": [
+  "f930d8724bc6ed90",
+  "singed",
+  9
+ ],
+ "level 1 run 2": [
+  "bb3e6bb79e9bd8bd",
+  "win",
+  12
+ ],
+ "level 1 run 3": [
+  "7a9fd91bb477f9cc",
+  "win",
+  8
+ ],
+ "level 1 run 4": [
+  "ec92f513eba5ff77",
+  "win",
+  14
+ ],
+ "level 1 data": "14908ed189eb245e",
+ "level 2 run 1": [
+  "11ca3deafa4907cc",
+  "singed",
+  17
+ ],
+ "level 2 run 2": [
+  "c15f58e45648fc53",
+  "singed",
+  2
+ ],
+ "level 2 run 3": [
+  "f0b86f4c5462d93e",
+  "singed",
+  5
+ ],
+ "level 2 run 4": [
+  "80dd0338207c7b4f",
+  "singed",
+  6
+ ],
+ "level 2 data": "f0e2151317013ca0",
+ "level 3 run 1": [
+  "c410a0f3c9e0518e",
+  "singed",
+  10
+ ],
+ "level 3 run 2": [
+  "eae4357cff3169e4",
+  "singed",
+  7
+ ],
+ "level 3 run 3": [
+  "cb8a2133709447fb",
+  "singed",
+  9
+ ],
+ "level 3 run 4": [
+  "177715d617e85812",
+  "singed",
+  6
+ ],
+ "level 3 data": "5c6846683d975641",
+ "level 4 run 1": [
+  "830d39cc3dfdd03f",
+  "singed",
+  12
+ ],
+ "level 4 run 2": [
+  "4752dc70d8462c7b",
+  "singed",
+  0
+ ],
+ "level 4 run 3": [
+  "01f2b6624f1d5ae0",
+  "singed",
+  2
+ ],
+ "level 4 run 4": [
+  "1b3198cee974ba0e",
+  "flying",
+  25
+ ],
+ "level 4 data": "001b28f76a227cee",
+ "level 5 run 1": [
+  "2cfece41bb63581a",
+  "win",
+  7
+ ],
+ "level 5 run 2": [
+  "b64fa7627cf6da6b",
+  "singed",
+  14
+ ],
+ "level 5 run 3": [
+  "356832f75b8c3cee",
+  "win",
+  12
+ ],
+ "level 5 run 4": [
+  "e03360ceffb66436",
+  "singed",
+  16
+ ],
+ "level 5 data": "389e38086b69161a",
+ "level 6 run 1": [
+  "08d10ed5c5c89c4e",
+  "singed",
+  7
+ ],
+ "level 6 run 2": [
+  "efdd57ae1739bcd8",
+  "singed",
+  10
+ ],
+ "level 6 run 3": [
+  "64d446e1e6fc97cc",
+  "singed",
+  12
+ ],
+ "level 6 run 4": [
+  "8341039eb8aba5d2",
+  "win",
+  11
+ ],
+ "level 6 data": "00d0a6229d13b3fb",
+ "level 7 run 1": [
+  "e6a76bd70aaf5d8d",
+  "singed",
+  6
+ ],
+ "level 7 run 2": [
+  "ba092f8a35d6827e",
+  "singed",
+  4
+ ],
+ "level 7 run 3": [
+  "6b2b9b052c777c78",
+  "singed",
+  4
+ ],
+ "level 7 run 4": [
+  "db77a42f1804d870",
+  "singed",
+  3
+ ],
+ "level 7 data": "3ee47e32a3116d54",
+ "level 8 run 1": [
+  "ad33e8afb14f21a3",
+  "singed",
+  4
+ ],
+ "level 8 run 2": [
+  "459c88ebe8bab13d",
+  "win",
+  5
+ ],
+ "level 8 run 3": [
+  "1da2d3358be2b331",
+  "singed",
+  4
+ ],
+ "level 8 run 4": [
+  "13704fc324771af1",
+  "singed",
+  4
+ ],
+ "level 8 data": "f75c1478c079d073",
+ "level 9 run 1": [
+  "e92d781db1650aa4",
+  "singed",
+  8
+ ],
+ "level 9 run 2": [
+  "d810a0cd0f8ce523",
+  "singed",
+  6
+ ],
+ "level 9 run 3": [
+  "639c61186d01078b",
+  "singed",
+  2
+ ],
+ "level 9 run 4": [
+  "fd0dc82a7f43cea4",
+  "singed",
+  1
+ ],
+ "level 9 data": "22d16d3ad8784a5e",
+ "level 10 run 1": [
+  "9ec8a27054ba920e",
+  "singed",
+  8
+ ],
+ "level 10 run 2": [
+  "21c7cd79c2536e45",
+  "singed",
+  10
+ ],
+ "level 10 run 3": [
+  "c2f2f7aa9e51356c",
+  "flying",
+  28
+ ],
+ "level 10 run 4": [
+  "9b5d53f65e8e480e",
+  "singed",
+  8
+ ],
+ "level 10 data": "95bf6ac61b32a941",
+ "level 11 run 1": [
+  "34ff87322b4633c2",
+  "singed",
+  8
+ ],
+ "level 11 run 2": [
+  "d34e3da0b94d790a",
+  "singed",
+  6
+ ],
+ "level 11 run 3": [
+  "c0e8fc3db62b37c5",
+  "singed",
+  15
+ ],
+ "level 11 run 4": [
+  "cafbcd91798dadf6",
+  "singed",
+  12
+ ],
+ "level 11 data": "a70f3f1aa7228d2a",
+ "level 12 run 1": [
+  "7fac245cceba1a11",
+  "singed",
+  3
+ ],
+ "level 12 run 2": [
+  "e86ba2c1e14d2f76",
+  "singed",
+  0
+ ],
+ "level 12 run 3": [
+  "4a32acfe6d8a706a",
+  "singed",
+  1
+ ],
+ "level 12 run 4": [
+  "a176c0789fcbc6e2",
+  "singed",
+  5
+ ],
+ "level 12 data": "55031aaa24c205b2",
+ "level 13 run 1": [
+  "fc96fca7f119ff9c",
+  "singed",
+  1
+ ],
+ "level 13 run 2": [
+  "b23525f779aff212",
+  "singed",
+  1
+ ],
+ "level 13 run 3": [
+  "989d33cc74d77e5a",
+  "singed",
+  0
+ ],
+ "level 13 run 4": [
+  "1d1ac5880ba59b53",
+  "singed",
+  4
+ ],
+ "level 13 data": "5cde0cc5236df8b3",
+ "level 14 run 1": [
+  "8d55bc955c2c395e",
+  "singed",
+  5
+ ],
+ "level 14 run 2": [
+  "a83ed382b50831bc",
+  "singed",
+  3
+ ],
+ "level 14 run 3": [
+  "efc366c72dab9bc4",
+  "singed",
+  2
+ ],
+ "level 14 run 4": [
+  "9d447b9590a7289e",
+  "singed",
+  2
+ ],
+ "level 14 data": "0c7a62c1295cedb1",
+ "level 15 run 1": [
+  "c837ab017027397f",
+  "singed",
+  2
+ ],
+ "level 15 run 2": [
+  "fa5251dfc91afc79",
+  "swat",
+  7
+ ],
+ "level 15 run 3": [
+  "0a3b5efdfbeb0f67",
+  "singed",
+  5
+ ],
+ "level 15 run 4": [
+  "5ae369ad3861573a",
+  "singed",
+  13
+ ],
+ "level 15 data": "1494d17b280ac4cb",
+ "level 16 run 1": [
+  "c6f7ae4d216b9edb",
+  "singed",
+  0
+ ],
+ "level 16 run 2": [
+  "dd69ec65b57018d9",
+  "singed",
+  7
+ ],
+ "level 16 run 3": [
+  "35e05b98b09dd13d",
+  "singed",
+  1
+ ],
+ "level 16 run 4": [
+  "c6f7ae4d216b9edb",
+  "singed",
+  0
+ ],
+ "level 16 data": "8179e8f4bc250647",
+ "level 17 run 1": [
+  "008805b8e74df585",
+  "singed",
+  4
+ ],
+ "level 17 run 2": [
+  "65e02026eff89953",
+  "singed",
+  1
+ ],
+ "level 17 run 3": [
+  "9b1bf7ee2f94b833",
+  "singed",
+  2
+ ],
+ "level 17 run 4": [
+  "13c79723c6c7b67d",
+  "singed",
+  4
+ ],
+ "level 17 data": "a3027ccb09c7840b",
+ "level 18 run 1": [
+  "a6b38d68cfdff546",
+  "singed",
+  2
+ ],
+ "level 18 run 2": [
+  "4a41384e756109c0",
+  "singed",
+  0
+ ],
+ "level 18 run 3": [
+  "f5fa4def25c2a9bf",
+  "flying",
+  16
+ ],
+ "level 18 run 4": [
+  "4e5ee1defd757c7e",
+  "flying",
+  24
+ ],
+ "level 18 data": "c43d948bf001a671"
+}
