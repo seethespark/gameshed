@@ -181,7 +181,7 @@
   "members.download": "Download a copy of what we hold",
   "members.declare": "I am 18 or over, and I have parental responsibility.",
   "members.new_password": "New password",
-  "members.new_password.why": "At least 15 characters. Three or four unrelated words work well.",
+  "members.new_password.why": "At least 8 characters. Pick something you don't use anywhere else.",
   "members.nickname": "Nickname",
   "members.nickname.why": "The only name other players see. Don't use your full name.",
 

@@ -22,8 +22,13 @@ func TestCheck(t *testing.T) {
 	defer srv.Close()
 	c := Checker{URL: srv.URL + "/"}
 	for p, want := range map[string]error{
-		"fourteen chars":             ErrTooShort,
-		"ünïcödé ünïcödé":            nil, // fifteen characters, more bytes
+		"7 chars":                    ErrTooShort,
+		"üñïçödé":                    ErrTooShort, // seven characters, more bytes
+		"üñïçödéß":                   nil,         // eight
+		"password1":                  ErrKnown,    // short enough now to need the longer list
+		"Football":                   ErrKnown,
+		"iloveyou":                   ErrKnown,
+		"kettle94":                   nil,
 		breached:                     ErrKnown,
 		unlucky:                      nil,
 		"PasswordPassword":           ErrKnown,

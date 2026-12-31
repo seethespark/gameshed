@@ -28,7 +28,7 @@ don't open to the public until GS4 is accepted.**
 | D5 | Sign-in, roles, gates and settings live in this repo, built to `features.md`, starting from code copied out of `plinth`. Not WorkOS | WorkOS identifies users by email address, and children have none | Nick, 2026-12-29 (approved) |
 | D6 | Child accounts have no email address at all | We don't need one, so we don't ask | Nick, 2026-12-29 (approved) |
 | D7 | No tenants. **Departs from "multi-tenant from day one"** | Game Shed is one place for the public. Groups give access; they don't separate data | Nick, 2026-12-29 (approved) |
-| D9 | Passwords are at least 15 characters | Follows `features.md` | Nick, 2026-12-29 (approved) |
+| D9 | Passwords are at least 15 characters (replaced by D28) | Follows `features.md` | Nick, 2026-12-29 (approved) |
 | D10 | Visit records are really deleted after 90 days. **Departs from logical deletes** | Keeping them serves nobody and is a risk to children | Nick, 2026-12-29 (approved) |
 | D11 | Signed-out visitors are counted as visits, not people | Counting people would mean tracking them | Nick, 2026-12-29 (approved) |
 | D12 | `/insights/v1` ships in stage 4, not with the first release | It needs the data first | Nick, 2026-12-29 (approved) |
@@ -47,6 +47,7 @@ don't open to the public until GS4 is accepted.**
 | D25 | Email goes through Postmark, with open and click tracking off | Nick already uses it, and `features.md` names it | Nick, 2026-12-29 |
 | D26 | Admin pages ask for the passkey again after 12 hours, though the session lasts 90 days | An administrator can see everyone's details | Nick, 2026-12-29 |
 | D27 | The lead agent reviews and merges every pull request, schema and security changes included, and deploys by merging `main` into `vercel`. Turning collecting on, and signing GS4 and GS36, stay with Nick | "This repo should be fast moving" | Nick, 2026-12-30 |
+| D28 | Passwords are at least 8 characters, where the standard says 15 | This is a site for fun. Common and leaked passwords are still refused, and guesses limited. Administrators need a passkey as well | Nick, 2026-12-31 |
 
 ## Log
 
