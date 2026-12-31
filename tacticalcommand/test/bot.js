@@ -17,7 +17,9 @@ module.exports = function makeBot({ Rules, THEATRES }) {
       return { type: 'battle', choice: Rules.forecastBattle(state).win >= PRESS_AT ? 'press' : 'withdraw' };
     }
     const mine = Object.keys(T).filter(t => T[t].owner === me);
-    const foes = t => Rules.neighbours(state, t).filter(n => T[n.id].owner !== me);
+    // A border is a border even when a theatre's weather has shut the route for this round.
+    const roads = t => (THEATRES[state.theatre].rule.open ? Rules.links(state, t) : Rules.neighbours(state, t, me));
+    const foes = t => roads(t).filter(n => T[n.id].owner !== me);
     const front = mine.filter(t => foes(t).length);
     const enemyCapitals = Rules.capitals(state).filter(c => c.home !== me).map(c => c.id);
 
@@ -48,7 +50,7 @@ module.exports = function makeBot({ Rules, THEATRES }) {
     const distance = new Map(front.map(t => [t, 0]));
     const queue = [...front];
     for (let i = 0; i < queue.length; i++) {
-      for (const n of Rules.neighbours(state, queue[i])) {
+      for (const n of roads(queue[i])) {
         if (distance.has(n.id) || T[n.id].owner !== me) continue;
         distance.set(n.id, distance.get(queue[i]) + 1);
         queue.push(n.id);

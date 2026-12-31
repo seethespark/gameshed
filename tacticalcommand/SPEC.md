@@ -87,18 +87,18 @@ Everything that belongs to a theatre is in its one `THEATRES` entry:
 
 - `territories` (the regions, with starting forces) and `routes` (which are neighbours);
 - `nations`, in turn order, each with its numbers, its unique rule and its `ai` personality;
+- `capitalsToWin`, `patience` and `escalationFrom`, where the theatre differs from the usual;
 - `kinds`, what each sort of route does: an attack modifier and its label, how much of a move a leg uses, and a `gate` territory that must be held to use it;
 - `backdrop` and `waters`, the map drawing;
-- `rule`: its `name`, `text` and `key` for players, `status(state)`, `gateWorth` for the AI, and three optional hooks, `income`, `modifiers` and `startTurn`. They depend only on the state.
+- `rule`: its `name`, `text` and `key` for players, `status(state)`, `gateWorth` for the AI, and optional hooks: `income`, `modifiers`, `startTurn`, `open` (which routes are shut), `note` (a line for the forecast), and for the AI `worth` and `strength`. They depend only on the state.
 
-Set `locked: false`, then add the theatre's id to `PLAYED` in `test/run.js`. The AI reads routes, their modifiers and gates for itself. It needs telling about any other kind of rule.
+Then add the theatre's id to `PLAYED` in `test/run.js`. The AI reads routes, their modifiers and gates for itself. It needs telling about any other kind of rule.
 
 ## 9. Later iterations
 
-1. **The Americas and SE Asia**, each with a rule of its own.
-2. **Diplomacy:** short truces, with a price for breaking them.
-3. **Event cards:** one surprise a round.
-4. **Generals:** a named commander who can lead one stack.
+1. **Diplomacy:** short truces, with a price for breaking them.
+2. **Event cards:** one surprise a round.
+3. **Generals:** a named commander who can lead one stack.
 
 ## 10. Saved games and difficulty
 
@@ -146,15 +146,49 @@ The AI moves along rivers, counts the crossing penalty in its own odds, and coun
 
 | Nation | Strength | Catch |
 |---|---|---|
-| **Kongo** | +15% supply, +15% attack, +20% defence, units 5% cheaper | Starts with 20% less supply |
+| **Kongo** | +15% supply, +15% attack, +25% defence, units 5% cheaper | Starts with 5% less supply |
 | **Luba** | +35% counter-attack, +25% defence, +10% attack, +5% supply, can withdraw after one round | Units 5% dearer |
 | **Lunda** | Units 15% cheaper, +5% attack, +20% defence, momentum (§4) | 15% less supply, and momentum is lost off the line |
 
-## 13. Measured
+## 13. The Americas
 
-`node tacticalcommand/test/run.js` prints these and checks them. At Medium, with the AI on all sides, each nation must win 22% to 45% and under 5% of games may be unfinished at round 60. The fixed simple player must win less often at each harder level.
+The Mexica (the Aztecs), the Maya and the Inca, about 1500. The map is stylised and squeezes two continents onto one board; these three did not all meet in life. 14 territories: two homes each, and eight neutrals. Seven are harbours, on the Pacific or the Caribbean. Each capital is inland: the only way to it is through that power's own harbour. A Hard rival waits longer here before it grows impatient.
 
-Win rate of the simple player against two AI rivals (1500 games at Easy and Medium, 200 at Hard):
+**The rule: hold a harbour on both oceans and goods flow.** You then earn more supply each turn and every attack of yours is stronger (*Goods from two oceans*). Each power starts with one harbour, has a neutral one on the other ocean within reach, and can lose either.
+
+The AI wants the ocean it lacks, guards its only harbour on each, goes for a rival's, and counts the bonus in a rival's threat.
+
+| Nation | Strength | Catch |
+|---|---|---|
+| **Mexica** | *Tribute:* a land taken pays twice its supply at once | Home lands pay less |
+| **Maya** | *Great canoes:* two steps, and no penalty for landing from the sea | Many cities: no more than 10 units in one attack |
+| **Inca** | *Royal road:* reinforcements march any distance through their lands | New units muster first: they can't act on the turn they arrive |
+
+## 14. South East Asia
+
+Champa, Brunei, Majapahit, Gowa and Ternate, of the fifteenth to seventeenth centuries; they were not all at their height at once. The map is stylised and the harbours are placed for play, not by distance. 15 territories: two homes each, and five neutrals, in a ring: each power's harbour sails to a neutral on either side, and each capital is inland of its harbour. So every power is placed alike.
+
+**The rule: boats sail with the monsoon.** The wind blows east, then west, turning on a fixed count of rounds. A sea route can only be used downwind, to move or to attack. Land routes are not affected.
+
+**Three capitals win**, counting your own, and escalation starts after round 7, so five powers finish in good time.
+
+The AI sails as the wind allows, counts only rivals who can reach it on their own turn, and hurries to stop a rival one capital short.
+
+| Nation | Strength | Catch |
+|---|---|---|
+| **Champa** | *Brick towers:* forts rise by themselves. Stronger and cheaper soldiers | Narrow valleys: less supply |
+| **Brunei** | *Town on the water:* sea landings against it are weaker | Units cost more |
+| **Majapahit** | *Great fleet:* 16 units can join one attack. Stronger and cheaper soldiers | Less supply |
+| **Gowa** | *Open port:* paid whenever a rival attacks by sea | Less supply, weaker and dearer soldiers |
+| **Ternate** | *War canoes:* paddlers can sail against the wind | No more than 8 units in one attack, and units cost more |
+
+## 15. Measured
+
+`node tacticalcommand/test/run.js` prints these and checks them. At Medium, with the AI on all sides, each nation must win 22% to 45% (12% to 30% with five powers) and under 5% of games may be unfinished at round 60. The fixed simple player must win less often at each harder level, and at least 8% at Hard. It treats a sea route the wind has shut as still a border.
+
+**Not met.** In South East Asia the simple player rarely wins: under 8% at Hard with Majapahit and Ternate, and no steady fall from level to level (it does fall from Easy to Medium). The Inca fall too little from Medium to Hard. The runner prints both as not met.
+
+Win rate of the simple player against AI rivals (1500 games at Easy and Medium, 200 at Hard):
 
 | Theatre | Nation | Easy | Medium | Hard |
 |---|---|---|---|---|
@@ -164,9 +198,17 @@ Win rate of the simple player against two AI rivals (1500 games at Easy and Medi
 | Middle East | Egypt | 63% | 40% | 29% |
 | Middle East | Babylon | 67% | 25% | 19% |
 | Middle East | Persia | 64% | 22% | 10% |
-| Central Africa | Kongo | 39% | 24% | 4% |
-| Central Africa | Luba | 76% | 43% | 23% |
-| Central Africa | Lunda | 53% | 46% | 35% |
+| Central Africa | Kongo | 43% | 22% | 15% |
+| Central Africa | Luba | 74% | 42% | 19% |
+| Central Africa | Lunda | 54% | 43% | 37% |
+| Americas | Mexica | 73% | 45% | 16% |
+| Americas | Maya | 49% | 38% | 14% |
+| Americas | Inca | 39% | 18% | 17% |
+| South East Asia | Champa | 34% | 8% | 11% |
+| South East Asia | Brunei | 16% | 10% | 19% |
+| South East Asia | Majapahit | 22% | 1% | 6% |
+| South East Asia | Gowa | 10% | 3% | 14% |
+| South East Asia | Ternate | 11% | 4% | 7% |
 
 A game still going at round 60 is not a win. That is 204 of 1500 for Britain at Medium and 224 for Egypt.
 
@@ -180,10 +222,16 @@ Wins with the AI on all sides (1500 games at Easy and Medium, 300 at Hard), nati
 | Middle East | Easy | 40, 37, 24% | 0% | 11 |
 | Middle East | Medium | 36, 36, 27% | 1.1% | 11 |
 | Middle East | Hard | 27, 57, 12% | 4.3% | 14 |
-| Central Africa | Easy | 16, 55, 30% | 0% | 11 |
-| Central Africa | Medium | 32, 40, 24% | 3.9% | 12 |
-| Central Africa | Hard | 31, 51, 10% | 8.0% | 16 |
+| Central Africa | Easy | 18, 54, 29% | 0% | 11 |
+| Central Africa | Medium | 31, 42, 23% | 4.3% | 12 |
+| Central Africa | Hard | 27, 55, 10% | 8.0% | 16 |
+| Americas | Easy | 31, 41, 28% | 0.9% | 17 |
+| Americas | Medium | 28, 39, 33% | 0.4% | 12 |
+| Americas | Hard | 16, 25, 58% | 1.3% | 15 |
+| South East Asia | Easy | 30, 9, 38, 5, 13% | 5.0% | 26 |
+| South East Asia | Medium | 16, 24, 14, 26, 21% | 0% | 13 |
+| South East Asia | Hard | 7, 29, 11, 24, 29% | 0% | 14 |
 
-Balance holds at Medium, which is what it was tuned for. It does not hold at Easy or Hard: Lunda, Babylon and Kongo are the far ends.
+Balance holds at Medium, which is what it was tuned for. It does not hold at Easy or Hard: the Inca, Lunda and Babylon are the far ends. Easy games in South East Asia run long.
 
-**Impatience at Hard.** Careful rivals can wait for ever. After round 6 (8 in Central Africa, set by the theatre's `patience`) each further round makes an attack worth more to a Hard AI.
+**Impatience at Hard.** Careful rivals can wait for ever. After round 6 (8 in Central Africa, 10 in the Americas and 5 in South East Asia, set by the theatre's `patience`) each further round makes an attack worth more to a Hard AI.

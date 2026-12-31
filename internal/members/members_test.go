@@ -27,6 +27,8 @@ import (
 	"gameshed/internal/messages"
 	"gameshed/internal/password"
 	"gameshed/internal/site"
+	"gameshed/internal/votes"
+	starred "gameshed/internal/votes/mem"
 )
 
 const (
@@ -61,6 +63,7 @@ type visitor struct {
 	store      *mem.Store
 	google     *googletest.Fake
 	configured *bool // whether the Google settings are set
+	stars      *starred.Store
 }
 
 func open(t *testing.T) *visitor {
@@ -74,7 +77,8 @@ func open(t *testing.T) *visitor {
 		}
 		return nil
 	}
-	m := members.New(members.Pages{Accounts: svc, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: time.Now}, Secure: true, BehindProxy: true,
+	stars := &starred.Store{Games: map[string]*time.Time{"golf": nil, "moth": nil}, Now: time.Now}
+	m := members.New(members.Pages{Stars: &votes.Service{Store: stars, Now: time.Now}, Accounts: svc, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: time.Now}, Secure: true, BehindProxy: true,
 		Address: func(context.Context) (string, error) { return "https://gameshed.fun", nil },
 		Google:  fake.Provider(), Key: []byte("a key of exactly thirty-two byte"),
 		GoogleConfig: func(context.Context) (google.Config, bool) {
@@ -83,7 +87,7 @@ func open(t *testing.T) *visitor {
 	h := site.New(site.Options{Games: fstest.MapFS{}, Home: "{{if .Members}}members{{end}}", Privacy: []byte("nothing"), Members: []site.Pages{m},
 		Collecting: func(context.Context) bool { return allowed }})
 	return &visitor{t: t, h: h, post: p, allowed: &allowed, cookies: map[string]string{}, ip: "192.0.2.1", origin: "same-origin",
-		accounts: svc, store: store, google: fake, configured: &configured}
+		accounts: svc, store: store, google: fake, configured: &configured, stars: stars}
 }
 
 // other is somebody else on the same site.

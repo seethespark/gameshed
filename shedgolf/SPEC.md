@@ -59,10 +59,33 @@ Sound is made in code: the click of the putter, wood knocks, clay pot clinks, a 
 
 ## 7. Code
 
-One `<script>` in sections: `CONFIG`, `HOLES`, physics, drawing, sound and shell. The physics knows nothing about the screen, runs at a fixed step and is fully repeatable: the same shot from the same state always gives the same result. That allows automated testing now and turn-based play between two people later.
+One `<script>` in sections: `CONFIG`, `HOLES`, physics, drawing, sound and shell. The physics knows nothing about the screen, runs at a fixed step and is fully repeatable: the same shot from the same state always gives the same result. That allows automated testing, and playing with friends (§8).
 
 An automated player proves that every hole can be finished within par and holed in one, and that no shot can escape the course, stick, or roll for ever.
 
-## 8. Later
+## 8. Playing with friends
 
-Two players taking turns; a course editor; a back nine in the garden.
+Two to four, each on their own screen. `specs/multiplayer-library.md` has the lobby, seats and messages.
+
+**The fun is that nobody waits.** At one screen you sit through everybody else's turn. Here all putt at once on the same hole, so you watch a friend's ball go into the paint while yours is still rolling. Each ball has its friend's name over it.
+
+- **All at once, no turns.** Putt whenever your ball has stopped.
+- **Balls pass through each other.** Knocking is funny, but it would spoil a good shot by luck, and by whose message arrived first.
+- **Each ball has its own shed.** Your cat, train, rake and marbles answer only to you, so nobody can wake the cat on you. A friend's ball may seem to bounce off thin air when their train is a little ahead of yours.
+- **Once you're in,** watch, and press **Cheer**. There are no other words to send, so nothing unkind can be said.
+- **Nobody waits long.** Ten shots, as alone. Once the first ball is in, the others have 75 seconds. A hole ends after four minutes whatever happens. If only players who are away are left, 20 seconds. A ball picked up by the clock scores one more than the shots taken, at least par plus 2 and at most 10. A ball already rolling is let finish.
+- **Scores.** A card after each hole shows everybody, in seat order, and the next hole starts by itself after 8 seconds. After the ninth, the fewest shots wins and a tie is shared. Each player's best hole is named. Nobody is called last.
+- **Rematch.** **Play again** starts another round for everybody. The first press does it.
+- **Leaving** asks first. The others carry on. Restarting a hole and practice are for playing alone. Friends' rounds don't change your best scores.
+
+**Telling balls apart.** Each seat has a shape and a colour: circle, square, triangle, star. It is on the ball, on its name and on the score card. Yours says **You** and has the ring.
+
+**How browsers agree.** `Math.sin` and friends may differ in the last digit between browsers, and replacing them would change the game played alone. So browsers don't have to agree about physics. Each browser simulates only its own ball and **sends where it came to rest**, which is what counts. A putt is sent too, so that friends can watch it roll; if their picture ends somewhere else, the ball slides to the true place. Every message is an action, checked against the shared record, and ignored if it is late, repeated or impossible. A friend with a doctored browser could lie about their own ball. These are friends, let in by name, so that is accepted.
+
+**STRIDE**, beyond the library's own. Spoofing: the seat comes from the library, never from the game's bytes. Tampering: every action is checked and ignored if wrong; only the clock's and the host's actions (time up, next hole, a player gone) can be sent early by a doctored browser, and any action from a player undoes "gone". Repudiation: nothing kept. Information: nicknames, balls and scores, seen only by the room. Denial of service: a hole and a round end by themselves. Elevation: nicknames are only ever drawn as text.
+
+**Success signal:** finished rooms (`finished_at`) for this game.
+
+## 9. Later
+
+A course editor; a back nine in the garden.

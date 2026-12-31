@@ -92,6 +92,7 @@ button.quiet { min-height: 32px; padding: 4px 10px; color: var(--muted); }
 .nation { justify-content: flex-start; gap: 8px; }
 .nation-name { display: flex !important; align-items: center; gap: 8px; font-size: 1.15rem; font-weight: 650; }
 .swatch { display: inline-block !important; width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.badge { width: 22px; height: 22px; flex: none; vertical-align: -5px; margin-right: 4px; }
 .motto { color: var(--muted); font-style: italic; }
 .nation .stats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: auto; }
 .stats span { border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; font-size: 0.82rem; }
@@ -160,6 +161,7 @@ button.second { background: var(--panel); border-color: #3b5a65; color: var(--te
 .count-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 8px; align-items: center; }
 .count-row input { width: 100%; accent-color: var(--text); min-height: 32px; }
 .odds { font-size: 1.05rem; font-weight: 650; }
+.rule-note { margin: 0; font-size: 0.85rem; color: var(--amber); }
 .mods { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 0.85rem; }
 .mods h4 { margin: 0 0 2px; font-size: 0.85rem; }
 .mods ul { margin: 0; padding: 0; list-style: none; color: var(--muted); }
@@ -169,6 +171,7 @@ button.second { background: var(--panel); border-color: #3b5a65; color: var(--te
 .standings th:first-child, .standings td:first-child { text-align: left; }
 .standings thead th { color: var(--muted); }
 .standings .swatch { margin-right: 6px; }
+.standings .badge { width: 20px; height: 20px; }
 .standings .out { color: var(--muted); text-decoration: line-through; }
 
 .log { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; max-height: 280px; overflow-y: auto; }
@@ -215,7 +218,7 @@ dialog ul { padding-left: 20px; }
   <div class="start-inner">
     <header class="start-head">
       <h1 id="start-title" tabindex="-1">Tactical Command</h1>
-      <p class="pitch">Pick a nation, read the odds and take every enemy capital.</p>
+      <p class="pitch">Pick a nation, read the odds and take the capitals.</p>
     </header>
 
     <div id="carry-on" class="carry-on" hidden>
@@ -245,7 +248,7 @@ dialog ul { padding-left: 20px; }
         <li>Manoeuvre: select a territory, then a connected one to move or attack. One unit always stays behind, and up to 12 can join an attack.</li>
         <li>Check the forecast before you commit. Every modifier is listed.</li>
         <li>End the turn and watch your rivals move.</li>
-        <li>Win by holding every enemy capital at once.</li>
+        <li>Win by holding every enemy capital at once. In South East Asia, any three capitals will do.</li>
       </ol>
     </details>
 
@@ -358,7 +361,15 @@ const CONFIG = {
   ESCALATION_STEP: 0.1,      // extra attack for each round after that
   FIRST_MOVE_SUPPLY: 25,     // extra starting supply for whoever moves first, who otherwise shows their hand early
   AI_VARIETY: 0.3,           // how much the AI's opinions vary, 0 to 1. Raising: less predictable, less sharp
-  ATTACK_LIMIT: 12           // most units that can join one attack, so big stacks cannot roll over the map
+  ATTACK_LIMIT: 12,          // most units that can join one attack, so big stacks cannot roll over the map
+  // Badge shapes, given out in turn order, so that nations can be told apart without colour.
+  BADGE_SHAPES: [
+    'M-10 -10H10V10H-10Z',
+    'M0 -13L13 0L0 13L-13 0Z',
+    'M0 -13L13.5 10H-13.5Z',
+    'M-6 -11H6L12 0L6 11H-6L-12 0Z',
+    'M-11 -11H11V3L0 13L-11 3Z'
+  ]
 };
 
 /* How WELL the computer plays. A level never changes the rules, the dice or anyone's resources.
@@ -376,7 +387,10 @@ const SEA_ROUTE = { label: "Sea landing", attack: CONFIG.SEA_ATTACK };
 
 /* Everything that belongs to a theatre lives in its one object here, so a new theatre is a new entry.
    - `nations`, in turn order. `mods` are the numbers behind a nation's strengths, `rules` its unique
-     rule, and `ai` the weights that give the computer player its personality.
+     rule, and `ai` the weights that give the computer player its personality. `badge` is the letter on
+     its counters, if the first letter of its name would not do.
+   - `capitalsToWin` (optional) wins the war for whoever holds that many capitals, their own included.
+     Without it a nation must hold every capital but its own.
    - `territories` are the regions. x and y place one on a 1000 × 700 map. `owner: null` is neutral.
    - `routes` say which are neighbours: [from, to] by land, or [from, to, kind, drawing]. The optional
      drawing is an SVG path for a route that does not run straight.
@@ -385,12 +399,17 @@ const SEA_ROUTE = { label: "Sea landing", attack: CONFIG.SEA_ATTACK };
      that must be held to use it at all. `heading` introduces the list of them in the side panel. Sea
      routes work the same way in every theatre.
    - `patience` (optional) is the round after which a Hard rival starts to tire of waiting.
+   - `escalationFrom` (optional) starts escalation earlier or later than the usual round.
    - `backdrop` is the map drawing, and `waters` the rivers and canals drawn over it.
    - `rule` is the theatre's own rule. `name`, `text` and `key` (how to read the map) tell the player about it,
      `status(state)` says how
      it stands now, and `gateWorth` is how much the AI values holding a gate. All its hooks are optional and must depend only on the state:
      income(state, nationId, amount) returns the new amount, modifiers(state, from, to, attack,
-     defence, add) adds named modifiers, and startTurn(state, events) changes the state as a turn opens. */
+     defence, add) adds named modifiers, and startTurn(state, events) changes the state as a turn opens.
+     open(state, link, nationId, round) closes a route in some rounds or one direction. For the AI,
+     worth(state, territoryId, nationId) is the extra value of taking or holding a land, and
+     strength(state, nationId) the extra attack a rival has. note(state, from, to) adds a line to the
+     forecast. */
 const THEATRES = {
   europe: {
     name: "Europe", locked: false,
@@ -579,9 +598,9 @@ const THEATRES = {
       kongo: {
         name: "Kongo", adjective: "Kongo", colour: "#e4574f",
         motto: "Everything comes to Mbanza",
-        strength: "15% more supply from tribute and shell money. +15% attack, +20% defence and units 5% cheaper.",
-        catch: "Tribute takes time to arrive: you start with 20% less supply.",
-        mods: { income: 1.15, startSupply: 0.8, unitCost: 0.95, attack: 0.15, defence: 0.2, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        strength: "15% more supply from tribute and shell money. +15% attack, +25% defence and units 5% cheaper.",
+        catch: "Tribute takes time to arrive: you start with 5% less supply.",
+        mods: { income: 1.15, startSupply: 0.95, unitCost: 0.95, attack: 0.15, defence: 0.25, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
         rules: {},
         ai: { minWinChance: 0.4, aggression: 0.7, chokeValue: 1.05, counterValue: 1, capitalValue: 1.5, spearhead: 0, stackBefore: 6, fortify: 0.3 }
       },
@@ -596,6 +615,7 @@ const THEATRES = {
       },
       lunda: {
         name: "Lunda", adjective: "Lunda", colour: "#5b8def",
+        badge: "N",
         motto: "There is always room in the family",
         strength: "New peoples join readily: units are 15% cheaper. +5% attack and +20% defence. Momentum adds +10% attack a step, up to three.",
         catch: "15% less supply. Attacking off the line loses all momentum, and rivals can see the spearhead.",
@@ -632,8 +652,268 @@ const THEATRES = {
       "M-400 -400H90C70 60 40 140 75 230C90 300 60 380 80 450C110 540 60 640 70 1100H-400Z"
     ]
   },
-  americas:      { name: "Americas",       locked: true, blurb: "Two oceans to watch at once." },
-  seAsia:        { name: "SE Asia",        locked: true, blurb: "An island war for five powers." }
+  americas: {
+    name: "Americas", locked: false,
+    blurb: "Two oceans to watch at once.",
+    startSupply: 40,
+    patience: 10,
+    rule: {
+      name: "Two oceans",
+      text: "Hold a harbour on both oceans and you earn 20 more supply a turn and attack 15% harder.",
+      key: "An anchor marks a harbour: P for the Pacific, C for the Caribbean.",
+      supply: 20,
+      attack: 0.15,
+      oceans: { pacific: "Pacific", caribbean: "Caribbean" },
+      // Which oceans a nation has a harbour on.
+      held(state, nation) {
+        const places = THEATRES.americas.territories;
+        const found = new Set();
+        for (const id in places) {
+          if (places[id].harbour && state.territories[id].owner === nation) found.add(places[id].harbour);
+        }
+        return found;
+      },
+      both: (state, nation) => !!nation && THEATRES.americas.rule.held(state, nation).size === 2,
+      income(state, nation, amount) {
+        return THEATRES.americas.rule.both(state, nation) ? amount + THEATRES.americas.rule.supply : amount;
+      },
+      modifiers(state, from, to, attack, defence, add) {
+        if (THEATRES.americas.rule.both(state, state.territories[from].owner)) add(attack, 'Goods from two oceans', THEATRES.americas.rule.attack);
+      },
+      strength(state, nation) {
+        return THEATRES.americas.rule.both(state, nation) ? THEATRES.americas.rule.attack : 0;
+      },
+      // How many harbours a nation has on one ocean.
+      count(state, nation, ocean) {
+        const places = THEATRES.americas.territories;
+        return Object.keys(places)
+          .filter(id => places[id].harbour === ocean && state.territories[id].owner === nation).length;
+      },
+      // To the AI: the ocean it lacks is worth having, its only harbour worth keeping, and a rival's pair
+      // worth breaking.
+      worth(state, id, nation) {
+        const ocean = THEATRES.americas.territories[id].harbour;
+        if (!ocean) return 0;
+        const owner = state.territories[id].owner;
+        const mine = THEATRES.americas.rule.held(state, nation);
+        if (owner === nation) return THEATRES.americas.rule.count(state, nation, ocean) === 1 ? (mine.size === 2 ? 4 : 2) : 0;
+        let value = mine.has(ocean) ? 0 : mine.size ? 4 : 1.5;
+        if (THEATRES.americas.rule.both(state, owner) && THEATRES.americas.rule.count(state, owner, ocean) === 1) value += 3;
+        return value;
+      },
+      note(state, from, to) {
+        const ocean = THEATRES.americas.territories[to].harbour;
+        if (!ocean) return '';
+        const me = state.territories[from].owner;
+        const owner = state.territories[to].owner;
+        const sea = THEATRES.americas.rule.oceans[ocean];
+        const lines = [];
+        const mine = THEATRES.americas.rule.held(state, me);
+        if (!mine.has(ocean) && mine.size) lines.push(`Take this ${sea} harbour and you hold both oceans.`);
+        const nation = THEATRES.americas.nations[owner];
+        if (THEATRES.americas.rule.both(state, owner) && THEATRES.americas.rule.count(state, owner, ocean) === 1) {
+          lines.push(`It is the only ${sea} harbour ${nation.name} has: take it and their two-ocean trade stops.`);
+        }
+        return lines.join(' ');
+      },
+      status(state) {
+        return state.order.filter(id => state.factions[id].alive).map(id => {
+          const held = [...THEATRES.americas.rule.held(state, id)].map(ocean => THEATRES.americas.rule.oceans[ocean]).sort();
+          const name = THEATRES.americas.nations[id].name;
+          return `${name}: ${held.length === 2 ? 'both oceans' : held.length ? `${held[0]} only` : 'no harbour'}.`;
+        }).join(' ');
+      }
+    },
+    nations: {
+      mexica: {
+        name: "Mexica", adjective: "Mexica", colour: "#3fb59a",
+        badge: "X",
+        motto: "Floating gardens, firm accounts",
+        strength: "Tribute: a land you take pays twice its supply at once. +5% attack and +10% defence. You may know the Mexica as the Aztecs.",
+        catch: "The city lives on tribute: your lands pay 10% less each turn.",
+        mods: { income: 0.9, startSupply: 1, unitCost: 1, attack: 0.05, defence: 0.1, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        rules: { tribute: 2 },
+        ai: { minWinChance: 0.5, aggression: 1.5, chokeValue: 0.9, counterValue: 1, capitalValue: 1.5, spearhead: 0, stackBefore: 3, fortify: 0.2 }
+      },
+      maya: {
+        name: "Maya", adjective: "Maya", colour: "#d9a441",
+        motto: "We wrote it down",
+        strength: "Great canoes: reinforcements travel two steps, and landing from the sea costs you nothing. +20% defence, +20% flanking and units 5% cheaper.",
+        catch: "Many cities, many councils: no more than 10 units can join one attack.",
+        mods: { income: 1, startSupply: 1, unitCost: 0.95, attack: 0, defence: 0.2, flank: 0.2, counterAttack: 0, fortStrength: 1, moveRange: 2, attackLimit: 10 },
+        rules: { canoes: true },
+        ai: { minWinChance: 0.55, aggression: 1.2, chokeValue: 1, counterValue: 1.2, capitalValue: 1.5, spearhead: 0, stackBefore: 2, fortify: 0.3 }
+      },
+      inca: {
+        name: "Inca", adjective: "Inca", colour: "#e4574f",
+        motto: "The road goes over",
+        strength: "Royal road: reinforcements march any distance through your own lands in one go. +10% defence.",
+        catch: "New units muster first: they can't move or attack on the turn they arrive.",
+        mods: { income: 1, startSupply: 1, unitCost: 1, attack: 0, defence: 0.1, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 20 },
+        rules: { slowDeploy: true },
+        ai: { minWinChance: 0.6, aggression: 1.2, chokeValue: 1, counterValue: 1, capitalValue: 1.5, spearhead: 0, stackBefore: 5, fortify: 0.3 }
+      }
+    },
+    territories: {
+      tenochtitlan: { name: "Tenochtitlan", x: 180, y: 135, supply: 30, owner: "mexica", units: 9, capital: true, fort: 1 },
+      zacatula:     { name: "Zacatula",     x: 85,  y: 280, supply: 15, owner: "mexica", units: 4, harbour: "pacific" },
+      mayapan:      { name: "Mayapan",      x: 480, y: 100, supply: 30, owner: "maya",   units: 9, capital: true, fort: 1 },
+      cozumel:      { name: "Cozumel",      x: 650, y: 165, supply: 15, owner: "maya",   units: 4, harbour: "caribbean" },
+      cusco:        { name: "Cusco",        x: 690, y: 600, supply: 30, owner: "inca",   units: 9, capital: true, fort: 1 },
+      chincha:      { name: "Chincha",      x: 480, y: 610, supply: 15, owner: "inca",   units: 4, harbour: "pacific" },
+      xicalango:    { name: "Xicalango",    x: 340, y: 150, supply: 20, owner: null,     units: 6, harbour: "caribbean" },
+      soconusco:    { name: "Soconusco",    x: 305, y: 370, supply: 20, owner: null,     units: 6, harbour: "pacific" },
+      tairona:      { name: "Tairona",      x: 740, y: 320, supply: 20, owner: null,     units: 6, harbour: "caribbean" },
+      manta:        { name: "Manta",        x: 420, y: 485, supply: 15, owner: null,     units: 5, harbour: "pacific" },
+      oaxaca:       { name: "Oaxaca",       x: 240, y: 255, supply: 15, owner: null,     units: 4 },
+      nicoya:       { name: "Nicoya",       x: 500, y: 315, supply: 15, owner: null,     units: 5 },
+      muisca:       { name: "Muisca",       x: 745, y: 460, supply: 20, owner: null,     units: 6 },
+      chimor:       { name: "Chimor",       x: 590, y: 480, supply: 20, owner: null,     units: 6 }
+    },
+    // Each capital is inland of its own harbour, and can only be reached through its own two homes.
+    routes: [
+      ["tenochtitlan", "zacatula"], ["zacatula", "oaxaca"], ["oaxaca", "xicalango"],
+      ["mayapan", "cozumel"], ["cozumel", "nicoya"],
+      ["oaxaca", "soconusco"], ["xicalango", "soconusco"], ["soconusco", "nicoya"],
+      ["nicoya", "tairona"], ["tairona", "muisca"], ["muisca", "chimor"], ["chimor", "manta"],
+      ["chimor", "chincha"], ["chincha", "cusco"],
+      ["xicalango", "cozumel", "sea", "M340 150C420 215 560 225 650 165"],
+      ["cozumel", "tairona", "sea", "M650 165C730 180 760 240 740 320"],
+      ["zacatula", "soconusco", "sea", "M85 280C110 380 210 420 305 370"],
+      ["soconusco", "manta", "sea", "M305 370C300 440 340 480 420 485"],
+      ["zacatula", "manta", "sea", "M85 280C80 480 250 560 420 485"],
+      ["manta", "chincha", "sea", "M420 485C400 540 420 590 480 610"]
+    ],
+    labels: [
+      { text: "Pacific Ocean", x: 160, y: 560 },
+      { text: "Caribbean Sea", x: 590, y: 260 }
+    ],
+    backdrop: [
+      "M-400 -400H1400V40C1000 70 800 0 620 50C560 90 700 120 710 170C700 230 600 170 530 170C480 200 470 230 520 270C560 300 640 250 700 270C780 280 850 330 830 400C850 480 800 560 760 660C750 750 700 900 690 1100H520C540 850 500 700 440 660C380 600 340 500 390 450C460 400 420 390 370 420C300 430 230 340 160 330C80 340 40 250 60 190C80 120 20 90 -400 80Z"
+    ]
+  },
+  seAsia: {
+    name: "SE Asia", locked: false,
+    blurb: "An island war for five powers.",
+    startSupply: 40,
+    capitalsToWin: 3,
+    patience: 5,
+    escalationFrom: 7,
+    rule: {
+      name: "The monsoon",
+      text: "Boats sail with the wind: east for a round, then west for a round. Hold any three capitals to win.",
+      key: "Arrows on the dashed sea routes show which way boats can go now.",
+      turns: 1,
+      wind(round) {
+        return Math.floor((round - 1) / THEATRES.seAsia.rule.turns) % 2 ? 'west' : 'east';
+      },
+      // A sea route runs one way at a time. Paddlers go as they please.
+      open(state, link, nation, round) {
+        if (!link.sea || (nation && THEATRES.seAsia.nations[nation].rules.paddles)) return true;
+        const places = THEATRES.seAsia.territories;
+        return (places[link.id].x > places[link.from].x) === (THEATRES.seAsia.rule.wind(round) === 'east');
+      },
+      note(state, from, to) {
+        const mover = state.territories[from].owner;
+        const route = THEATRES.seAsia.routes
+          .find(([a, b, kind]) => kind === 'sea' && ((a === from && b === to) || (a === to && b === from)));
+        if (!route) return '';
+        if (THEATRES.seAsia.nations[mover].rules.paddles) return 'Your paddlers can cross whatever the wind does.';
+        return THEATRES.seAsia.rule.wind(state.round + 1) === THEATRES.seAsia.rule.wind(state.round)
+          ? 'The wind holds next round, so boats can follow but not return.'
+          : 'The wind turns next round, so boats can come back this way.';
+      },
+      status(state) {
+        const now = THEATRES.seAsia.rule.wind(state.round);
+        const next = THEATRES.seAsia.rule.wind(state.round + 1);
+        return `This round the wind blows ${now}: boats sail ${now}. Next round it blows ${next}.`;
+      }
+    },
+    nations: {
+      champa: {
+        name: "Champa", adjective: "Cham", colour: "#e4574f",
+        motto: "Built in brick, still standing",
+        strength: "Master builders: forts rise one level each turn you hold the ground. +15% attack, +25% defence and units 10% cheaper.",
+        catch: "Narrow valleys: your lands pay 5% less.",
+        mods: { income: 0.95, startSupply: 1, unitCost: 0.9, attack: 0.15, defence: 0.25, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        rules: { selfFortify: true },
+        ai: { minWinChance: 0.55, aggression: 1.4, chokeValue: 1, counterValue: 1, capitalValue: 1.6, spearhead: 0, stackBefore: 3, fortify: 0.2 }
+      },
+      brunei: {
+        name: "Brunei", adjective: "Brunei", colour: "#d9a441",
+        motto: "The front door is a boat",
+        strength: "A town on the water: anyone landing on your lands from the sea faces 20% more defence.",
+        catch: "Building on stilts takes care: units cost 15% more.",
+        mods: { income: 1, startSupply: 1, unitCost: 1.15, attack: 0, defence: 0, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        rules: { stilts: 0.2 },
+        ai: { minWinChance: 0.55, aggression: 1.3, chokeValue: 1, counterValue: 1.2, capitalValue: 1.6, spearhead: 0, stackBefore: 2, fortify: 0.3 }
+      },
+      majapahit: {
+        name: "Majapahit", adjective: "Majapahit", colour: "#b07fe0",
+        motto: "Why send one ship?",
+        strength: "Great fleet: up to 16 units can join one attack, instead of 12. +15% attack, +30% defence and units 10% cheaper.",
+        catch: "A wide realm is slow to pay: your lands pay 5% less.",
+        mods: { income: 0.95, startSupply: 1, unitCost: 0.9, attack: 0.15, defence: 0.3, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1, attackLimit: 16 },
+        rules: {},
+        ai: { minWinChance: 0.55, aggression: 1.4, chokeValue: 1, counterValue: 1, capitalValue: 1.6, spearhead: 0, stackBefore: 6, fortify: 0.2 }
+      },
+      gowa: {
+        name: "Gowa", adjective: "Gowa", colour: "#3fb59a",
+        motto: "The sea is for everyone",
+        strength: "Open port: traders pay you 5 supply every time a rival attacks by sea.",
+        catch: "Welcoming, not warlike: your lands pay 15% less, units cost 10% more, −5% attack and −15% defence.",
+        mods: { income: 0.85, startSupply: 1, unitCost: 1.1, attack: -0.05, defence: -0.15, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1 },
+        rules: { openPort: 5 },
+        ai: { minWinChance: 0.55, aggression: 1.3, chokeValue: 1, counterValue: 1, capitalValue: 1.6, spearhead: 0, stackBefore: 3, fortify: 0.3 }
+      },
+      ternate: {
+        name: "Ternate", adjective: "Ternate", colour: "#5b8def",
+        motto: "Wind optional",
+        strength: "War canoes: your paddlers can sail against the wind.",
+        catch: "Canoes are small: no more than 8 units can join one attack, and units cost 15% more.",
+        mods: { income: 1, startSupply: 1, unitCost: 1.15, attack: 0, defence: 0, flank: 0.1, counterAttack: 0, fortStrength: 1, moveRange: 1, attackLimit: 8 },
+        rules: { paddles: true },
+        ai: { minWinChance: 0.55, aggression: 1.4, chokeValue: 1, counterValue: 1, capitalValue: 1.6, spearhead: 0, stackBefore: 3, fortify: 0.2 }
+      }
+    },
+    // A ring of harbours, each with a neutral between it and the next, and each capital inland of its
+    // own. Every power is placed alike, and a capital is only reached through its harbour.
+    territories: {
+      vijaya:      { name: "Vijaya",      x: 105, y: 105, supply: 30, owner: "champa",    units: 8, capital: true, fort: 1 },
+      panduranga:  { name: "Panduranga",  x: 215, y: 230, supply: 15, owner: "champa",    units: 5 },
+      brunei:      { name: "Brunei",      x: 590, y: 95,  supply: 30, owner: "brunei",    units: 8, capital: true, fort: 1 },
+      santubong:   { name: "Santubong",   x: 505, y: 230, supply: 15, owner: "brunei",    units: 5 },
+      ternate:     { name: "Ternate",     x: 895, y: 205, supply: 30, owner: "ternate",   units: 8, capital: true, fort: 1 },
+      halmahera:   { name: "Halmahera",   x: 860, y: 340, supply: 15, owner: "ternate",   units: 5 },
+      gowa:        { name: "Gowa",        x: 605, y: 625, supply: 30, owner: "gowa",      units: 8, capital: true, fort: 1 },
+      selayar:     { name: "Selayar",     x: 650, y: 500, supply: 15, owner: "gowa",      units: 5 },
+      trowulan:    { name: "Trowulan",    x: 195, y: 625, supply: 30, owner: "majapahit", units: 8, capital: true, fort: 1 },
+      tuban:       { name: "Tuban",       x: 285, y: 505, supply: 15, owner: "majapahit", units: 5 },
+      tondo:       { name: "Tondo",       x: 360, y: 135, supply: 20, owner: null,        units: 8, fort: 1 },
+      sulu:        { name: "Sulu",        x: 700, y: 250, supply: 20, owner: null,        units: 8, fort: 1 },
+      ambon:       { name: "Ambon",       x: 770, y: 485, supply: 20, owner: null,        units: 8, fort: 1 },
+      banjar:      { name: "Banjar",      x: 460, y: 440, supply: 20, owner: null,        units: 8, fort: 1 },
+      melaka:      { name: "Melaka",      x: 110, y: 385, supply: 20, owner: null,        units: 8, fort: 1 }
+    },
+    routes: [
+      ["vijaya", "panduranga"], ["brunei", "santubong"], ["ternate", "halmahera"], ["gowa", "selayar"],
+      ["trowulan", "tuban"],
+      ["panduranga", "tondo", "sea"], ["tondo", "santubong", "sea"],
+      ["santubong", "sulu", "sea"], ["sulu", "halmahera", "sea"],
+      ["halmahera", "ambon", "sea"], ["ambon", "selayar", "sea"],
+      ["selayar", "banjar", "sea"], ["banjar", "tuban", "sea"],
+      ["tuban", "melaka", "sea"], ["melaka", "panduranga", "sea"]
+    ],
+    backdrop: [
+      "M-400 -400H200C210 0 150 60 230 130C300 200 290 270 210 290C140 280 160 190 90 170C40 150 -100 140 -400 150Z",
+      "M55 340C120 330 170 390 160 430C130 460 70 430 55 390Z",
+      "M450 200C500 150 590 190 570 260C540 330 540 390 510 470C450 520 400 470 420 390C430 300 420 250 450 200Z",
+      "M150 480C230 470 350 500 360 540C300 580 200 540 140 520Z",
+      "M620 460C680 440 710 480 670 520C690 560 650 580 650 640C620 660 600 590 620 540Z",
+      "M850 290C900 280 920 320 880 345C940 390 910 430 930 450C890 470 860 420 880 390C830 380 860 340 850 290Z",
+      "M320 90C370 60 420 110 390 170C350 190 310 140 320 90Z"
+    ]
+  }
 };
 
 /* ======================================================================
@@ -669,20 +949,50 @@ const Rules = (() => {
         const does = sea ? SEA_ROUTE : (theatre.kinds && theatre.kinds[kind]) || {};
         const link = { sea, kind: kind || 'land', attack: does.attack || 0, label: does.label || '',
           cost: does.cost || 1, gate: does.gate || null };
-        map[a].push({ id: b, ...link });
-        map[b].push({ id: a, ...link });
+        // Each end has its own, running outwards, and knows the one that runs back.
+        const out = { id: b, from: a, ...link };
+        const back = { id: a, from: b, ...link };
+        out.back = back;
+        back.back = out;
+        map[a].push(out);
+        map[b].push(back);
       }
       routeCache.set(theatre, map);
     }
     return map[id];
   }
 
-  // A gated route is open only to whoever holds its gate.
-  const usable = (state, link, nation) => !link.gate || (!!nation && state.territories[link.gate].owner === nation);
+  // A gated route is open only to whoever holds its gate, and a theatre's rule may close others.
+  function usable(state, link, nation, round = state.round) {
+    if (link.gate && !(nation && state.territories[link.gate].owner === nation)) return false;
+    const open = ruleOf(state).open;
+    return !open || open(state, link, nation, round);
+  }
 
   // Where a nation could go from a territory: by default, the nation that holds it.
-  function neighbours(state, id, nation = state.territories[id].owner) {
-    return links(state, id).filter(link => usable(state, link, nation));
+  function neighbours(state, id, nation = state.territories[id].owner, round = state.round) {
+    return links(state, id).filter(link => usable(state, link, nation, round));
+  }
+
+  // The other way about: where a nation could reach this territory from.
+  function approaches(state, id, nation, round = state.round) {
+    return links(state, id).filter(link => usable(state, link.back, nation, round));
+  }
+
+  // The round in which a nation next has a turn.
+  const nextTurn = (state, nation) =>
+    state.round + (state.order.indexOf(nation) > state.order.indexOf(state.turn) ? 0 : 1);
+
+  const escalationFrom = state => theatreOf(state).escalationFrom || CONFIG.ESCALATION_FROM;
+
+  const attackLimit = (state, id) => modsOf(state, id).attackLimit || CONFIG.ATTACK_LIMIT;
+
+  // Would holding one more land, if given, win the war for this nation?
+  function victorious(state, nation, extra) {
+    const holds = c => c.id === extra || state.territories[c.id].owner === nation;
+    const needed = theatreOf(state).capitalsToWin;
+    const all = capitals(state);
+    return needed ? all.filter(holds).length >= needed : all.filter(c => c.home !== nation).every(holds);
   }
 
   function capitals(state) {
@@ -805,7 +1115,7 @@ const Rules = (() => {
     if (!land || land.owner !== state.turn || state.over) return result;
     result.max = available(land);
     if (!result.max) return result;
-    result.attackMax = Math.min(result.max, CONFIG.ATTACK_LIMIT);
+    result.attackMax = Math.min(result.max, attackLimit(state, state.turn));
     result.attack = neighbours(state, from)
       .filter(n => state.territories[n.id].owner !== state.turn).map(n => n.id);
     const range = modsOf(state, state.turn).moveRange;
@@ -825,7 +1135,7 @@ const Rules = (() => {
     const add = (list, label, value) => { if (value) list.push({ label, value }); };
 
     add(attack, `${nationOf(state, id).adjective} attack`, mods.attack);
-    const flankers = neighbours(state, to, id).filter(n => state.territories[n.id].owner === id).length;
+    const flankers = approaches(state, to, id).filter(n => state.territories[n.id].owner === id).length;
     if (flankers >= CONFIG.FLANK_MIN) add(attack, 'Flanking', mods.flank);
     if (defender && target.takenBy === defender && target.takenAt > faction.prevTurnAt) {
       add(attack, 'Counter-attack', mods.counterAttack);
@@ -836,16 +1146,16 @@ const Rules = (() => {
       add(attack, `Momentum ×${level}`, level * momentum.step);
     }
     const route = neighbours(state, from).find(n => n.id === to);
-    if (route) add(attack, route.label, route.attack);
-    if (state.round > CONFIG.ESCALATION_FROM) {
-      add(attack, 'Escalation', (state.round - CONFIG.ESCALATION_FROM) * CONFIG.ESCALATION_STEP);
-    }
+    if (route && !(route.sea && rulesOf(state, id).canoes)) add(attack, route.label, route.attack);
+    const late = state.round - escalationFrom(state);
+    if (late > 0) add(attack, 'Escalation', late * CONFIG.ESCALATION_STEP);
 
     if (defender) add(defence, `${nationOf(state, defender).adjective} defence`, modsOf(state, defender).defence);
     if (target.fort) {
       const strength = defender ? modsOf(state, defender).fortStrength : 1;
       add(defence, `Fort ${target.fort}`, target.fort * CONFIG.FORT_BONUS * strength);
     }
+    if (route && route.sea && defender) add(defence, 'Town on the water', rulesOf(state, defender).stilts);
     if (ruleOf(state).modifiers) ruleOf(state).modifiers(state, from, to, attack, defence, add);
 
     // Rounding stops float dust such as 1.3499999 changing how hits round.
@@ -964,7 +1274,8 @@ const Rules = (() => {
           return null;
         }
         if (mine(action.to)) return 'You cannot attack your own territory';
-        if (action.count > CONFIG.ATTACK_LIMIT) return `No more than ${CONFIG.ATTACK_LIMIT} units can join one attack`;
+        const limit = attackLimit(state, state.turn);
+        if (action.count > limit) return `No more than ${limit} units can join one attack`;
         return neighbours(state, action.from).some(n => n.id === action.to) ? null : 'No route to that territory';
       }
       case 'battle':
@@ -1035,12 +1346,18 @@ const Rules = (() => {
     state.battle = null;
     if (outcome !== 'captured') return;
 
+    const tribute = rulesOf(state, state.turn).tribute;
+    if (tribute) {
+      const amount = tribute * theatreOf(state).territories[b.to].supply;
+      state.factions[state.turn].supply += amount;
+      events.push({ type: 'tribute', faction: state.turn, amount, at: b.to });
+    }
+
     if (b.defender && !owned(state, b.defender).length) {
       state.factions[b.defender].alive = false;
       events.push({ type: 'eliminated', faction: b.defender, by: state.turn });
     }
-    const needed = capitals(state).filter(c => c.home !== state.turn);
-    if (needed.every(c => state.territories[c.id].owner === state.turn)) {
+    if (victorious(state, state.turn)) {
       state.winner = state.turn;
       state.over = true;
       events.push({ type: 'victory', faction: state.turn });
@@ -1073,10 +1390,16 @@ const Rules = (() => {
     faction.attackedThisTurn = true;
     source.units -= count;
     source.ready -= count;
-    events.push({
-      type: 'attack', faction: state.turn, defender: target.owner, from, to, count,
-      sea: neighbours(state, from).find(n => n.id === to).sea, modifiers: mods
-    });
+    const sea = neighbours(state, from).find(n => n.id === to).sea;
+    events.push({ type: 'attack', faction: state.turn, defender: target.owner, from, to, count, sea, modifiers: mods });
+    if (sea) {
+      for (const other of state.order) {
+        const toll = rulesOf(state, other).openPort;
+        if (!toll || other === state.turn || !state.factions[other].alive) continue;
+        state.factions[other].supply += toll;
+        events.push({ type: 'toll', faction: other, amount: toll });
+      }
+    }
     if (changed) events.push({ type: 'momentum', faction: state.turn, level, at: to });
     state.battle = { from, to, count, attackers: count, defender: target.owner, rounds: 0, modifiers: mods };
     continueBattle(state, events, !!rulesOf(state, state.turn).withdraw);
@@ -1206,8 +1529,8 @@ const Rules = (() => {
   }
 
   return {
-    create, links, usable, neighbours, capitals, unitCost, income, check, apply, targets, modifiers,
-    forecast, forecastBattle, odds, hits, save, load
+    create, links, usable, neighbours, approaches, nextTurn, attackLimit, victorious, capitals, unitCost, income,
+    check, apply, targets, modifiers, escalationFrom, forecast, forecastBattle, odds, hits, save, load
   };
 })();
 
@@ -1226,7 +1549,12 @@ const AI = (() => {
     const theatre = THEATRES[state.theatre];
     return Object.values(theatre.kinds || {}).some(k => k.gate === id) ? theatre.rule.gateWorth || 0 : 0;
   };
-  const isBorder = (state, id, me) => Rules.neighbours(state, id, me).some(n => landOf(state, n.id).owner !== me);
+  const ruleOf = state => THEATRES[state.theatre].rule;
+  // Where the march could go in some round: a route shut by the weather now is still a border.
+  const roads = (state, id, me) => (ruleOf(state).open ? Rules.links(state, id) : Rules.neighbours(state, id, me));
+  const isBorder = (state, id, me) => roads(state, id, me).some(n => landOf(state, n.id).owner !== me);
+  // A theatre's own reason to want a land, or to keep it.
+  const ruleWorth = (state, id, me) => (ruleOf(state).worth ? ruleOf(state).worth(state, id, me) : 0);
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
   // Varies an opinion about a move, so that games differ. It is drawn from the state rather than
@@ -1268,11 +1596,15 @@ const AI = (() => {
     const raised = {};
     for (const n of Rules.links(state, id)) {
       const owner = landOf(state, n.id).owner;
-      if (!owner || owner === me || n.id === ignore || !Rules.usable(state, n, owner)) continue;
+      // Only those who can get here when their turn comes round.
+      if (!owner || owner === me || n.id === ignore
+        || !Rules.usable(state, n.back, owner, Rules.nextTurn(state, owner))) continue;
       const mods = nationOf(state, owner).mods;
       const faction = state.factions[owner];
       const momentum = nationOf(state, owner).rules.momentum;
-      let strength = 1 + mods.attack + n.attack;
+      const rivalRules = nationOf(state, owner).rules;
+      let strength = 1 + mods.attack + (n.sea && rivalRules.canoes ? 0 : n.attack);
+      if (ruleOf(state).strength) strength += ruleOf(state).strength(state, owner);
       if (momentum && (faction.spearhead === n.id || faction.spearhead === id)) {
         strength += momentum.step * Math.min(momentum.max, faction.momentum + 1);
       }
@@ -1282,7 +1614,9 @@ const AI = (() => {
       }
       const reinforced = raised[owner] || 0;
       if (reinforced) raised[owner] = 0;
-      forces.push((landOf(state, n.id).units - 1 + reinforced) * strength);
+      let coming = landOf(state, n.id).units - 1 + reinforced;
+      if (mods.attackLimit) coming = Math.min(coming, mods.attackLimit);
+      forces.push(coming * strength);
     }
     forces.sort((a, b) => b - a);
     return forces.reduce((sum, f, i) => sum + (i ? f * 0.4 : f), 0) * LEVELS[state.level].threatSense;
@@ -1302,19 +1636,20 @@ const AI = (() => {
     let value = place.supply / 10 + 1 + weights.chokeValue * exposed * 0.35;
     const capital = Rules.capitals(state).find(c => c.id === id);
     if (capital) value += capital.home === me ? 4 + 2 * weights.chokeValue : 4;
-    return value + gateWorth(state, id);
+    return value + gateWorth(state, id) + ruleWorth(state, id, me);
   }
 
   // Would taking this capital end the war?
-  const wins = (state, faction, id) => Rules.capitals(state)
-    .every(c => c.home === faction || c.id === id || landOf(state, c.id).owner === faction)
-    && Rules.capitals(state).some(c => c.id === id && c.home !== faction);
+  const wins = (state, faction, id) => isCapital(state, id) && landOf(state, id).owner !== faction
+    && Rules.victorious(state, faction, id);
 
   function prize(state, from, to, me, leader) {
     const weights = nationOf(state, me).ai;
     const target = landOf(state, to);
     const place = placeOf(state, to);
-    let value = place.supply / 10 + 2 + gateWorth(state, to);
+    let value = place.supply / 10 + 2 + gateWorth(state, to) + ruleWorth(state, to, me);
+    const tribute = nationOf(state, me).rules.tribute;
+    if (tribute) value += tribute * place.supply / 20;
     const capital = Rules.capitals(state).find(c => c.id === to);
     if (capital && capital.home !== me) value += 4 * weights.capitalValue;
     if (capital && capital.home === me) value += 8;
@@ -1323,6 +1658,10 @@ const AI = (() => {
       if (target.owner === leader) value *= 1.2;
       // A rival sitting on a foreign capital is part-way to winning.
       if (capital && capital.home !== target.owner) value += 5;
+      // Where a count of capitals wins, one short of it is an alarm.
+      const needed = THEATRES[state.theatre].capitalsToWin;
+      if (needed && capital
+        && Rules.capitals(state).filter(c => landOf(state, c.id).owner === target.owner).length >= needed - 1) value += 8;
       // Freshly taken or thinly held land is what a counter-puncher waits for.
       const fresh = target.takenAt > state.factions[me].prevTurnAt && target.takenBy === target.owner;
       const overextended = target.units <= landOf(state, from).units / 2;
@@ -1346,7 +1685,7 @@ const AI = (() => {
     const target = landOf(state, to);
     if (target.owner && target.takenAt > state.factions[me].prevTurnAt) need -= 0.04 * weights.counterValue;
     if (weights.spearhead && onLine(state, me, from, to)) need -= 0.03 * weights.spearhead;
-    need -= Math.max(0, state.round - CONFIG.ESCALATION_FROM + 4) * 0.02;
+    need -= Math.max(0, state.round - Rules.escalationFrom(state) + 4) * 0.02;
     // A shot at ending the war is worth long odds.
     if (wins(state, me, to)) need = Math.min(need, 0.4);
     return clamp(need, 0.35, 0.95);
@@ -1376,7 +1715,7 @@ const AI = (() => {
           if (o.win < need && !waves) continue;
           const decisive = wins(state, me, to);
           if (weights.stackBefore && count < weights.stackBefore && !decisive
-            && state.round <= CONFIG.ESCALATION_FROM) continue;
+            && state.round <= Rules.escalationFrom(state)) continue;
           const value = prize(state, from, to, me, leader);
           let score = weights.aggression * value * o.win;
           score += (target.units - o.defendersLeft) * 0.25 - (count - o.attackersLeft) * 0.25;
@@ -1405,15 +1744,15 @@ const AI = (() => {
   }
 
   // Where the next blow is being prepared: the territory and how promising it is.
-  function stagingPoint(state, me, leader, extra) {
+  function stagingPoint(state, me, leader, extra, round = state.round) {
     const weights = nationOf(state, me).ai;
     let best = null;
     for (const from of ownedBy(state, me)) {
-      for (const n of Rules.neighbours(state, from, me)) {
+      for (const n of Rules.neighbours(state, from, me, round)) {
         const target = landOf(state, n.id);
         if (target.owner === me) continue;
         const mods = Rules.modifiers(state, from, n.id);
-        const have = Math.min(CONFIG.ATTACK_LIMIT, landOf(state, from).units - 1 + extra);
+        const have = Math.min(Rules.attackLimit(state, me), landOf(state, from).units - 1 + extra);
         const need = Math.max(weights.stackBefore,
           Math.ceil(target.units * mods.defenceTotal / mods.attackTotal * (0.6 + weights.minWinChance)));
         let score = prize(state, from, n.id, me, leader) * clamp(have / (need + 1), 0.1, 1.2);
@@ -1482,7 +1821,7 @@ const AI = (() => {
     const dist = new Map(goals.map(g => [g, 0]));
     const queue = [...goals];
     for (let i = 0; i < queue.length; i++) {
-      for (const n of Rules.neighbours(state, queue[i], me)) {
+      for (const n of roads(state, queue[i], me)) {
         if (dist.has(n.id) || landOf(state, n.id).owner !== me) continue;
         dist.set(n.id, dist.get(queue[i]) + 1);
         queue.push(n.id);
@@ -1493,7 +1832,8 @@ const AI = (() => {
 
   function moveAction(state, me, leader) {
     const mine = ownedBy(state, me);
-    const stage = stagingPoint(state, me, leader, 0);
+    // What is moved now strikes next turn, when the weather may have changed.
+    const stage = stagingPoint(state, me, leader, 0, state.round + 1);
     const weak = weakPoint(state, me);
     const goals = [weak && weak.id, stage && stage.from].filter(Boolean);
     const fronts = mine.filter(t => isBorder(state, t, me));
@@ -1527,7 +1867,7 @@ const AI = (() => {
     const weights = nationOf(state, me).ai;
     const o = Rules.forecastBattle(state);
     const capital = Rules.capitals(state).some(c => c.id === state.battle.to);
-    const need = weights.minWinChance * (capital ? 0.45 : 0.65) - (state.round > CONFIG.ESCALATION_FROM ? 0.1 : 0);
+    const need = weights.minWinChance * (capital ? 0.45 : 0.65) - (state.round > Rules.escalationFrom(state) ? 0.1 : 0);
     const bleeding = o.attackerLosses > o.defenderLosses * 1.5 && o.win < weights.minWinChance;
     return { type: 'battle', choice: o.win >= need && !bleeding ? 'press' : 'withdraw' };
   }
@@ -1682,20 +2022,25 @@ const WarMap = (() => {
     return d + 'Z';
   }
 
+  // Harbour rings, one colour and letter for each ocean.
+  const OCEANS = { pacific: { colour: '#5fd0c0', letter: 'P' }, caribbean: { colour: '#e8c15a', letter: 'C' } };
+
+  function anchor(parent, ocean) {
+    const { colour, letter } = OCEANS[ocean];
+    el('rect', { x: -14, y: -13, width: 34, height: 26, rx: 13, fill: '#0d1b20', stroke: colour, 'stroke-width': 2.5 }, parent);
+    el('path', { d: 'M-4 -7a2.5 2.5 0 1 0 0.1 0M-4 -2v10M-8 2h8M-10 4q1 5 6 5t6 -5', fill: 'none', stroke: colour,
+      'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, parent);
+    text(parent, letter, { x: 10, y: 5, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 800, fill: '#eef5f2' });
+  }
+
   // A shape and an initial, so nations can be told apart without colour.
   function badge(parent, faction) {
     const index = Object.keys(theatre.nations).indexOf(faction);
-    const shapes = [
-      'M-10 -10H10V10H-10Z',
-      'M0 -13L13 0L0 13L-13 0Z',
-      'M0 -13L13.5 10H-13.5Z',
-      'M-6 -11H6L12 0L6 11H-6L-12 0Z',
-      'M-11 -11H11V3L0 13L-11 3Z'
-    ];
+    const shapes = CONFIG.BADGE_SHAPES;
     const triangle = index % shapes.length === 2;
     el('path', { d: shapes[index % shapes.length], fill: '#0d1b20', stroke: colourOf(faction), 'stroke-width': 2.5,
       'stroke-linejoin': 'round' }, parent);
-    text(parent, nationOf(faction).name.charAt(0), { y: triangle ? 7 : 4.5, 'text-anchor': 'middle',
+    text(parent, nationOf(faction).badge || nationOf(faction).name.charAt(0), { y: triangle ? 7 : 4.5, 'text-anchor': 'middle',
       'font-size': triangle ? 11 : 13, 'font-weight': 800, fill: '#eef5f2' });
   }
 
@@ -1725,6 +2070,12 @@ const WarMap = (() => {
       el('path', { d, fill: '#172b31', stroke: '#3d5a61', 'stroke-width': 1.5 }, svg);
     }
 
+    for (const mark of theatre.labels || []) {
+      const label = text(svg, mark.text, { x: mark.x, y: mark.y, 'text-anchor': 'middle', 'font-size': 26,
+        'font-style': 'italic', fill: '#5f8794' });
+      label.style.letterSpacing = '2px';
+    }
+
     for (const d of theatre.waters || []) {
       el('path', { d, fill: 'none', stroke: '#27505f', 'stroke-width': 6, 'stroke-linecap': 'round' }, svg);
     }
@@ -1738,6 +2089,9 @@ const WarMap = (() => {
       const route = { a, b, kind, line };
       routes.push(route);
       styleRoute(route, null);
+      // Where the wind decides, each sea route carries an arrow, turned as the rounds go by.
+      if (kind === 'sea' && theatre.rule.wind) route.arrow = el('path', { d: 'M-11 -13L12 0L-11 13L-5 0Z',
+        fill: '#bfe6f5', stroke: '#0d1b20', 'stroke-width': 3, 'stroke-linejoin': 'round' }, routeLayer);
       if (kind === 'crossing') {
         // A wave across the middle of the road: here it meets a river.
         const mid = { x: (point(a).x + point(b).x) / 2, y: (point(a).y + point(b).y) / 2 };
@@ -1823,6 +2177,17 @@ const WarMap = (() => {
     draw();
   }
 
+  // Set half-way along the route, pointing downwind.
+  function pointArrow({ a, b, line, arrow }, round) {
+    const east = theatre.rule.wind(round) === 'east';
+    const from = point(point(a).x < point(b).x ? a : b);
+    const to = from === point(a) ? point(b) : point(a);
+    const length = line.getTotalLength ? line.getTotalLength() : 0;
+    const middle = length ? line.getPointAtLength(length / 2) : { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    const angle = (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI + (east ? 0 : 180);
+    arrow.setAttribute('transform', `translate(${middle.x} ${middle.y}) rotate(${angle}) scale(${size.counter})`);
+  }
+
   function draw() {
     if (!svg) return;
     const state = last && last.state;
@@ -1831,6 +2196,7 @@ const WarMap = (() => {
     for (const route of routes) {
       const other = route.a === selected ? route.b : route.b === selected ? route.a : null;
       styleRoute(route, attack.includes(other) ? '#ff5d52' : move.includes(other) ? '#5fd38a' : null);
+      if (route.arrow) pointArrow(route, state ? state.round : 1);
     }
 
     for (const id in nodes) {
@@ -1891,6 +2257,10 @@ const WarMap = (() => {
       }
     }
 
+    if (place.harbour) {
+      anchor(el('g', { transform: `translate(${-r - 4 * k} ${r * 0.45}) scale(${k})` }, body), place.harbour);
+    }
+
     if (gateOf(id)) {
       const gate = el('g', { transform: `translate(${-r - 4 * k} ${r * 0.45}) scale(${k})` }, body);
       el('circle', { r: 13, fill: '#0d1b20', stroke: '#e8c15a', 'stroke-width': 2.5 }, gate);
@@ -1925,7 +2295,8 @@ const WarMap = (() => {
     plate.setAttribute('height', fontSize * 1.2);
 
     group.setAttribute('aria-label', describe(place, land, state, marks, spearheads)
-      + (gateOf(id) ? ', holds the canal' : ''));
+      + (gateOf(id) ? ', holds the canal' : '')
+      + (place.harbour ? `, ${theatre.rule.oceans[place.harbour]} harbour` : ''));
     group.setAttribute('aria-pressed', String(marks.selected));
   }
 
@@ -2140,6 +2511,13 @@ const WarMap = (() => {
       case 'round': return battleRound(event);
       case 'result': return result(event);
       case 'fortify': return pop([event.to], event.faction);
+      case 'tribute': return floatText(event.at, `Tribute +${event.amount}`, colourOf(event.faction), 500, 40);
+      case 'toll': {
+        // Over the taker's first land: the capital if they still hold it.
+        const held = Object.keys(theatre.territories).filter((id) => last && last.state.territories[id].owner === event.faction);
+        const at = held.find((id) => point(id).capital) || held[0];
+        return at ? floatText(at, `Toll +${event.amount}`, colourOf(event.faction), 350, 30) : Promise.resolve();
+      }
       case 'fortGrow': return pop(event.at, event.faction);
       case 'momentum':
         return event.level > 0 ? floatText(event.at, `Momentum »${event.level}`, colourOf(event.faction), 500, 24)
@@ -2156,6 +2534,12 @@ const WarMap = (() => {
 
   return {
     mount,
+    badge(parent, theatreId, faction) {
+      const shown = theatre;
+      theatre = THEATRES[theatreId];
+      badge(parent, faction);
+      theatre = shown;
+    },
     render,
     play,
     get speed() { return speed; },
@@ -2206,10 +2590,19 @@ const WarMap = (() => {
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  // The nation's badge as on its counters, so that shape and letter can be learned.
   function swatch(id) {
-    const node = el('span', { className: 'swatch' });
+    if (!id) {
+      const plain = el('span', { className: 'swatch' });
+      plain.setAttribute('aria-hidden', 'true');
+      plain.style.background = 'var(--muted)';
+      return plain;
+    }
+    const node = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    node.setAttribute('viewBox', '-15 -15 30 30');
+    node.setAttribute('class', 'badge');
     node.setAttribute('aria-hidden', 'true');
-    node.style.background = id ? nation(id).colour : 'var(--muted)';
+    WarMap.badge(node, theatreId, id);
     return node;
   }
   // Nation colours are lightened for text so that they stay readable on the panel.
@@ -2430,6 +2823,15 @@ const WarMap = (() => {
       case 'fortify':
         addEntry(el('p', {}, who(e.faction), ` builds fort ${e.level} at ${placeName(e.to)}.`));
         break;
+      case 'tribute':
+      case 'toll': {
+        const line = el('p', {}, who(e.faction), e.type === 'tribute'
+          ? ` takes ${num(e.amount)} supply in tribute from ${placeName(e.at)}.`
+          : ` is paid ${num(e.amount)} supply by traders sheltering from the fight.`);
+        if (battleEntry) battleEntry.append(line);
+        else addEntry(line);
+        break;
+      }
       case 'move':
         addEntry(el('p', {}, who(e.faction), ` moves ${e.count} from ${placeName(e.from)} to ${placeName(e.to)}.`));
         break;
@@ -2532,14 +2934,18 @@ const WarMap = (() => {
     busy = true;
     selected = target = null;
     if (narrow.matches) window.scrollTo(0, 0);
+    // With more than two rivals, Fast runs faster still, so their round is no longer to sit through.
+    const crowd = () => (speed === 'fast' ? Math.max(1, (state.order.length - 1) / 2) : 1);
     while (token === run && !ended() && state.turn !== state.player) {
       render();
+      WarMap.speed = SPEEDS[speed] * crowd();
       if (!await perform(AI.nextAction(state), token)) return;
       render();
       // Always yield, so that Quit and the speed control stay usable even on Instant.
-      await wait(SPEEDS[speed] ? AI_PAUSE / SPEEDS[speed] : 0);
+      await wait(SPEEDS[speed] ? AI_PAUSE / SPEEDS[speed] / crowd() : 0);
     }
     if (token !== run) return;
+    WarMap.speed = SPEEDS[speed];
     busy = false;
     render();
     if (ended()) showOver();
@@ -2623,12 +3029,25 @@ const WarMap = (() => {
 
   // What the theatre's special routes mean for one territory, in words for those who cannot see the map.
   function routeNotes(id) {
-    return Object.entries(theatre().kinds || {}).map(([kind, does]) => {
+    const notes = [];
+    const place = theatre().territories[id];
+    if (place.harbour) notes.push(el('p', { className: 'muted', textContent: `${theatre().rule.oceans[place.harbour]} harbour.` }));
+    if (theatre().rule.wind) {
+      // Both ways are listed, because which is open depends on the round.
+      const sea = Rules.links(state, id).filter((n) => n.sea);
+      const holder = state.territories[id].owner || state.turn;
+      const now = sea.filter((n) => Rules.usable(state, n, holder)).map((n) => placeName(n.id));
+      if (sea.length) {
+        notes.push(el('p', { className: 'muted', textContent: `By sea to: ${sea.map((n) => placeName(n.id)).join(', ')}. `
+          + `Open this round: ${now.length ? now.join(', ') : 'none'}.` }));
+      }
+    }
+    return notes.concat(Object.entries(theatre().kinds || {}).map(([kind, does]) => {
       // A gated route is listed from its gate, open or not.
       const to = Rules.links(state, id).filter((n) => n.kind === kind && (!does.gate || does.gate === id));
       if (!to.length) return null;
       return el('p', { className: 'muted', textContent: `${does.heading}: ${to.map((n) => placeName(n.id)).join(', ')}.` });
-    }).filter(Boolean);
+    }).filter(Boolean));
   }
 
   function renderDetails() {
@@ -2672,7 +3091,10 @@ const WarMap = (() => {
     return [row, reasons.size ? el('ul', { className: 'reasons' }, ...[...reasons].map((r) => el('li', { textContent: r }))) : null];
   }
 
-  function forecastView(forecast, more) {
+  // What the theatre's rule has to say about this attack, beyond the sums.
+  function forecastView(forecast, more, from, to) {
+    const rule = theatre().rule;
+    const note = rule.note ? rule.note(state, from, to) : '';
     const percent = Math.round(forecast.win * 100);
     // The odds come from simulated battles, so never promise certainty either way.
     const odds = percent === 0 ? 'Under 1%' : percent === 100 ? 'Over 99%' : `${percent}%`;
@@ -2681,6 +3103,7 @@ const WarMap = (() => {
       el('ul', {}, ...(list.length ? list.map((m) => el('li', { textContent: `${m.label} ${signed(m.value)}` })) : [el('li', { textContent: 'No modifiers' })])));
     const m = forecast.modifiers;
     return [
+      note ? el('p', { className: 'rule-note', textContent: note }) : null,
       el('p', { className: 'odds', textContent: `${odds} to win, lose about ${Math.round(forecast.attackerLosses)}${more ? ' more' : ''}` }),
       el('p', { className: 'muted', textContent: `Defender loses about ${Math.round(forecast.defenderLosses)}.` }),
       el('div', { className: 'mods' }, side('Attack', m.attackTotal, m.attack), side('Defence', m.defenceTotal, m.defence))
@@ -2691,7 +3114,7 @@ const WarMap = (() => {
     const forecast = Rules.forecastBattle(state);
     return [el('div', { className: 'card' },
       el('h3', { textContent: battle ? `Battle for ${placeName(battle.to)}: ${battle.attackers} against ${battle.defenders}` : 'Battle in progress' }),
-      ...forecastView(forecast, true),
+      ...forecastView(forecast, true, state.battle.from, state.battle.to).filter(Boolean),
       el('div', { className: 'button-row' },
         actionButton('press', 'Press the attack', () => act({ type: 'battle', choice: 'press' }), '', true),
         actionButton('withdraw', 'Withdraw', () => act({ type: 'battle', choice: 'withdraw' }))))];
@@ -2734,7 +3157,7 @@ const WarMap = (() => {
       warning.hidden = !home || left >= CAPITAL_GUARD;
       warning.textContent = `Leaves ${plural(left, 'unit')} guarding ${placeName(from)}, a capital.`;
       result.replaceChildren(...(attacking
-        ? forecastView(Rules.forecast(state, from, to, count))
+        ? forecastView(Rules.forecast(state, from, to, count), false, from, to).filter(Boolean)
         : [el('p', { className: 'muted', textContent: `${state.territories[from].units - count} stay at ${placeName(from)}. Moved units cannot act again this turn.` })]));
     }
     slider.addEventListener('input', () => set(Number(slider.value)));
@@ -2767,7 +3190,7 @@ const WarMap = (() => {
       return el('tr', {}, name, ...[
         lands.length,
         lands.reduce((sum, t) => sum + t.units, 0),
-        `${capitals.filter((c) => state.territories[c.id].owner === id).length} of ${capitals.length}`,
+        `${capitals.filter((c) => state.territories[c.id].owner === id).length} of ${theatre().capitalsToWin || capitals.length}`,
         momentum
       ].map((value) => el('td', { textContent: String(value) })));
     }));
@@ -2825,9 +3248,10 @@ const WarMap = (() => {
     const won = state.winner === state.player;
     const lands = Object.values(state.territories).filter((t) => t.owner === state.player).length;
     $('over-title').textContent = won ? 'Victory' : 'Defeat';
-    $('over-text').textContent = won ? `${nation(state.player).name} holds every enemy capital.`
+    const needed = theatre().capitalsToWin;
+    $('over-text').textContent = won ? `${nation(state.player).name} holds ${needed ? `${needed} capitals` : 'every enemy capital'}.`
       : playerLost() ? `${nation(state.player).name} has been wiped out.`
-        : `${nation(state.winner).name} holds every rival capital.`;
+        : `${nation(state.winner).name} holds ${needed ? `${needed} capitals` : 'every rival capital'}.`;
     $('over-stats').replaceChildren(
       el('li', { textContent: `Winner: ${state.winner ? nation(state.winner).name : 'not yet decided'}` }),
       el('li', { textContent: `Rounds played: ${state.round}` }),

@@ -11,18 +11,15 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** set up and connected on 30 December. Left to do:
-   - In Vercel, mark `DATABASE_URL` and `ENCRYPTION_KEY` **Sensitive**, which stops them being read back.
-   - Run `make production` after each new migration. Three are waiting: 0008, 0010 and 0011.
-   - In Vercel's domains, make `gameshed.fun` the main address and `www` redirect to it. It is the other way round now, and passkeys
-     and the multiplayer service expect `gameshed.fun`.
+   - Run `make production` after each new migration. Five are waiting: 0008 and 0010 to 0013.
    - Back it up: encrypted, and kept 30 days at most.
 4. **Postmark:** make a server for Game Shed, verify `gameshed.fun`, and sign the data processing agreement.
 5. **Deleting old records (GS41):** something must run `gameshed-admin -production tidy` once a day before accounts go live. The simplest is
    a timer on a server of yours that can reach the database. The other ways are in `backlog.md`.
 6. **Online safety (GS36, GS43):** read `docs/online-safety/README.md`. An agent drafted the papers and couldn't read every page of the
    law's guidance, so check those it lists. Then decide, sign, and choose an address people can report to.
-7. **Multiplayer server (GS21):** follow [`multiplayer/deploy/README.md`](multiplayer/deploy/README.md) on the VM and point
-   `play.gameshed.fun` at it. It can be installed any time. Don't give the live site its key until online safety is signed.
+7. **Multiplayer server (GS45):** add two DNS records, then run `make multiplayer-server` twice. See
+   [`multiplayer/deploy/README.md`](multiplayer/deploy/README.md). The live site isn't told about it until online safety is signed.
 8. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
    `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
    scopes. Make a Web application client with the redirect addresses `https://gameshed.fun/google/callback` and
@@ -45,6 +42,7 @@ server's log:
 - **GS8** a child's login at `/family`, and what the child sees.
 - **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
 - **GS39, GS40** `go run ./cmd/gameshed-admin tidy`, and handing a child's login over from `/family`.
+- **GS16** the shelf with more games on it, and giving a star.
 - **GS15, GS37** feedback, and "Something's wrong" as a child and as their parent. `backlog.md` says how.
 - **GS12 to GS14** play a game, then look at `/admin/usage` and `/admin/errors`. The off switch is at `/privacy`.
 - **GS10, GS11** closing a game, locking it to accounts, and a staff group that can still see it.
@@ -67,10 +65,10 @@ go run .
 
 Then open <http://localhost:8080>. `make multiplayer` runs the multiplayer service beside it. To play on a phone on the same network, run `go run . -addr :8080` and open `http://<this machine's IP>:8080`.
 
-## Set up the live database
+## Set up the live and preview databases
 
-On the development machine, which can reach it. `.env` is for development and `.env.production` for the live site; neither is
-committed.
+On the development machine, which can reach them. `.env` is for development, `.env.preview` for the preview and `.env.production` for the
+live site. None is committed.
 
 ```sh
 mv .env .env.production    # only the first time, if .env holds the live DATABASE_URL
@@ -78,6 +76,17 @@ make production            # makes its encryption key, then sets up the database
 go run ./cmd/gameshed-admin -production site-login .env.vercel
 make .env                  # a new one for development
 ```
+
+**The preview** is the same with `preview` for `production`:
+
+```sh
+make preview               # after every new migration, before make production
+go run ./cmd/gameshed-admin -preview site-login .env.vercel-preview
+```
+
+Paste that file into Vercel for **Preview only**. The preview has its own database roles, so it can share a server with the live
+database and still not read it. If `make preview` says the database was set up for another environment, it was made with the
+live site's roles: drop it, make it again, and run `make preview`.
 
 If it says it may not create a role, a superuser runs `ALTER ROLE gs_owner CREATEROLE;` first.
 
@@ -123,7 +132,7 @@ A change takes up to a minute to reach the site. It can't be turned on in produc
 ## Games
 
 - [Helium High](heliumhigh/): eat balloons, stay airborne, don't fly too close to the sun. [Spec](heliumhigh/SPEC.md)
-- [Tactical Command](tacticalcommand/): pick a nation, read the odds, take every enemy capital. [Spec](tacticalcommand/SPEC.md)
+- [Tactical Command](tacticalcommand/): pick a nation, read the odds, take the capitals. [Spec](tacticalcommand/SPEC.md)
 - [Moth to a Flame](mothtoaflame/): lead a moth through a dark house using only the lights. [Spec](mothtoaflame/SPEC.md)
 - [Shed Golf](shedgolf/): nine holes of crazy golf, built from junk. [Spec](shedgolf/SPEC.md)
 - [Duck Face](duckface/): make a duck out of scraps before the clock runs out, and convince the judge. [Spec](duckface/SPEC.md)
