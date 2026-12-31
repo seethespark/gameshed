@@ -29,6 +29,8 @@ test.describe('Tactical Command with friends', () => {
   const sql = statement => execFileSync('psql', [url, '-qtA', '-v', 'ON_ERROR_STOP=1', '-c', statement], { encoding: 'utf8' }).trim();
   const listening = address => expect.poll(() => fetch(address).then(r => r.status, () => 0), { timeout: 20_000 }).toBeGreaterThan(0);
 
+  const forgetAttempts = () => sql('DELETE FROM gameshed.attempt_count');
+
   async function startService() {
     service = spawn(path.join(bin, 'multiplayer'), [], { env: serviceEnv });
     service.stderr.on('data', d => { log.service += d; });
@@ -57,6 +59,8 @@ test.describe('Tactical Command with friends', () => {
     env = { ...process.env, APP_ENV: 'development', DATABASE_URL: url, ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'), PORT: '' };
     const admin = (args, typed) => execFileSync(path.join(bin, 'gameshed-admin'), args, { cwd: root, env, input: typed, encoding: 'utf8' });
     admin(['migrate']);
+    // Joining is limited by the hour and by address, and every spec file joins from this one.
+    forgetAttempts();
     admin(['set', 'site_address'], base);
     admin(['set', 'multiplayer_address'], `ws://127.0.0.1:${servicePort}/v1`);
     admin(['set', 'multiplayer_ticket_key'], seed.toString('base64url'));
@@ -83,6 +87,7 @@ test.describe('Tactical Command with friends', () => {
         execFileSync(path.join(bin, 'gameshed-admin'), ['set', key], { cwd: root, env, input: '' });
       }
       sql("UPDATE gameshed.gate SET is_open = false WHERE gate_key = 'feature.multiplayer'");
+      forgetAttempts(); // our players are not held against whoever joins next
     }
     if (dir) fs.rmSync(dir, { recursive: true, force: true });
   });
