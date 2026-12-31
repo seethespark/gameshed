@@ -143,8 +143,8 @@ databases' passwords.
 | Command | Does |
 |---|---|
 | `make dev` | Runs the server |
-| `make test` | Go tests and the game tests, a few minutes (needs Node) |
-| `make test-e2e` | Playwright, from the shed into every game. First time: `cd website/e2e && npm ci && npx playwright install chromium` |
+| `make test` | Go tests and the game tests (needs Node). `make -j4 test` runs them side by side, in about two minutes |
+| `make test-e2e` | Playwright, from the shed into every game. `SHARE=3/8` runs a part, as CI does. First time: `cd website/e2e && npm ci && npx playwright install chromium` |
 | `make lint` | `go vet`, `gofmt`, the links in the documents and, if installed, `gitleaks` |
 | `make github-secrets` | Gives GitHub what it needs to deploy |
 | `make generate` | Rebuilds `website/games/duckface/index.html` |

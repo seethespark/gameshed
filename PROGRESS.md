@@ -161,3 +161,5 @@ don't open to the public until GS4 is accepted.**
   setting `email_from`, so an environment where that was set by hand keeps what it was given. GS50 changes it back.
 - **2026-12-31** GitHub now deploys the databases and the multiplayer server on each merge, at Nick's request (GS51). This gives up the earlier rule that GitHub held no
   key to the server. In exchange: a key of its own, secrets that only `main` or `vercel` can read, actions named by commit, and parts of secrets hidden in the public logs.
+- **2026-12-31** CI took 13 minutes, nearly all of it 71 browser tests in a queue. Eight machines now take a share each, and the game tests run side by side.
+  No test was dropped. `website/e2e/seconds.json` evens the shares out; a new file is run without being in it.
