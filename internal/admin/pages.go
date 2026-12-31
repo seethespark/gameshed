@@ -162,6 +162,11 @@ func (p *Pages) newCodes(v *visit) error {
 
 const accountsShown = 50
 
+type accountRow struct {
+	account.Person
+	KeptOut bool
+}
+
 func (p *Pages) accounts(v *visit) error { return p.drawAccounts(v, http.StatusOK, "") }
 
 func (p *Pages) drawAccounts(v *visit, status int, trouble string) error {
@@ -181,12 +186,19 @@ func (p *Pages) drawAccounts(v *visit, status int, trouble string) error {
 	if err != nil {
 		return err
 	}
+	rows := make([]accountRow, len(people))
+	for i, one := range people {
+		rows[i].Person = one
+		if rows[i].KeptOut, err = p.keptOut(v.r.Context(), one.ID, one.Active); err != nil {
+			return err
+		}
+	}
 	return p.draw(v, status, "accounts", page{Problem: trouble, Data: struct {
 		Name   string
-		People []account.Person
+		People []accountRow
 		Full   bool
 		Me     ids.UUID
-	}{v.form("name"), people, len(people) == accountsShown, v.who.ID}})
+	}{v.form("name"), rows, len(people) == accountsShown, v.who.ID}})
 }
 
 // account is a change to one account.

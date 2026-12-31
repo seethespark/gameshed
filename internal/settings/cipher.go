@@ -117,12 +117,16 @@ func DecodeKey(encoded string) ([]byte, error) {
 // A fresh random nonce per call, so encrypting the same value twice produces
 // different bytes and the shadow log does not leak that a secret was set back
 // to what it was before.
-func (c *Cipher) Encrypt(plaintext string) ([]byte, error) {
+func (c *Cipher) Encrypt(plaintext string) ([]byte, error) { return c.EncryptFor("", plaintext) }
+
+// EncryptFor is Encrypt, bound to where the value is kept: it will only decrypt for the same
+// context, so a value moved to another row is no use.
+func (c *Cipher) EncryptFor(context, plaintext string) ([]byte, error) {
 	nonce := make([]byte, c.aead.NonceSize())
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
 		return nil, err
 	}
-	sealed := c.aead.Seal(nonce, nonce, []byte(plaintext), nil)
+	sealed := c.aead.Seal(nonce, nonce, []byte(plaintext), []byte(context))
 	out := make([]byte, base64.StdEncoding.EncodedLen(len(sealed)))
 	base64.StdEncoding.Encode(out, sealed)
 	return out, nil
@@ -132,7 +136,10 @@ func (c *Cipher) Encrypt(plaintext string) ([]byte, error) {
 //
 // GCM authenticates, so a tampered or truncated value is an error rather than
 // rubbish that flows on into a configuration.
-func (c *Cipher) Decrypt(stored []byte) (string, error) {
+func (c *Cipher) Decrypt(stored []byte) (string, error) { return c.DecryptFor("", stored) }
+
+// DecryptFor reverses EncryptFor.
+func (c *Cipher) DecryptFor(context string, stored []byte) (string, error) {
 	raw := make([]byte, base64.StdEncoding.DecodedLen(len(stored)))
 	undecryptable := ErrUndecryptable.With("fingerprint", c.fingerprint)
 	n, err := base64.StdEncoding.Decode(raw, stored)
@@ -144,7 +151,7 @@ func (c *Cipher) Decrypt(stored []byte) (string, error) {
 		return "", undecryptable
 	}
 	nonce, body := raw[:c.aead.NonceSize()], raw[c.aead.NonceSize():]
-	plaintext, err := c.aead.Open(nil, nonce, body, nil)
+	plaintext, err := c.aead.Open(nil, nonce, body, []byte(context))
 	if err != nil {
 		return "", undecryptable
 	}

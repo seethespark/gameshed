@@ -147,6 +147,22 @@ func (s *Store) Concerns(ctx context.Context, limit int) ([]feedback.Concern, er
 	if err != nil {
 		return nil, err
 	}
+	return all, s.present(ctx, all)
+}
+
+func (s *Store) Concern(ctx context.Context, id ids.UUID) (feedback.Concern, error) {
+	all, err := s.concerns(ctx, `WHERE c.concern_id = $1`, id)
+	if err != nil {
+		return feedback.Concern{}, err
+	}
+	if len(all) == 0 {
+		return feedback.Concern{}, feedback.ErrNotFound
+	}
+	return all[0], s.present(ctx, all)
+}
+
+// present fills in who was there.
+func (s *Store) present(ctx context.Context, all []feedback.Concern) error {
 	at, list := map[ids.UUID]*feedback.Concern{}, make([]ids.UUID, len(all))
 	for i := range all {
 		at[all[i].ID], list[i] = &all[i], all[i].ID
@@ -155,12 +171,12 @@ func (s *Store) Concerns(ctx context.Context, limit int) ([]feedback.Concern, er
 		FROM concern_player WHERE concern_id = ANY ($1) ORDER BY concern_id, position`, list)
 	var id ids.UUID
 	var p feedback.Present
-	_, err = pgx.ForEachRow(rows, []any{&id, &p.Account, &p.Name, &p.Seat, &p.Maker, &p.Asked, &p.Admitted, &p.Left}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&id, &p.Account, &p.Name, &p.Seat, &p.Maker, &p.Asked, &p.Admitted, &p.Left}, func() error {
 		at[id].Players = append(at[id].Players, p)
 		p = feedback.Present{} // or the next row would write through its pointers
 		return nil
 	})
-	return all, err
+	return err
 }
 
 func (s *Store) Resolve(ctx context.Context, id, by ids.UUID, at time.Time, note string) error {

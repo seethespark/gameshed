@@ -192,6 +192,19 @@ func (e Env) LimitKey() ([]byte, error) { return e.derive("gameshed attempt limi
 // too.
 func (e Env) FlowKey() ([]byte, error) { return e.derive("gameshed google flow") }
 
+// OutKey keys the hashes of the addresses that are kept out. It comes from the encryption key,
+// and is for that alone.
+func (e Env) OutKey() ([]byte, error) { return e.derive("gameshed kept out") }
+
+// Cipher encrypts with the encryption key, for what is kept encrypted outside the settings.
+func (e Env) Cipher() (*settings.Cipher, error) {
+	key, err := settings.DecodeKey(e.EncryptionKey)
+	if err != nil {
+		return nil, err
+	}
+	return settings.NewCipher(key)
+}
+
 func (e Env) derive(use string) ([]byte, error) {
 	key, err := settings.DecodeKey(e.EncryptionKey)
 	if err != nil {

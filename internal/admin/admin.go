@@ -21,6 +21,7 @@ import (
 	"gameshed/internal/actor"
 	"gameshed/internal/audit"
 	"gameshed/internal/code"
+	"gameshed/internal/evidence"
 	"gameshed/internal/feedback"
 	"gameshed/internal/gate"
 	"gameshed/internal/ids"
@@ -57,6 +58,8 @@ type Pages struct {
 	Usage  *usage.Service
 	// Feedback is what players say, and what they say is wrong.
 	Feedback *feedback.Service
+	// Evidence keeps copies of what a serious report needs.
+	Evidence *evidence.Service
 	// Insights are the tokens agents read production with.
 	Insights *insights.Tokens
 	// Stars are counted beside the feedback figures, and nowhere else. Optional.
@@ -101,7 +104,7 @@ type Route struct {
 type section struct{ Path, Permission string }
 
 // The menu, in the standard's order.
-var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"concerns", ConcernsManage}, {"feedback", FeedbackRead}, {"usage", UsageRead}, {"errors", ErrorsRead}, {"insights", InsightsRead}, {"audit", AuditRead}}
+var sections = []section{{"accounts", AccountsManage}, {"roles", rbac.RolesAssign}, {"gates", GatesManage}, {"groups", GroupsManage}, {"settings", SettingsManage}, {"concerns", ConcernsManage}, {"evidence", EvidenceManage}, {"feedback", FeedbackRead}, {"usage", UsageRead}, {"errors", ErrorsRead}, {"insights", InsightsRead}, {"audit", AuditRead}}
 
 // New prepares the pages.
 func New(p Pages) *Pages {
@@ -118,6 +121,8 @@ func New(p Pages) *Pages {
 		"POST /admin/accounts":                {AccountsManage, false, p.accounts}, // a search: names don't belong in addresses, which are logged
 		"POST /admin/accounts/stop":           {AccountsManage, false, p.account("stop", p.Accounts.Stop)},
 		"POST /admin/accounts/allow":          {AccountsManage, false, p.account("allow", p.Accounts.Allow)},
+		"POST /admin/accounts/keep-out":       {AccountsManage, false, p.account("kept_out", p.Accounts.StopAndKeepOut)},
+		"POST /admin/accounts/lift":           {AccountsManage, false, p.liftAddress},
 		"POST /admin/accounts/nickname":       {AccountsManage, false, p.account("nickname", p.Accounts.ResetNickname)},
 		"POST /admin/accounts/nickname/allow": {AccountsManage, false, p.account("nickname_allowed", p.Accounts.AllowNickname)},
 		"GET /admin/roles":                    {rbac.RolesAssign, false, p.roles},
@@ -141,6 +146,13 @@ func New(p Pages) *Pages {
 		"GET /admin/feedback":                 {FeedbackRead, false, p.feedback},
 		"GET /admin/concerns":                 {ConcernsManage, false, p.concerns},
 		"POST /admin/concerns/resolve":        {ConcernsManage, false, p.resolveConcern},
+		"GET /admin/concerns/keep":            {EvidenceManage, false, p.askToKeep},
+		"POST /admin/concerns/keep":           {EvidenceManage, false, p.keepEvidence},
+		"GET /admin/evidence":                 {EvidenceManage, false, p.evidence},
+		"POST /admin/evidence/download":       {EvidenceManage, false, p.downloadEvidence},
+		"POST /admin/evidence/reference":      {EvidenceManage, false, p.referEvidence},
+		"POST /admin/evidence/extend":         {EvidenceManage, false, p.extendEvidence},
+		"POST /admin/evidence/end":            {EvidenceManage, false, p.endEvidence},
 		"GET /admin/usage":                    {UsageRead, false, p.usage},
 		"GET /admin/errors":                   {ErrorsRead, false, p.errors},
 		"GET /admin/insights":                 {InsightsRead, false, p.insights},
@@ -154,8 +166,8 @@ func New(p Pages) *Pages {
 		"day": func(t time.Time) string { return t.Format("2 Jan 2006") },
 		"at":  func(t time.Time) string { return t.In(london).Format("2 Jan 2006, 15:04") },
 	}
-	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups", "usage", "errors", "feedback", "concerns", "insights"} {
-		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
+	for _, name := range []string{"index", "passkey", "passkey-add", "passkeys", "once", "accounts", "roles", "settings", "audit", "gates", "groups", "usage", "errors", "feedback", "concerns", "insights", "evidence", "evidence-keep", "evidence-end"} {
+		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/evidence-rules.html", "pages/"+name+".html"))
 	}
 	p.mux = http.NewServeMux()
 	for pattern, rt := range p.routes {
@@ -267,6 +279,8 @@ type page struct {
 	Problem string
 	Done    string
 	Data    any
+	// Keep is whether the concerns page offers to keep the evidence.
+	Keep bool
 }
 
 type item struct {

@@ -219,7 +219,7 @@ func init() {
 		password.ErrTooShort, password.ErrKnown, nickname.ErrShape, nickname.ErrBlocked, nickname.ErrDigits, account.ErrNicknameLocked,
 		account.ErrUsername, account.ErrUsernameTaken, account.ErrDeclare, account.ErrFull, account.ErrTwoAdults, account.ErrInFamily, account.ErrOwnLink,
 		account.ErrThirteen, account.ErrHandoverUsername, account.ErrHandoverTaken,
-		account.ErrLastAdmin, account.ErrCheckGoogle, account.ErrNeedsPassword, account.ErrOtherGoogle, account.ErrGoogleTaken, account.ErrHasGoogle, account.ErrHasPassword, account.ErrOnlyWayIn, account.ErrTaken, google.ErrFailed} {
+		account.ErrLastAdmin, account.ErrCheckGoogle, account.ErrNeedsPassword, account.ErrOtherGoogle, account.ErrGoogleTaken, account.ErrHasGoogle, account.ErrHasPassword, account.ErrOnlyWayIn, account.ErrTaken, account.ErrKeptOut, google.ErrFailed} {
 		expected[e.Code] = true
 	}
 }

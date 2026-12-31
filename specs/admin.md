@@ -9,7 +9,8 @@ Where the site is looked after. Like accounts, none of it exists while `collect_
 | `/admin` | Any role | The menu |
 | `/admin/passkey`, `/admin/passkey/add` | Any role | Using a passkey, or adding one. The only pages open before a passkey is used |
 | `/admin/passkeys` | Any role | Your own passkeys and recovery codes |
-| `/admin/accounts` | `accounts.manage` | Find somebody, stop or allow them, reset their nickname, or allow them another |
+| `/admin/accounts` | `accounts.manage` | Find somebody, stop or allow them, stop and keep them out, lift a ban, reset their nickname, or allow them another |
+| `/admin/evidence`, `/admin/concerns/keep` | `evidence.manage` | Keep and look after evidence for a serious report (`specs/evidence.md`) |
 | `/admin/roles` | `roles.assign` | Who holds each role, giving and taking away. Making and deleting takes `roles.manage` |
 | `/admin/settings` | `settings.manage` | Every setting. `collect_data` can be turned off here, never on |
 | `/admin/insights` | `insights.read` | Make and revoke the tokens agents read production with (`specs/insights.md`) |

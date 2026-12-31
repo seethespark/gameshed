@@ -29,7 +29,7 @@ collecting is off. **Gap** means needed, with no backlog item yet.
 | PCU D12 | Age check appeals | **Not needed** | No age checks, so nothing to appeal |
 | ICU G1, PCU G1 | Say in the terms how users and children are protected, the automated blocking and how complaints work | **Drafted** | [`terms-draft.md`](terms-draft.md). Not on the site: **Gap** |
 | ICU G3, PCU G3 | Terms easy to find and read, open to anyone, work with screen readers | **Gap** | A public page linked from the shed, sign-up and every room |
-| ICU H1 | Remove accounts run by banned terrorist organisations | **Gap** | Stop, then delete. Administrators can stop today (GS9) |
+| ICU H1 | Remove accounts run by banned terrorist organisations | **Built** (GS9, GS44) | Stop, or stop and keep out. Deciding who it applies to is still a person's job |
 
 ## Coming: measures published 16 November 2026
 
@@ -37,7 +37,7 @@ The Codes were due to be laid in Parliament that day, to apply from February 202
 
 | Measure | Who [O14] | State |
 |---|---|---|
-| ICU H3: ban users who share or view child abuse content, and keep them out | All user-to-user services | **Gap.** Stopping exists. Nothing stops somebody joining again with another address |
+| ICU H3: ban users who share or view child abuse content, and keep them out | All user-to-user services | **Built** (GS44). *Stop and keep out* refuses the same address or Google account. Another address gets round it |
 | ICU G1 change: terms state that ban | All | **Drafted** |
 | ICU C4a, PCU C4a: steps when a content decision is reversed | All | Not read in detail |
 | ICU D10 change | All | Not read in detail |
@@ -66,7 +66,7 @@ A user control to remove somebody from a room is not required. It is recommended
 |---|---|---|
 | Terms tell users they can claim for breach of contract if wrongly removed or banned [L19] | **Drafted** | In the terms |
 | Regard to free expression and privacy when deciding measures [L12] | **Done here** | Measures act on names and accounts only. Nothing reads private messages, as there are none. Reports hold as little as they can |
-| Report child abuse content to the National Crime Agency [L18] | **Gap** | See below |
+| Report child abuse content to the National Crime Agency [L18] | **Gap** | The evidence can be kept (GS44). Registering and reporting are by hand. See below |
 | Records and review [L13] | **Drafted** | See below |
 | Intimate image takedown within 48 hours, now in section 10 [L7] | Covered by a line in the terms | No pictures can be shared. Shown as in force from 29 June 2026 [L7] |
 
@@ -86,9 +86,10 @@ Answer other complaints within **14 days**. Data protection complaints have thei
 **Child sexual abuse content.** Very unlikely here, but the duty has no size limit [O16]. Register with the National
 Crime Agency's reporting portal before the first report. Report at once where a child is in immediate danger, as soon as
 reasonably practicable where the risk is near, otherwise without undue delay. Keep what was detected, and related user
-data from the two weeks before, for a year, and report numbers for five [L22]. **Our deletion jobs would remove it
-sooner** (rooms after 30 days; accounts on request), so a way to hold it is needed. Do not copy or forward images.
-`[TO DECIDE]` whether to register now.
+data from the two weeks before, for a year, and report numbers for five [L22]. **Built (GS44):** *Keep the evidence* on
+a concern takes an encrypted copy for a year (`specs/evidence.md`). Take it soon: our deletion jobs still remove the
+originals (rooms after 30 days; accounts on request). Extend it if the report goes later than the copy, and keep the
+report number privately for five years. Do not copy or forward images. `[TO DECIDE]` whether to register now.
 
 ## Records and review
 
@@ -114,4 +115,4 @@ sooner** (rooms after 30 days; accounts on request), so a way to hold it is need
    table, scraps or picture. Only that the judge accepted somebody's duck, and a fixed "Quack", cross between players
    (`duckface/SPEC.md` §8; a test reads every message). If pictures are wanted, reassess first.
 7. **Widen the word list:** self-harm phrases, swear words joined to other words, common terms in other languages.
-8. **A hold on deletion** for child abuse reports, and a note of banned people's addresses (hashed) to stop rejoining.
+8. *(Done, GS44.)* **A copy kept** for child abuse reports, and a note of banned people's addresses (hashed) to stop rejoining.

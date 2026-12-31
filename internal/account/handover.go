@@ -92,8 +92,16 @@ func (s *Service) HandOver(ctx context.Context, parent, child ids.UUID, pass, em
 	}); err != nil {
 		return err
 	}
+	out, err := s.isOut(ctx, email, "")
+	if err != nil {
+		return err
+	}
 	template, path := MailHandover, "/handover?link="+secret
-	if taken {
+	switch {
+	case out: // the parent isn't told, as with a taken one
+		template, path = MailKeptOut, ""
+		s.record(ctx, eventRefused, nil)
+	case taken:
 		template, path = MailHandoverTaken, "/sign-in"
 	}
 	if err := s.Mail.Send(ctx, template, email, child, path); err != nil {
@@ -161,6 +169,9 @@ func (s *Service) TakeOver(ctx context.Context, link, username, pass string) (se
 	}
 	if strings.ToLower(strings.TrimSpace(username)) != old.Username {
 		return "", ErrHandoverUsername
+	}
+	if err := s.refuseKeptOut(ctx, h.Email); err != nil {
+		return "", err
 	}
 	if err := s.Check(ctx, pass, h.Email, old.Username); err != nil {
 		return "", err

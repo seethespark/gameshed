@@ -20,6 +20,9 @@
 {{- if and .ByChild (not .ParentsTold)}}
 <p class="off">{{t "admin.concerns.parents_not_emailed"}}</p>
 {{- end}}
+{{- if $.Keep}}
+<p><a href="/admin/concerns/keep?concern={{.ID}}">{{t "admin.evidence.keep"}}</a></p>
+{{- end}}
 {{- if .Resolved}}
 <p>{{day .Resolved}}: <span class="typed">{{.Note}}</span></p>
 {{- else}}

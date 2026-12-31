@@ -54,6 +54,8 @@ Contract with a child also depends on whether the child can make one. Nick decid
 | Room files on the multiplayer server: nicknames, game state, seats | Survive a restart ([multiplayer spec](../../multiplayer/SPEC.md)) | As above | Deleted when all leave, or after the empty-room time (7 days at most) |
 | IP addresses at the web and multiplayer servers | Deliver pages and messages; rate limits | Legitimate interests | [TO DECIDE: hosting and server log periods] |
 | Change history (`<table>_log` shadow logs). Password hashes are left out | Show who changed what | Legitimate interests | Two years; personal fields scrubbed with the record |
+| Evidence copy for a serious report: the concern, and two weeks of what is held about the people in it, encrypted (`evidence_hold`) | Report child abuse; answer the police | Legal obligation [CHECK] | One year, longer for a stated reason |
+| Keyed hashes of banned addresses and Google identifiers (`kept_out_identity`) | Keep banned people out | Legitimate interests; legal obligation [CHECK] | [TO DECIDE: proposed until lifted, reviewed yearly] |
 | Complaints and data requests | Answer them | Legal obligation | [TO DECIDE] |
 | On the device only: sign-in cookie; creatures spotted in the shed; a note that you visited; mute, speed, best scores and progress in games | Keep you signed in; remember your choices and progress | See "Device storage" below | Cookie: 90 days from the last visit. Others: until cleared |
 

@@ -179,7 +179,7 @@ func (p *Pages) drawConcerns(v *visit, status int, trouble string) error {
 		}
 		out = append(out, x)
 	}
-	return p.draw(v, status, "concerns", page{Problem: trouble, Data: out})
+	return p.draw(v, status, "concerns", page{Problem: trouble, Data: out, Keep: slices.Contains(v.may, EvidenceManage)})
 }
 
 func (p *Pages) resolveConcern(v *visit) error {

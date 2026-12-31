@@ -64,6 +64,7 @@ type visitor struct {
 	google     *googletest.Fake
 	configured *bool // whether the Google settings are set
 	stars      *starred.Store
+	pages      *members.Pages
 }
 
 func open(t *testing.T) *visitor {
@@ -87,7 +88,7 @@ func open(t *testing.T) *visitor {
 	h := site.New(site.Options{Games: fstest.MapFS{}, Home: "{{if .Members}}members{{end}}", Privacy: []byte("nothing"), Members: []site.Pages{m},
 		Collecting: func(context.Context) bool { return allowed }})
 	return &visitor{t: t, h: h, post: p, allowed: &allowed, cookies: map[string]string{}, ip: "192.0.2.1", origin: "same-origin",
-		accounts: svc, store: store, google: fake, configured: &configured, stars: stars}
+		accounts: svc, store: store, google: fake, configured: &configured, stars: stars, pages: m}
 }
 
 // other is somebody else on the same site.

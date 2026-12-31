@@ -45,13 +45,14 @@ type Store struct {
 	warned    map[ids.UUID]time.Time
 	handovers map[ids.UUID]account.Handover // by child
 	roles     map[ids.UUID]bool
+	out       map[[32]byte][32]byte // kept out, by hash, with the address it came with
 }
 
 func New() *Store {
 	return &Store{accounts: map[ids.UUID]account.Account{}, methods: map[ids.UUID]account.Method{},
 		sessions: map[[32]byte]account.Session{}, links: map[[32]byte]link{},
 		families: map[ids.UUID]family{}, members: map[ids.UUID]ids.UUID{}, guardians: map[pair]account.Guardianship{}, invitations: map[[32]byte]invitation{},
-		grown: map[ids.UUID]bool{}, warned: map[ids.UUID]time.Time{}, handovers: map[ids.UUID]account.Handover{}, roles: map[ids.UUID]bool{}}
+		grown: map[ids.UUID]bool{}, warned: map[ids.UUID]time.Time{}, handovers: map[ids.UUID]account.Handover{}, roles: map[ids.UUID]bool{}, out: map[[32]byte][32]byte{}}
 }
 
 var _ account.Store = (*Store)(nil)
@@ -73,14 +74,14 @@ func (s *Store) InTx(ctx context.Context, fn func(context.Context) error) error 
 	s.mu.Lock()
 	old := &Store{accounts: clone(s.accounts), methods: clone(s.methods), sessions: clone(s.sessions), links: clone(s.links), events: append([]Event(nil), s.events...),
 		families: clone(s.families), members: clone(s.members), guardians: clone(s.guardians), invitations: clone(s.invitations),
-		grown: clone(s.grown), warned: clone(s.warned), handovers: clone(s.handovers)}
+		grown: clone(s.grown), warned: clone(s.warned), handovers: clone(s.handovers), out: clone(s.out)}
 	s.mu.Unlock()
 	err := fn(context.WithValue(ctx, inTx{}, true))
 	if err != nil {
 		s.mu.Lock()
 		s.accounts, s.methods, s.sessions, s.links, s.events = old.accounts, old.methods, old.sessions, old.links, old.events
 		s.families, s.members, s.guardians, s.invitations = old.families, old.members, old.guardians, old.invitations
-		s.grown, s.warned, s.handovers = old.grown, old.warned, old.handovers
+		s.grown, s.warned, s.handovers, s.out = old.grown, old.warned, old.handovers, old.out
 		s.mu.Unlock()
 	}
 	return err
