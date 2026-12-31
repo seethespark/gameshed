@@ -1,0 +1,64 @@
+{{define "content"}}
+{{- template "evidence-rules"}}
+{{- range .Data.Live}}
+<div class="card">
+<h2>{{t "admin.evidence.hold"}} {{at .Taken}}</h2>
+{{- with .About}}
+<p>{{t "admin.evidence.about"}} {{.What}}, {{at .At}}</p>
+{{- else}}
+<p>{{t "admin.evidence.concern_gone"}}</p>
+{{- end}}
+<p><strong>{{t "admin.evidence.until"}} {{day .Expires}}</strong>{{with .Reference}}<br>{{t "admin.evidence.reference"}}: <span class="typed">{{.}}</span>{{end}}</p>
+<ul>
+{{- range .Steps}}
+<li>{{at .At}}: {{.Who}} {{.Action}}{{with .Reason}} ({{.}}){{end}}</li>
+{{- end}}
+</ul>
+<form method="post" action="/admin/evidence/download">
+<input type="hidden" name="hold" value="{{.ID}}">
+<button class="main">{{t "admin.evidence.download"}}</button>
+</form>
+<details>
+<summary>{{t "admin.evidence.number"}}</summary>
+<form method="post" action="/admin/evidence/reference">
+<input type="hidden" name="hold" value="{{.ID}}">
+<label for="reference-{{.ID}}">{{t "admin.evidence.reference"}}</label>
+<p class="why" id="reference-why-{{.ID}}">{{t "admin.evidence.reference.why"}}</p>
+<input id="reference-{{.ID}}" name="reference" value="{{.Reference}}" maxlength="40" pattern="[A-Za-z0-9\-]{1,40}" required autocomplete="off" aria-describedby="reference-why-{{.ID}}">
+<button>{{t "admin.evidence.save"}}</button>
+</form>
+</details>
+<details>
+<summary>{{t "admin.evidence.extend"}}</summary>
+<form method="post" action="/admin/evidence/extend">
+<input type="hidden" name="hold" value="{{.ID}}">
+<input type="hidden" name="from" value="{{.From}}">
+<label for="reason-{{.ID}}">{{t "admin.evidence.why"}}</label>
+<select id="reason-{{.ID}}" name="reason" required>
+<option value="">{{t "admin.evidence.choose"}}</option>
+{{- range .Reasons}}
+<option value="{{.}}">{{t (printf "admin.evidence.reason.%s" .)}}</option>
+{{- end}}
+</select>
+<button>{{t "admin.evidence.extend.go"}}</button>
+</form>
+</details>
+<form method="post" action="/admin/evidence/end">
+<input type="hidden" name="hold" value="{{.ID}}">
+<button class="grave">{{t "admin.evidence.end"}}</button>
+</form>
+</div>
+{{- else}}
+<p>{{t "admin.evidence.nothing"}}</p>
+{{- end}}
+{{- if .Data.Ended}}
+<h2>{{t "admin.evidence.ended"}}</h2>
+{{- range .Data.Ended}}
+<ul>
+{{- range .Steps}}
+<li>{{at .At}}: {{.Who}} {{.Action}}{{with .Reason}} ({{.}}){{end}}</li>
+{{- end}}
+</ul>
+{{- end}}
+{{- end}}
+{{end}}

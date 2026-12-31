@@ -102,6 +102,12 @@ A simple test player wins 10 to 34% of wars at Easy and 1 to 10% at Medium, agai
 playing each other are even. It is a poor stand-in for a person, so wait for real play before changing numbers. The Inca are also too strong at Hard when
 rivals play each other (58%).
 
+### GS48 Bind each encrypted setting to its name
+**Status:** todo · **Size:** S · **Plan:** stage 6 · **For:** agent.claude.sonnet
+
+Somebody able to change the database could swap one encrypted setting for another, as nothing ties the value to its name. The cipher can do it since GS44
+(`EncryptFor`). Values already saved must still be read, and be bound when next saved.
+
 ### GS37 The "Something's wrong" button
 **Status:** built · **Size:** M · **Plan:** stage 4 · **For:** person
 
@@ -123,9 +129,11 @@ From GS36, built to `spec.md` §3. **To check:** as an administrator, reset a ni
 Nick chooses the address and who covers when he is away. Then the agent puts the terms on the site from `docs/online-safety/terms-draft.md`, linked from the shed, joining and every room. **Blocks accounts.**
 
 ### GS44 Keeping what a serious report needs
-**Status:** todo · **Size:** S · **Plan:** stage 5 · **For:** agent.claude.opus
+**Status:** built · **Size:** S · **Plan:** stage 5 · **For:** person
 
-A hold that stops deletion where a report must be kept by law, and a keyed hash of a banned person's address so they can't join again.
+Built to `specs/evidence.md`: a separate, encrypted copy kept for a year, so ordinary deletion isn't stopped; and **Stop and keep out**, which turns away the same
+address or Google account. **To check:** read "Where this differs from the law's wording" against [SI 2026/268](https://www.legislation.gov.uk/uksi/2026/268/made),
+which an agent knows only from summaries. Then, on your own machine, raise a concern, keep the evidence, download it and delete it.
 
 ### GS18 Multiplayer: move and revise the spec
 **Status:** built · **Size:** S · **Plan:** stage 5 · **For:** person

@@ -12,7 +12,7 @@
 <tbody>
 {{- range .Data.People}}
 <tr>
-<td><strong>{{.Nickname}}</strong>{{if not .Active}} <span class="off">{{t "admin.accounts.stopped"}}</span>{{end}}</td>
+<td><strong>{{.Nickname}}</strong>{{if .KeptOut}} <span class="off">{{t "admin.accounts.kept_out"}}</span>{{else if not .Active}} <span class="off">{{t "admin.accounts.stopped"}}</span>{{end}}</td>
 <td>{{if .Child}}{{t "admin.accounts.child"}} ({{.Username}}){{else}}{{t "admin.accounts.adult"}}{{end}}</td>
 <td data-is="{{t "admin.accounts.joined"}}">{{day .JoinedAt}}</td>
 <td data-is="{{t "admin.accounts.used"}}">{{day .LastUsedOn}}</td>
@@ -27,7 +27,19 @@
 {{- end}}{{else}}
 <form method="post" action="/admin/accounts/allow"><input type="hidden" name="account" value="{{.ID}}"><button>{{t "admin.accounts.allow"}}</button></form>
 {{- end}}
-</div></td>
+</div>
+{{- if and (ne .ID $.Data.Me) (not .KeptOut)}}
+<details>
+<summary>{{t "admin.accounts.keep_out"}}</summary>
+{{- if .Child}}
+<p>{{t "admin.accounts.keep_out.child"}}</p>
+{{- else}}
+<p><strong>{{t "admin.accounts.keep_out.groomed"}}</strong></p>
+<p>{{t "admin.accounts.keep_out.why"}}</p>
+<form method="post" action="/admin/accounts/keep-out"><input type="hidden" name="account" value="{{.ID}}"><button class="grave">{{t "admin.accounts.keep_out"}}</button></form>
+{{- end}}
+</details>
+{{- end}}</td>
 </tr>
 {{- end}}
 </tbody>
@@ -38,4 +50,13 @@
 {{- else}}
 <p>{{t "admin.accounts.none"}}</p>
 {{- end}}
+<details>
+<summary>{{t "admin.accounts.lift"}}</summary>
+<form method="post" action="/admin/accounts/lift">
+<label for="lift">{{t "admin.accounts.lift.email"}}</label>
+<p class="why" id="lift-why">{{t "admin.accounts.lift.why"}}</p>
+<input id="lift" name="email" type="email" required autocomplete="off" aria-describedby="lift-why">
+<button>{{t "admin.accounts.lift.go"}}</button>
+</form>
+</details>
 {{end}}

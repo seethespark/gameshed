@@ -24,6 +24,8 @@ now. It runs whether or not `collect_data` is on: what is already held must stil
 | Calls to the Insights API, builds that have run, counts of events | 2 years (`specs/insights.md`) |
 | Which agents had leave to read | Kept |
 | Star on a game | Marked deleted when taken back, or when the account is deleted (`specs/shelf.md`) |
+| Copy kept for a serious report | When its year ends, or later if extended (`specs/evidence.md`). Deleting an account doesn't touch it |
+| Banned address or Google account, hashed | When an administrator lifts it |
 | Totals of play | Kept: they hold nothing about a person |
 
 ## A new table

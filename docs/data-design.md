@@ -300,6 +300,35 @@ Nothing about anybody. Not logged; two years.
 `occurrence_count`. One row for each name and day. No account, room or address, and every time column keeps the day only.
 Not logged; two years.
 
+### Evidence and keeping out (GS44, migration 0014)
+
+**Awaiting review by Nick (or the lead agent for him).** `specs/evidence.md`.
+
+**`evidence_hold`**: a copy of what a serious report needs. Logged, without the copy or the reference number. Rows are
+really deleted: at `expires_at` by the daily job, or sooner by an administrator.
+
+| Column | Type | Notes |
+|---|---|---|
+| `evidence_hold_id` | uuid | Key. The copy is encrypted to it |
+| `concern_id` | uuid | No foreign key: the concern goes after two years |
+| `taken_by_account_id` | uuid | The administrator. *Personal, indirect* |
+| `taken_at`, `expires_at` | timestamptz | A year apart, or more if extended |
+| `reference_number` | text | Letters, digits, dashes, 40 at most. Excluded from the log |
+| `copy_encrypted` | bytea | *Personal, sensitive.* JSON, AES-256-GCM with the settings cipher. Excluded from the log |
+| `last_action` | text | `taken`, `opened`, `referenced` or `extended`, so the log says who did what |
+| `extension_reason` | text | One of three, or null |
+
+**`kept_out_identity`**: who may not come back, saying nothing of who. Logged, without either hash. Kept until lifted.
+
+| Column | Type | Notes |
+|---|---|---|
+| `identity_hash` | bytea | Key. HMAC-SHA-256 of a sign-in address or Google subject, under a key for this alone. *Personal, indirect* |
+| `address_hash` | bytea | The hash of the address it came with, so lifting by address lifts both |
+| `created_at`, `updated_at` | timestamptz | The day only |
+
+**Departures to note:** neither is keyed as the standard says (a hash is the second one's key), both are really deleted,
+and there is no scrubbing when an account goes, because outlasting the account is the point of both.
+
 ## Database roles
 
 Two: an owner that runs migrations, and a runtime role that can't change the schema or write to a log. The server

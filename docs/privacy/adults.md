@@ -44,7 +44,20 @@ Where we rely on consent, you can withdraw it. Deleting the child's account does
 | Accounts nobody uses | One year, with a warning by email first. If anyone in a family still plays, the family's accounts stay |
 | Records of email sent, and faults | 90 days |
 | History of changes, and worries reported | Two years |
+| A copy kept for a serious report (see below) | One year, longer only for a stated reason |
+| Banned email addresses and Google accounts, scrambled | [TO DECIDE: proposed until lifted, reviewed yearly] |
 | Backups | 30 days at most |
+
+## Serious reports and bans
+
+If something is reported that may be child abuse, or the police ask, we may keep a separate, encrypted copy of the report
+and of what we hold about the people in it from the two weeks before: names, email address or username, sign-in records,
+game rooms and who was in them, games opened, and emails sent. The law requires this. The copy is kept even if an account
+is deleted, and deleted a year after it was taken unless there is a reason to keep it longer. It is not part of the
+download of your data. [TO DECIDE: confirm, and what we say if somebody asks to see it.]
+
+If we ban somebody, we keep a scrambled form of their email address and Google identifier so they can't join again. It
+says nothing else about them, and stays if the account is deleted. Write to us if you think we were wrong.
 
 ## Playing with friends
 

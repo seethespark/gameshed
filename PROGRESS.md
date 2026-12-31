@@ -149,3 +149,6 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-31** GS26 (PR 51) built by an agent, reviewed and merged. Duck Face sends only that the judge accepted a duck, and a fixed "Quack", so no player can
   show another a picture; a test reads every message. A doctored browser could claim a duck, accepted among friends let in by name. In Moth the maker's
   browser runs the moth. "Neither can do it alone" means a wide search found no way, not a proof.
+- **2026-12-31** GS44 (PR 53) built by an agent, reviewed and merged with its tables. A copy rather than a block on deletion, so nobody is tipped off and deletion
+  stays simple. `evidence_hold` and `kept_out_identity` are really deleted, not logically, and the second has a hash for a key: both hold more than should outlast
+  its use. The year runs from the copy, not from the report as the law has it, so the page says to extend. Nobody can list who is kept out.

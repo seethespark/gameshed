@@ -138,6 +138,18 @@ func (s *Store) Concerns(_ context.Context, limit int) ([]feedback.Concern, erro
 	return all[:min(limit, len(all))], nil
 }
 
+func (s *Store) Concern(_ context.Context, id ids.UUID) (feedback.Concern, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.at(id)
+	if i < 0 {
+		return feedback.Concern{}, feedback.ErrNotFound
+	}
+	c := s.concerns[i]
+	c.Players = slices.Clone(c.Players)
+	return c, nil
+}
+
 func (s *Store) Resolve(_ context.Context, id, by ids.UUID, at time.Time, note string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

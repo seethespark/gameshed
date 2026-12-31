@@ -80,7 +80,7 @@ var events = []struct {
 }{
 	{"joined", 90}, {"joined_google", 90}, {"confirmed", 90}, {"signed_in", 90}, {"signed_in_google", 90},
 	{"google_connected", 90}, {"google_failed", 90}, {"child_added", 90}, {"family_joined", 90},
-	{"handover_asked", 90}, {"handed_over", 90},
+	{"handover_asked", 90}, {"handed_over", 90}, {"kept_out_refused", 90},
 	{"family_made", 90}, {"concern_raised", 90}, {"concern_resolved", 90},
 	// A room is deleted 30 days after it ends.
 	{"rooms_made", 30}, {"rooms_finished", 30}, {"rooms_reconnected", 90},

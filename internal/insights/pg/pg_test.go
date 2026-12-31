@@ -145,6 +145,9 @@ func seed(t *testing.T, d *pgtest.DB) []ids.UUID {
 		VALUES ($1, $2, '', 'server', '', 9, now(), now())`, "fff0", words)
 	exec(`INSERT INTO game_usage (game_id, period, period_start, audience, visit_count) SELECT game_id, 'day', current_date, 'all', 6 FROM game`)
 	exec(`INSERT INTO tidy_run (tidy_run_id, started_at, finished_at, counts) VALUES ($1, now(), now(), '{"accounts_unused": 1, "qzx": 2, "warnings_failed": 6}')`, ids.New())
+	exec(`INSERT INTO evidence_hold (evidence_hold_id, concern_id, taken_by_account_id, taken_at, expires_at, reference_number, last_action, copy_encrypted)
+		VALUES ($1, $1, $2, now(), now() + interval '1 year', 'qzx-reference', 'taken', $3)`, ids.New(), people[0], []byte(words))
+	exec(`INSERT INTO kept_out_identity (identity_hash, address_hash) VALUES ($1, $1)`, hash("qzxk", 0))
 	exec(`INSERT INTO deployment (build, first_seen_at) VALUES ('0123456789ab', now())`)
 	exec(`INSERT INTO event_count (event_name, counted_on, occurrence_count) VALUES ('rooms_reconnected', $1, 7)`, usage.UKDay(yesterday))
 	return people
