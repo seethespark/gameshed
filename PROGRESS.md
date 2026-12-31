@@ -146,3 +146,6 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-31** GS23 (PR 47) built by an agent, reviewed and merged. Accepted: a friend who digs into their browser can foresee the dice, or send legal moves for
   the computer's nations, as the room can't prove who is host. Changed at review: a friend not seen since you came back can be covered after 10 minutes, not
   30 seconds, because in a war of days everybody is away between turns.
+- **2026-12-31** GS26 (PR 51) built by an agent, reviewed and merged. Duck Face sends only that the judge accepted a duck, and a fixed "Quack", so no player can
+  show another a picture; a test reads every message. A doctored browser could claim a duck, accepted among friends let in by name. In Moth the maker's
+  browser runs the moth. "Neither can do it alone" means a wide search found no way, not a proof.

@@ -171,9 +171,10 @@ Built to `heliumhigh/SPEC.md` §11: flyers, today's sky, and two friends in one 
 Is it fun? Does a bump feel fair? Can you always tell which one is you? Does whoever made the game feel their flyer answer late?
 
 ### GS26 Duck Face and Moth to a Flame together
-**Status:** todo · **Size:** L · **Plan:** stage 5 · **Waiting:** GS22 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** L · **Plan:** stage 5 · **For:** person
 
-Racing to a duck; sharing the lights. Moth needs levels designed for two.
+Built to `duckface/SPEC.md` §8, a race for two to four, and `mothtoaflame/SPEC.md` §8, ten houses for two. **To check:** play each on two phones. Is a race you can't see
+fun, and are 20 seconds enough after the first duck? Are Moth's houses 4 to 7 and 9 too fiddly? Read item 6 in `docs/online-safety/measures.md`.
 
 ### GS27 Tactical Command: saved games and difficulty
 **Status:** built · **Size:** M · **Plan:** stage 6 · **For:** person

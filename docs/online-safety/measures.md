@@ -111,7 +111,8 @@ report number privately for five years. Do not copy or forward images. `[TO DECI
 4. *(Done, GS42.)* **Stop nicknames being a message channel** (the illegal content assessment's low rating for grooming depends on it): freeze the name for the life of a room, limit changes (say 3 a day), refuse
    long runs of digits, and lock a name after an administrator resets it.
 5. *(Done, GS42.)* **Let the maker remove somebody already in** the room, and not let them back.
-6. **Duck Face together (GS26):** never show another player's table or picture; show only the judge's verdict. If pictures
-   are wanted, reassess first.
+6. *(Built, GS26; this needs your look before it is switched on.)* **Duck Face together:** no player is ever shown another's
+   table, scraps or picture. Only that the judge accepted somebody's duck, and a fixed "Quack", cross between players
+   (`duckface/SPEC.md` §8; a test reads every message). If pictures are wanted, reassess first.
 7. **Widen the word list:** self-harm phrases, swear words joined to other words, common terms in other languages.
 8. *(Done, GS44.)* **A copy kept** for child abuse reports, and a note of banned people's addresses (hashed) to stop rejoining.
