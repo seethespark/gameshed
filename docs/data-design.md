@@ -302,7 +302,7 @@ Not logged; two years.
 
 ### Evidence and keeping out (GS44, migration 0014)
 
-**Awaiting review by Nick (or the lead agent for him).** `specs/evidence.md`.
+`specs/evidence.md`.
 
 **`evidence_hold`**: a copy of what a serious report needs. Logged, without the copy or the reference number. Rows are
 really deleted: at `expires_at` by the daily job, or sooner by an administrator.

@@ -23,7 +23,7 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 8. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
    `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
    scopes. Make a Web application client with the redirect addresses `https://gameshed.fun/google/callback` and
-   `http://localhost:8080/google/callback`. Then `go run ./cmd/gameshed-admin set google_client_id`, and the same for
+   `http://localhost:8080/google/callback`. Then `go -C website run ./cmd/gameshed-admin set google_client_id`, and the same for
    `google_client_secret`. The button appears once both are set.
 
 **On your machine,** when convenient. `intent.md` and `notes.md` are only on bear, and it is behind `main`:
@@ -35,13 +35,13 @@ git pull --no-rebase && git push
 make .env      # this machine's environment variables, with a new key. `make db` does it too
 ```
 
-**To try and accept,** on your own machine with `make db`, `make migrate`, then `go run ./cmd/gameshed-admin collect on`. Emails go to the
+**To try and accept,** on your own machine with `make db`, `make migrate`, then `go -C website run ./cmd/gameshed-admin collect on`. Emails go to the
 server's log:
 
 - **GS6** joining, signing in, a forgotten password and deleting.
 - **GS8** a child's login at `/family`, and what the child sees.
-- **GS9** `go run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
-- **GS39, GS40** `go run ./cmd/gameshed-admin tidy`, and handing a child's login over from `/family`.
+- **GS9** `go -C website run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
+- **GS39, GS40** `go -C website run ./cmd/gameshed-admin tidy`, and handing a child's login over from `/family`.
 - **GS16** the shelf with more games on it, and giving a star.
 - **GS15, GS37** feedback, and "Something's wrong" as a child and as their parent. `backlog.md` says how.
 - **GS12 to GS14** play a game, then look at `/admin/usage` and `/admin/errors`. The off switch is at `/privacy`.
@@ -57,13 +57,26 @@ Playable on the live site now:
 
 **Small things:** delete the branch `spike/gs3-throwaway`; decide on GSB1 in `bugs.md`.
 
+## Layout
+
+| Where | Holds |
+|---|---|
+| `website/` | The website, its own Go module: the server (`main.go`), the shed (`home.html`), `cmd/`, `internal/` and the browser tests in `e2e/` |
+| `website/games/` | The games, one folder each. A game's address is its folder's name, such as `/heliumhigh/` |
+| `multiplayer/` | The multiplayer service, another Go module, deployed to its own server |
+| `docs/`, `specs/` | The designs and the legal papers. `spec.md` is the place to start |
+| `scripts/` | Checks and chores that `make` runs |
+
+Run `make` from the top. The files with this machine's variables (`.env`, `.env.preview`, `.env.production`, `.env.multiplayer`)
+live there too. To run a Go command by hand, send it into the website's folder: `go -C website run ./cmd/gameshed-admin …`.
+
 ## Play
 
 ```
-go run .
+go -C website run .
 ```
 
-Then open <http://localhost:8080>. `make multiplayer` runs the multiplayer service beside it. To play on a phone on the same network, run `go run . -addr :8080` and open `http://<this machine's IP>:8080`.
+Then open <http://localhost:8080>. `make multiplayer` runs the multiplayer service beside it. To play on a phone on the same network, run `go -C website run . -addr :8080` and open `http://<this machine's IP>:8080`.
 
 ## Set up the live and preview databases
 
@@ -73,7 +86,7 @@ live site. None is committed.
 ```sh
 mv .env .env.production    # only the first time, if .env holds the live DATABASE_URL
 make production            # makes its encryption key, then sets up the database. Run it again after every new migration
-go run ./cmd/gameshed-admin -production site-login .env.vercel
+go -C website run ./cmd/gameshed-admin -production site-login .env.vercel
 make .env                  # a new one for development
 ```
 
@@ -81,7 +94,7 @@ make .env                  # a new one for development
 
 ```sh
 make preview               # after every new migration, before make production
-go run ./cmd/gameshed-admin -preview site-login .env.vercel-preview
+go -C website run ./cmd/gameshed-admin -preview site-login .env.vercel-preview
 ```
 
 Paste that file into Vercel for **Preview only**. The preview has its own database roles, so it can share a server with the live
@@ -103,8 +116,8 @@ Keep a copy of `ENCRYPTION_KEY` in a password manager. `collect_data` stays off,
 | `make dev` | Runs the server |
 | `make test` | Go tests and the game tests, a few minutes (needs Node) |
 | `make test-e2e` | Playwright, from the shed into every game. First time: `cd e2e && npm ci && npx playwright install chromium` |
-| `make lint` | `go vet`, `gofmt` and, if installed, `gitleaks` |
-| `make generate` | Rebuilds `duckface/index.html` |
+| `make lint` | `go vet`, `gofmt`, the links in the documents and, if installed, `gitleaks` |
+| `make generate` | Rebuilds `website/games/duckface/index.html` |
 
 ## Database
 
@@ -112,7 +125,7 @@ Not needed to run the site or work on a game. For accounts and everything else t
 
 | Command | Does |
 |---|---|
-| `make db` | Starts it and sets it up. Makes a `.env` from `.env.example` if there isn't one. `go run .` then uses it |
+| `make db` | Starts it and sets it up. Makes a `.env` from `.env.example` if there isn't one. `go -C website run .` then uses it |
 | `make migrate` | Applies new migrations |
 | `make test-db` | Runs every Go test against it |
 | `make db-down` | Stops it, keeping its data |
@@ -122,34 +135,34 @@ Not needed to run the site or work on a game. For accounts and everything else t
 The site collects nothing about anyone. It accepts no data, sets no cookies and tells browsers to block anything a page tries to send. The `collect_data` setting in the database lifts that. If it is missing or can't be read, or there is no database, nothing is collected.
 
 ```sh
-go run ./cmd/gameshed-admin collect status   # or on, or off
+go -C website run ./cmd/gameshed-admin collect status   # or on, or off
 ```
 
-To try accounts on your own machine: `make db`, `collect on`, then `go run .`. Emails are written to the log until there is a Postmark token, which `go run ./cmd/gameshed-admin set postmark_token` asks for.
+To try accounts on your own machine: `make db`, `collect on`, then `go -C website run .`. Emails are written to the log until there is a Postmark token, which `go -C website run ./cmd/gameshed-admin set postmark_token` asks for.
 
 A change takes up to a minute to reach the site. It can't be turned on in production until the privacy work (GS4) is signed off.
 
 ## Games
 
-- [Helium High](heliumhigh/): eat balloons, stay airborne, don't fly too close to the sun. [Spec](heliumhigh/SPEC.md)
-- [Tactical Command](tacticalcommand/): pick a nation, read the odds, take the capitals. [Spec](tacticalcommand/SPEC.md)
-- [Moth to a Flame](mothtoaflame/): lead a moth through a dark house using only the lights. [Spec](mothtoaflame/SPEC.md)
-- [Shed Golf](shedgolf/): nine holes of crazy golf, built from junk. [Spec](shedgolf/SPEC.md)
-- [Duck Face](duckface/): make a duck out of scraps before the clock runs out, and convince the judge. [Spec](duckface/SPEC.md)
+- [Helium High](website/games/heliumhigh/): eat balloons, stay airborne, don't fly too close to the sun. [Spec](website/games/heliumhigh/SPEC.md)
+- [Tactical Command](website/games/tacticalcommand/): pick a nation, read the odds, take the capitals. [Spec](website/games/tacticalcommand/SPEC.md)
+- [Moth to a Flame](website/games/mothtoaflame/): lead a moth through a dark house using only the lights. [Spec](website/games/mothtoaflame/SPEC.md)
+- [Shed Golf](website/games/shedgolf/): nine holes of crazy golf, built from junk. [Spec](website/games/shedgolf/SPEC.md)
+- [Duck Face](website/games/duckface/): make a duck out of scraps before the clock runs out, and convince the judge. [Spec](website/games/duckface/SPEC.md)
 
 Duck Face is the one game whose `index.html` is generated. Edit `head.html`, `game.js`, `scraps.js` or `judge.js` in its folder, then run `./build.sh`. The judge's neural network is trained by `training/train.sh`, which needs Python and PyTorch.
 
 ## The shed
 
-The home page is `home.html`, a Go template built into the server, so restart after editing it. Open the door to find the games, and watch for the five creatures on the spotter's slate.
+The home page is `website/home.html`, a Go template built into the server, so restart after editing it. Open the door to find the games, and watch for the five creatures on the spotter's slate.
 
 ## Add a game
 
-Create a folder with an `index.html` that needs nothing from anywhere else. It appears on the shelf in the shed on the next refresh, named after its `<title>`.
+Create a folder in `website/games` with an `index.html` that needs nothing from anywhere else. It appears on the shelf in the shed on the next refresh, named after its `<title>`.
 
 To give it an object of its own instead of a plain box, add a `shed.svg` beside it: a drawing about 200 × 170, transparent, standing on its bottom edge.
 
-Deployments include only those two files, so a game with separate images or scripts also needs adding to the `go:embed` line in `main.go`.
+Deployments include only those two files, so a game with separate images or scripts also needs adding to the `go:embed` line in `website/main.go`.
 
 ## Deploy
 

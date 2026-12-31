@@ -38,14 +38,15 @@ go.work.sum
 # Vercel project link and build output
 .vercel
 
+# The patterns below start with **/ so that what was left behind at the old paths stays ignored too.
 # Duck Face training leftovers
-duckface/scratch/
-duckface/training/*.so
+**/duckface/scratch/
+**/duckface/training/*.so
 
 # Playwright journeys
-e2e/node_modules/
-e2e/test-results/
-e2e/playwright-report/
+**/e2e/node_modules/
+**/e2e/test-results/
+**/e2e/playwright-report/
 
 # Multiplayer service rooms
 multiplayer/data/

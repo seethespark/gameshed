@@ -296,7 +296,7 @@ These are the environment, not settings in the database, because the service has
 and the private key are settings like any other. `gameshed-admin multiplayer-keys` makes the pair and shows the public half. Without
 both, games offer no multiplayer.
 
-The folder has no `index.html`, or the web server would take it for a game.
+The web server only takes folders in `website/games` for games, so nothing here is ever served.
 
 ## 8. Limits
 
@@ -361,7 +361,7 @@ game data.
 
 ### Tactical Command
 
-`tacticalcommand/SPEC.md` §16.
+`website/games/tacticalcommand/SPEC.md` §16.
 
 - A player's choices are actions, in the form its rules already use. The snapshot is the game's state, packed small.
 - The host alone works out the computer's moves and sends them as actions, so browsers need not agree about the AI.

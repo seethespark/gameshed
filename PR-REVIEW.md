@@ -43,14 +43,14 @@ sign-in are coming.
 
 | Plugin            | Subagent           | Paths | Additional |
 | ----------------- | ------------------ | ----- | ---------- |
-| voltagent-qa-sec  | code-reviewer      |  | hold the change to AGENTS.md's rules: games are self-contained, run from disk and make no requests to other hosts; `duckface/index.html` matches its sources; user-facing words are plain British English |
+| voltagent-qa-sec  | code-reviewer      |  | hold the change to AGENTS.md's rules: games are self-contained, run from disk and make no requests to other hosts; `website/games/duckface/index.html` matches its sources; user-facing words are plain British English |
 | voltagent-qa-sec  | security-auditor   | `!*_test.go` | the repo is public, so no secrets or personal data; only game folders are served; no third-party scripts, tracking or extra cookies; nothing that lets strangers reach a child; nothing about a person is stored or received unless the `collect_data` setting is on, and a missing or unreadable setting means off |
 | voltagent-qa-sec  | architect-reviewer | `spec.md`, `**/*.go` | decisions are pure functions apart from I/O; games still play with no database and open from disk |
 
 ## Excluded Paths
 
-- `duckface/index.html` (generated)
-- `e2e/package-lock.json`
+- `website/games/duckface/index.html` (generated)
+- `website/e2e/package-lock.json`
 
 ## Running locally
 

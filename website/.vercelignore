@@ -1,0 +1,3 @@
+# Not part of the deployed site. Vercel's root directory is this folder. The first slash matters:
+# without it, a folder called e2e anywhere below would be left out too.
+/e2e/

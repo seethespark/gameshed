@@ -28,7 +28,7 @@ games are good. It must stay what it is now: open the door, pick a game, play wi
 ```
 
 - **Everything on the server is Go,** including the sign-in, account and admin pages, rendered with `html/template`.
-- **Sign-in, roles, gates and settings are Game Shed's own code,** in small packages under `internal/`, built to the
+- **Sign-in, roles, gates and settings are Game Shed's own code,** in small packages under `website/internal/`, built to the
   standard's `features.md`. Tested code is copied from [`plinth`](https://github.com/nickwhiteley/plinth) v0.6.0 where it
   fits, with its tests, and is ours from then on. `plinth` is being discontinued, so nothing imports it. Passkeys, which it
   never had, come from the maintained `go-webauthn` library.
@@ -41,7 +41,7 @@ games are good. It must stay what it is now: open the door, pick a game, play wi
 - **Environment variables:** `APP_ENV`, `DATABASE_URL`, `ENCRYPTION_KEY`, plus `PORT` from the host. All else is a
   setting in the database.
 
-**With no `DATABASE_URL`** the server runs as it does today: every game open, no accounts. `go run .` stays enough to
+**With no `DATABASE_URL`** the server runs as it does today: every game open, no accounts. `go -C website run .` stays enough to
 work on a game.
 
 **If the database is down,** free games must still play. The server uses its last known gates and order; a fresh
@@ -67,7 +67,8 @@ both on and off. On a developer's machine it may be on, with made-up people only
 
 ### What a game is
 
-A folder with `index.html`, and optionally `shed.svg` and `game.json`:
+A folder in `website/games` with `index.html`, and optionally `shed.svg` and `game.json`. Nothing outside `website/games`
+is taken for a game or served as one:
 
 ```json
 { "description": "Eat balloons, stay up.", "released": true, "players": { "min": 1, "max": 2 } }
@@ -130,6 +131,8 @@ A parent is any adult with a verified email who says they are 18 or over and hol
 
 **Everything held is deleted on time** (`specs/deletion.md`), whether or not collecting is on. **Owners are emailed** when a way of
 signing in to their account is added or removed.
+
+**A serious report can keep an encrypted copy, and a banned person stays out** (`specs/evidence.md`).
 
 A child's account has no email address anywhere, not even a made-up one. The details are in `specs/families.md`.
 
