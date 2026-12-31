@@ -28,6 +28,7 @@ test-games: ## each game's own proof that it still plays as its SPEC.md says
 	node --test shedgolf/test/together.test.js
 	node duckface/test/golden.js
 	node duckface/test/run.js
+	node --test duckface/test/together.test.js
 	node heliumhigh/test/flybot.js --quick
 	node heliumhigh/test/golden.js
 	node heliumhigh/test/duelbot.js --quick

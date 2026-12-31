@@ -800,6 +800,7 @@ if (typeof document !== 'undefined') (() => {
   let state = null, items = [], cycle = [], selected = null, drag = null, twist = null, handle = null;
   let order = { types: [] }, ordered = { met: true, parts: [] }, lastTypes = [], marks = [], adrift = null;
   let needle = 0, reading = null, onCount = 0, dirty = true, lastLook = 0, lookCost = 0;
+  let friends = null; // the record and our part in it, while playing with friends
   let paused = false, screen = 'start', sequence = null, peak = null, firstGuess = null, shots = [];
   let now = 0, lastTick = 99, blinkAt = 3, dealSeed = (Date.now() & 0xffffff) || 1;
   const say = { text: '', key: '', at: -9, liveAt: -9, pending: null, turn: 0 };
@@ -812,6 +813,7 @@ if (typeof document !== 'undefined') (() => {
     const X = app.left, Y = app.top, w = app.width, h = app.height, p = 8;
     const rect = (x, y, rw, rh) => ({ x: X + x, y: Y + y, w: rw, h: rh });
     let l;
+    const names = friends ? friends.game.seats || (friends.room && friends.room.seats) || 2 : 0;
     if (w / h >= 1.12 && h >= 560) {
       const bar = 60, toolH = 56;
       const s = Math.min(h - bar - toolH - 10, w - 2 * Math.max(250, w * 0.21));
@@ -832,7 +834,7 @@ if (typeof document !== 'undefined') (() => {
       const left = Math.floor(rest * 0.46), right = rest - left;
       const mx = left + 2 * p + tw;
       const qh = Math.min(right * 1.2, h * 0.7);
-      const hudH = 104;
+      const hudH = 104 + (names ? names * 20 + 8 : 0);
       l = {
         mat: { x: X + mx, y: Y + p + 2, s },
         hud: rect(p, p, left, hudH),
@@ -842,7 +844,7 @@ if (typeof document !== 'undefined') (() => {
         col: true,
       };
     } else {
-      const bar = 60, toolH = 56;
+      const bar = names ? 92 : 60, toolH = 56;
       const qh = clamp(h * 0.19, 134, 250);
       const s = Math.min(w - 12, h - bar - qh - toolH - clamp(h * 0.23, 150, 300));
       const mx = (w - s) / 2;
@@ -851,7 +853,7 @@ if (typeof document !== 'undefined') (() => {
       const qw = Math.min(w - 16, 560);
       l = {
         mat: { x: X + mx, y: Y + top, s },
-        hud: rect(8, 8, w - 16, 48),
+        hud: rect(8, 8, w - 16, bar - 12),
         quack: rect((w - qw) / 2, bar, qw, qh),
         tools: rect(4, top + s + 8, w - 8, 48),
         trays: [rect(6, ty, w - 12, h - ty - 4)],
@@ -881,6 +883,7 @@ if (typeof document !== 'undefined') (() => {
     place($('hud'), L.hud);
     place($('quack'), L.quack);
     place($('tools'), L.tools);
+    place($('waiting'), L.col ? { x: L.mat.x, y: L.mat.y + L.mat.s - 112, w: L.mat.s, h: 108 } : L.tools);
     place($('hint'), L.col ? { x: L.tools.x, y: L.tools.y, w: 0, h: 0 } : L.tools);
     $('tools').classList.toggle('col', L.col);
     $('hud').classList.toggle('col', L.col);
@@ -1295,14 +1298,15 @@ if (typeof document !== 'undefined') (() => {
     const box = overlay();
     if (box) {
       if (key === 'Escape' && screen === 'pause') resume();
+      if (key === 'Escape' && screen === 'leave') stay();
       if (key === 'Tab') {
-        const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+        const f = [...box.querySelectorAll('button:not([hidden])')], i = f.indexOf(document.activeElement);
         e.preventDefault();
         if (f.length) f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
       }
       return;
     }
-    if (key === 'Escape') { pause(); return; }
+    if (key === 'Escape') { if (friends) askLeave(); else pause(); return; }
     if (state && state.phase === 'passed' && (key === 'Enter' || key === ' ')) { skip(); e.preventDefault(); return; }
     if (!active()) return;
     if (key === 'Tab' && document.activeElement === play) {
@@ -1345,12 +1349,12 @@ if (typeof document !== 'undefined') (() => {
   // ===== SHELL: screens and the run of play =====
   function show(name) {
     screen = name;
-    for (const id of ['start', 'pause', 'gallery']) $(id).hidden = id !== name;
+    for (const id of ['start', 'pause', 'gallery', 'card', 'leave']) $(id).hidden = id !== name;
     const playing = name !== 'start';
     $('hud').hidden = $('quack').hidden = !playing;
     if (name) {
       $('tools').hidden = $('hint').hidden = true;
-      const b = $(name).querySelector('button.main') || $(name).querySelector('button');
+      const b = $(name).querySelector('button.main:not([hidden])') || $(name).querySelector('button:not([hidden])');
       b.focus({ preventScroll: true });
       $(name).scrollTop = 0;
     } else play.focus({ preventScroll: true, focusVisible: false });
@@ -1358,6 +1362,8 @@ if (typeof document !== 'undefined') (() => {
   function hudButtons() {
     const just = state.mode === 'just';
     $('bNew').hidden = $('bSnap').hidden = $('bDone').hidden = !just;
+    $('bPause').hidden = !!friends;
+    $('bLeave').hidden = $('mates').hidden = !friends;
     $('clock').hidden = just;
     $('pile').hidden = just && L.col;
   }
@@ -1380,6 +1386,9 @@ if (typeof document !== 'undefined') (() => {
     pointers.clear();
     const types = state.mode === 'just' ? [] : Rules.chooseOrder(state.round, lastTypes, Scraps.rng(dealSeed ^ 0x3c3c));
     lastTypes = types;
+    table_(types);
+  }
+  function table_(types) {
     if (state.mode !== 'just') state.pass = Rules.passFor(state.round, types);
     deal(state.mode === 'just' ? 1 + (state.round % 6) : state.round, types);
     onCount = 0;
@@ -1395,7 +1404,7 @@ if (typeof document !== 'undefined') (() => {
     $('live2').textContent = (state.mode === 'just' ? 'Just Ducks. ' : 'Round ' + state.round + '. ' + state.timeLeft + ' seconds, ' + Math.round(state.pass * 100) + ' per cent needed. ') + items.length + ' scraps dealt.' + (types.length ? ' Order: ' + types.map(t => ASK[t]()).join('. ') + '.' : '');
   }
   function pause() {
-    if (!state || screen || state.phase === 'over') return;
+    if (friends || !state || screen || state.phase === 'over') return;
     paused = true;
     for (const id of [...pointers.keys()]) pointerUp({ pointerId: id, type: 'pointercancel' });
     show('pause');
@@ -1501,6 +1510,7 @@ if (typeof document !== 'undefined') (() => {
     const ys = list.flatMap(p => p.scrap.points.map(q => p.y + Math.sin(p.angle) * (p.flipped ? -q[0] : q[0]) + Math.cos(p.angle) * q[1]));
     const at = [0.66, 600 - Math.max(...ys) >= Math.min(...ys) ? 0.88 : 0.13];
     sequence = { kind: 'pass', t: 0, done: {}, certainty, points: pts, at };
+    if (friends) friends.duck();
     Sound.quack();
     const verdict = fresh.likeness === null ? '' : fresh.likeness >= CONFIG.sameLikeness ? ' That one again?' : fresh.likeness <= CONFIG.newLikeness + 0.15 ? ' Now that is new.' : '';
     speak('pass', verdict ? EXTRA.pass.map(t => t.split('. ')[0] + '.' + verdict) : EXTRA.pass, true);
@@ -1508,7 +1518,7 @@ if (typeof document !== 'undefined') (() => {
     $('live2').textContent = 'Quack! A duck, ' + Math.round(certainty * 100) + ' per cent. ' + pts + ' points. ' + say.text + ' ' + sequence.extra;
   }
   function skip() {
-    if (sequence && sequence.kind === 'pass' && sequence.t > 0.6) {
+    if (!friends && sequence && sequence.kind === 'pass' && sequence.t > 0.6) {
       if (!sequence.done.snap) snapPass();
       Rules.next(state);
       newRound();
@@ -1689,6 +1699,8 @@ if (typeof document !== 'undefined') (() => {
       needle += (raw - needle) * (1 - Math.exp(-dt / CONFIG.needleTau));
       if (Math.abs(raw - needle) < 0.002) needle = raw;
       if (reading && state.mode !== 'just' && (!peak || reading.duck > peak.duck + 0.005)) peak = { duck: reading.duck, list: layoutNow(), top: reading.top };
+      // With friends the clock is everybody's.
+      if (friends) state.timeLeft = friends.secondsLeft() + dt;
       const event = Rules.step(state, dt, needle, ordered.met);
       if (event === 'pass') passed();
       else if (event === 'quack') { Sound.quack(); speak('pass', EXTRA.pass, true); say.key = 'hold'; }
@@ -1707,10 +1719,12 @@ if (typeof document !== 'undefined') (() => {
         if (t > 0.3 && !sequence.done.stamp) { sequence.done.stamp = true; Sound.stamp(); }
         if (t > 0.75 && !sequence.done.snap) snapPass();
         if (t > 1.05 && !sequence.done.fly) { sequence.done.fly = true; flyToPile(sequence.shot); }
-        if (t > CONFIG.nextDelay) { Rules.next(state); newRound(); }
+        if (t > CONFIG.nextDelay) {
+          if (!friends) { Rules.next(state); newRound(); } else sequence = null;
+        }
       } else if (t > CONFIG.overDelay) {
         sequence = null;
-        gallery();
+        if (!friends) gallery();
       }
     }
     remark();
@@ -1724,7 +1738,8 @@ if (typeof document !== 'undefined') (() => {
       const t = Math.ceil(state.timeLeft);
       put('time', t >= 60 ? Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') : String(t), v => { $('time').textContent = v; });
       put('low', t <= CONFIG.lowTime, v => $('clock').classList.toggle('low', v));
-      put('score', state.score + ' points', v => { $('score').textContent = v; });
+      const score = friends ? (friends.game.stars[friends.seat] || 0) + ' ★' : state.score + ' points';
+      put('score', score, v => { $('score').textContent = v; });
     }
     const n = Math.round(needle * 1000) / 1000;
     put('needle', n, v => {
@@ -1763,6 +1778,7 @@ if (typeof document !== 'undefined') (() => {
     const tools = !!selected && !drag && state.phase === 'playing' && !screen;
     $('tools').hidden = !tools;
     const hint = !screen && !tools && !L.col && state.phase === 'playing' && !drag;
+    if (friends) chromeFriends();
     $('hint').hidden = !hint;
     if (hint) {
       const touch = document.body.dataset.touch;
@@ -1915,7 +1931,7 @@ if (typeof document !== 'undefined') (() => {
     pg.fillText(over ? 'Time!' : 'DUCK', 0, over ? 0 : -size * 0.12);
     if (!over) {
       pg.font = '900 ' + size * 0.36 + 'px "Courier New", monospace';
-      pg.fillText(Math.round(sequence.certainty * 100) + '%  +' + sequence.points, 0, size * 0.5);
+      pg.fillText(Math.round(sequence.certainty * 100) + (friends ? '% duck' : '%  +' + sequence.points), 0, size * 0.5);
     }
     pg.restore();
   }
@@ -1935,6 +1951,177 @@ if (typeof document !== 'undefined') (() => {
     requestAnimationFrame(frame);
   }
 
+  // ===== SHELL: playing with friends (SPEC.md §8) =====
+  let dealt = '', carded = '', ticker = 0, behind = null;
+  // The Quackometer's only remarks about friends: who has a duck. Nothing about how anybody is getting on.
+  const FRIEND_SAYS = {
+    first: ['{name}’s duck is in first. {time} for yours!', '{name} was first! Yours still counts: {time}.'],
+    also: ['{name} has a duck too.', 'Another duck in: {name}’s.'],
+    last: ['{name} has a duck in. Take your time with yours.'],
+    quack: '{name} quacked!',
+  };
+  const names = list => list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k]);
+  function tell(text) {
+    speak('friend', [text], true);
+    say.at = now + 2;
+    say.pending = null;
+    $('live2').textContent = text;
+  }
+
+  async function playFriends() {
+    if (friends) return;
+    Sound.wake();
+    const f = Together.create(window.Shed, () => performance.now(), Rules, Scraps.rng, Math.random);
+    f.onOver = () => soloAgain();
+    const room = await window.Shed.multiplayer.open(f.handlers);
+    if (!room) return;
+    friends = f;
+    state = Rules.create('clock');
+    state.phase = 'waiting';
+    shots = [];
+    marks = [];
+    paused = false;
+    sequence = null;
+    dealt = carded = '';
+    pointers.clear();
+    $('pile').textContent = '';
+    $('clock').hidden = false;
+    document.body.classList.add('together');
+    f.attach(room);
+    hudButtons();
+    show(null);
+    layoutAll();
+    deal(1);
+    for (const it of items) it.wait = 1e9; // nothing on the table until the round is dealt
+    speak('empty', ['Waiting for the first scraps.'], true);
+    ticker = setInterval(() => f.update(), 200);
+    f.update();
+  }
+  function soloAgain() {
+    if (!friends) return;
+    clearInterval(ticker);
+    friends = null;
+    document.body.classList.remove('together');
+    $('bQuack').hidden = $('waiting').hidden = true;
+    hudButtons();
+    quit();
+    layoutAll();
+  }
+  function askLeave() { if (screen !== 'leave') { behind = screen; show('leave'); } }
+  function stay() { show(behind === 'card' ? 'card' : null); }
+
+  // A new round from the record: the same seed deals everybody the same pile and the same order.
+  function dealFriends() {
+    const g = friends.game;
+    state.round = g.round;
+    state.phase = 'playing';
+    state.hold = 0;
+    state.armed = true;
+    state.timeLeft = friends.secondsLeft();
+    sequence = null;
+    pointers.clear();
+    dealSeed = (g.seed % 2147483646) + 1;
+    if (screen !== 'leave') show(null);
+    table_(g.types.slice());
+    if (friends.done(friends.seat)) { state.phase = 'passed'; for (const it of items) it.wait = 1e9; }
+  }
+
+  function friendsNews() {
+    const g = friends.game;
+    for (const ev of friends.events.splice(0)) {
+      if (ev.t === 'duck' && ev.seat !== friends.seat && g.phase === Together.MAKING) {
+        const name = friends.nameOf(ev.seat);
+        const list = friends.done(friends.seat) ? FRIEND_SAYS.also : ev.first ? FRIEND_SAYS.first : FRIEND_SAYS.last;
+        tell(fill(list[(g.round + ev.seat) % list.length], { name, time: Math.min(Together.RULES.finish, friends.left()) + ' seconds' }));
+        if (ev.first) Sound.hum(true);
+      } else if (ev.t === 'quack') {
+        if (ev.seat !== friends.seat) tell(fill(FRIEND_SAYS.quack, { name: friends.nameOf(ev.seat) }));
+        Sound.quack();
+      }
+    }
+  }
+
+  // Everything on screen that is about friends, from the record.
+  function chromeFriends() {
+    const g = friends.game;
+    friendsNews();
+    const key = g.match + ':' + g.round;
+    if (g.phase === Together.MAKING && dealt !== key) { dealt = key; dealFriends(); }
+    // Once our duck is in, the clock still shows what the others have.
+    if (g.phase === Together.MAKING && state.phase === 'passed') state.timeLeft = friends.secondsLeft();
+    const playing = g.phase === Together.MAKING;
+    const mine = friends.done(friends.seat);
+    const seats = Together.seatsIn(g);
+    const rows = (g.seats ? seats : []).map(i => (friends.done(i) ? '✓ ' : '') + (i === friends.seat ? 'You' : friends.nameOf(i)) + ' ' + g.stars[i] + ' ★');
+    put('mates', rows.join('|'), () => {
+      $('mates').textContent = '';
+      for (const text of rows) { const e = document.createElement('span'); e.textContent = text; $('mates').appendChild(e); }
+    });
+    const wait = playing && mine;
+    const others = friends.making().filter(i => i !== friends.seat).map(i => friends.nameOf(i));
+    $('waiting').hidden = !wait || !!screen;
+    $('bQuack').hidden = !wait || !!screen || friends.hasQuacked();
+    if (wait) put('waiting', 'Your duck is in! ' + (others.length ? 'Still making: ' + names(others) + '.' : ''), v => { $('waitingText').textContent = v; });
+    if (playing && !mine && state.phase === 'over' && !sequence) put('bell', key, () => tell('Time! Let’s see how everybody did.'));
+
+    if (g.phase !== Together.CARD && g.phase !== Together.OVER) {
+      if (screen === 'card') show(null);
+      return;
+    }
+    if (screen !== 'leave') {
+      const shown = key + ':' + g.phase + ':' + g.done + ':' + seats.length;
+      if (screen !== 'card' || carded !== shown) { carded = shown; drawCard(); }
+    }
+    const next = friends.nextIn();
+    put('next', next === null ? '' : next ? 'Next round in ' + next : 'Next round…', v => { $('cardNext').textContent = v; });
+  }
+
+  function drawCard() {
+    const g = friends.game, seats = Together.seatsIn(g), over = g.phase === Together.OVER;
+    for (const id of [...pointers.keys()]) pointerUp({ pointerId: id, type: 'pointercancel' });
+    selected = null;
+    if (sequence && sequence.kind === 'pass' && !sequence.done.snap) snapPass();
+    sequence = null;
+    state.phase = 'over';
+    const won = Together.winners(g), you = won.includes(friends.seat);
+    const who = names(won.map(i => i === friends.seat ? 'you' : friends.nameOf(i)));
+    const title = !over ? 'Round ' + g.round + ' done'
+      : seats.length < 2 ? 'Everyone else has gone' : won.length > 1 ? 'A tie: ' + who + '!' : you ? 'You win!' : who + ' wins!';
+    $('hCard').textContent = title;
+    $('cardLine').textContent = over && seats.length < 2 ? 'Make a new game to play with friends again.'
+      : g.first === Together.NOBODY ? 'No ducks this time. The Quackometer blames the scraps.'
+      : 'First duck: ' + (g.first === friends.seat ? 'you!' : friends.nameOf(g.first) + '.');
+    $('cardRows').textContent = '';
+    for (const i of seats) {
+      const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
+      a.textContent = (i === friends.seat ? 'You' : friends.nameOf(i)) + (friends.done(i) ? ' · made a duck' : '');
+      b.textContent = g.stars[i] + ' ★';
+      li.append(a, b);
+      $('cardRows').appendChild(li);
+    }
+    const picture = $('cardDuck');
+    picture.hidden = !friends.done(friends.seat) || !shots.length || shots[shots.length - 1].round !== g.round;
+    if (!picture.hidden) picture.getContext('2d').drawImage(shots[shots.length - 1].canvas, 0, 0, 200, 200);
+    $('bMatch').hidden = !over || seats.length < 2;
+    $('cardNext').hidden = over;
+    $('live2').textContent = title + '. ' + $('cardLine').textContent;
+    show('card');
+  }
+
+  $('bFriends').addEventListener('click', playFriends);
+  $('bQuack').addEventListener('click', () => { if (friends) friends.quack(); });
+  $('bMatch').addEventListener('click', () => { if (friends) friends.again(); });
+  $('bLeave').addEventListener('click', askLeave);
+  $('bCardLeave').addEventListener('click', askLeave);
+  $('bStay').addEventListener('click', stay);
+  $('bGo').addEventListener('click', () => { if (friends) friends.leave(); });
+  addEventListener('load', async () => {
+    if (!await window.Shed?.multiplayer?.available()) return;
+    $('bFriends').hidden = false;
+    if (location.hash.startsWith('#room=')) playFriends();
+  });
+
   // For automated play-throughs: a look at the table, and a way to hurry the clock along.
   window.duckface = {
     peek: () => ({
@@ -1945,6 +2132,16 @@ if (typeof document !== 'undefined') (() => {
       items: items.map(it => ({ id: it.scrap.id, scrap: it.scrap, role: it.scrap.role, on: it.on, x: it.x, y: it.y, px: it.px, py: it.py, ds: it.ds, angle: it.angle, flipped: it.flipped })),
     }),
     hasten: s => { if (state) state.timeLeft = Math.min(state.timeLeft, s); },
+    // Lays scraps on the mat where a test says, bottom first.
+    arrange: list => {
+      for (const p of list) {
+        const it = items.find(i => i.scrap.id === p.scrap.id);
+        Object.assign(it, { on: true, x: p.x, y: p.y, angle: p.angle, turnTo: p.angle, flipped: p.flipped, wait: 0 });
+        raise(it);
+      }
+      dirty = true;
+    },
+    together: () => friends && { game: friends.game, left: friends.left(), seat: friends.seat, host: friends.room && friends.room.isHost },
   };
 
   layoutAll();

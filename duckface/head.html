@@ -92,6 +92,21 @@
   .shot p { margin-top: 5px; font-size: 14px; }
   .shot button { margin-top: 8px; }
   .shot.near { background: #f1ead8; border-style: dashed; }
+  /* With friends: the shared script's line sits at the top centre, so everything starts below it. */
+  body.together #app { top: calc(env(safe-area-inset-top) + 40px); }
+  body.together .screen { padding-top: max(52px, env(safe-area-inset-top)); }
+  body.together #meta b { display: block; }
+  #mates { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-left: auto; font-size: 14px; font-weight: 700; }
+  #mates span { background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; padding: 0 7px; line-height: 18px; white-space: nowrap; }
+  #hud.col #mates { flex-basis: 100%; margin-left: 0; flex-direction: column; align-items: flex-start; }
+  @media (max-aspect-ratio: 28/25) { #mates { flex-basis: 100%; margin-left: 0; flex-wrap: nowrap; justify-content: center; overflow: hidden; } }
+  @media (max-aspect-ratio: 28/25) and (max-width: 520px) { #mates { font-size: 12px; gap: 4px; } #mates span { padding: 0 3px; overflow: hidden; text-overflow: ellipsis; min-width: 0; } }
+  #waiting { position: absolute; display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  #waitingText { background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; padding: 4px 10px; font-weight: 700; font-size: 15px; text-align: center; }
+  #cardRows { list-style: none; margin-top: 10px; text-align: left; }
+  #cardRows li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 2px dashed rgba(43,23,16,.35); padding: 4px 0; }
+  #cardDuck { display: block; margin: 10px auto 0; width: 150px; height: 150px; border: 2px solid var(--ink); }
+  @media (max-height: 460px) { #cardDuck { float: right; width: 100px; height: 100px; margin: 0 0 0 10px; } }
   @media (max-height: 460px) {
     .sheet { padding: 12px 18px 14px; max-width: 640px; }
     .sheet::before { display: none; }
@@ -115,6 +130,7 @@
 <canvas id="play" tabindex="0" role="application" aria-label="Craft table. Tab chooses a scrap, arrow keys move it, Q and E turn it, F flips it, square brackets change the order, Delete puts it away."></canvas>
 <div id="app">
   <div id="hud" class="box" hidden>
+    <button id="bLeave" aria-label="Leave the game" hidden><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4M9 12h9"/></svg></button>
     <button id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
     <div id="clock"><span id="time">90</span><span id="meta"><b id="round">Round 1</b><span id="score">0 points</span></span></div>
     <button id="bNew">New scraps</button>
@@ -122,6 +138,7 @@
     <button id="bDone">Gallery</button>
     <button id="bMute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="waves" d="M16 9q2.5 3 0 6M19 6.5q4.500 5.500 0 11"/></svg></button>
     <div id="pile" aria-hidden="true"></div>
+    <div id="mates" aria-label="Friends" hidden></div>
   </div>
   <div id="quack" class="box" hidden>
     <svg id="dial" viewBox="0 0 240 150" aria-hidden="true"></svg>
@@ -138,6 +155,7 @@
     <button id="tDown" aria-label="Send back"><svg viewBox="0 0 24 24"><path d="M4 4h11v11H4z"/><path d="M19 9h1v11H9v-1" /><path d="M12 18h6v-6" stroke-width="1.5"/></svg></button>
   </div>
   <div id="hint" class="box" hidden></div>
+  <div id="waiting" class="box" hidden><span id="waitingText"></span><button id="bQuack">Quack!</button></div>
 </div>
 <div id="flash"></div>
 
@@ -154,7 +172,7 @@
       <li>Double-click or double-tap to flip.</li>
       <li>Hold the needle on DUCK for one second.</li>
     </ul>
-    <div class="row-b"><button id="bPlay" class="main">Play</button><button id="bJust">Just Ducks (no clock)</button></div>
+    <div class="row-b"><button id="bPlay" class="main">Play</button><button id="bJust">Just Ducks (no clock)</button><button id="bFriends" hidden>Play with friends</button></div>
     <p id="bestLine" hidden></p>
   </div>
 </div>
@@ -171,6 +189,23 @@
     <p id="galLine"></p>
     <div class="row-b"><button id="bAgain" class="main">Play again</button><button id="bJust2">Just Ducks</button></div>
     <div id="shots"></div>
+  </div>
+</div>
+<div id="card" class="screen" role="dialog" aria-modal="true" aria-labelledby="hCard" hidden>
+  <div class="sheet">
+    <h2 id="hCard"></h2>
+    <p id="cardLine"></p>
+    <canvas id="cardDuck" width="200" height="200" role="img" aria-label="Your duck"></canvas>
+    <ul id="cardRows"></ul>
+    <p id="cardNext"></p>
+    <div class="row-b"><button id="bMatch" class="main">Play again</button><button id="bCardLeave">Leave</button></div>
+  </div>
+</div>
+<div id="leave" class="screen" role="dialog" aria-modal="true" aria-labelledby="hLeave" hidden>
+  <div class="sheet">
+    <h2 id="hLeave">Leave the game?</h2>
+    <p>Your friends will play on without you.</p>
+    <div class="row-b"><button id="bStay" class="main">Stay</button><button id="bGo">Yes, leave the game</button></div>
   </div>
 </div>
 <div class="sr" aria-live="polite" id="live"></div>

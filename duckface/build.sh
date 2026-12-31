@@ -9,7 +9,7 @@ out=${OUT:-index.html}
   sed -e '/<!--SHED-->/{' -e 's/<!--SHED-->//' -e 'r shed.svg' -e '}' head.html
   printf '"use strict";\n'
   sed -n '1,/^\/\/ END CONFIG/p' game.js
-  cat "$src/scraps.js" "$src/judge.js"
+  cat "$src/scraps.js" "$src/judge.js" together.js
   sed '1,/^\/\/ END CONFIG/d' game.js
   printf '</script>\n</body>\n</html>\n'
 } > "$out"
