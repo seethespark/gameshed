@@ -17,6 +17,7 @@ import (
 	"gameshed/internal/passkey"
 	"gameshed/internal/rbac"
 	"gameshed/internal/settings"
+	"gameshed/internal/tidy"
 )
 
 var (
@@ -416,12 +417,14 @@ func (p *Pages) audit(v *visit) error {
 		next = changes[len(changes)-1].ID.String()
 	}
 	var runs []runView
+	overdue := false
 	show := p.Runs != nil && before.IsZero() // on the newest page only
 	if show {
 		found, err := p.Runs.Recent(v.r.Context(), runsShown)
 		if err != nil {
 			return err
 		}
+		overdue = tidy.Overdue(found, p.Feedback.Now())
 		for _, r := range found {
 			x := runView{At: r.Started, Stopped: r.Finished == nil}
 			for _, name := range slices.Sorted(maps.Keys(r.Counts)) {
@@ -440,7 +443,8 @@ func (p *Pages) audit(v *visit) error {
 		Next    string
 		Runs    []runView
 		Show    bool
-	}{out, all, next, runs, show}})
+		Overdue bool
+	}{out, all, next, runs, show, overdue}})
 }
 
 type runView struct {

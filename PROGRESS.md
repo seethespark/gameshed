@@ -141,3 +141,5 @@ don't open to the public until GS4 is accepted.**
   to Hard. The test prints both without failing; GS47 returns to them. Some place names are from general knowledge, not checked against a source.
 - **2026-12-31** Vercel refused every build with GS22 in it: `multiplayer/` in `.vercelignore` also left out `internal/multiplayer`. The live site kept its
   last good build. `make test` now builds the server from only what Vercel is sent, and nothing is merged or deployed while Vercel's own build is failing.
+- **2026-12-31** GS41: the nightly timer asks the site over the web, where the backlog had recommended running `gameshed-admin` on the server. That would have
+  put the live database's password on a machine facing the internet; this puts a secret there that can only start a run.

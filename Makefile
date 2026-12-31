@@ -16,6 +16,7 @@ test: ## Go tests, the multiplayer service's, then the game tests
 test-multiplayer: ## the multiplayer service, its own Go module
 	cd multiplayer && go test -race ./...
 	multiplayer/deploy/update_test.sh
+	multiplayer/deploy/daily_test.sh
 	cd multiplayer && go test -run Allocates ./server # allocations can't be counted under the race detector
 
 multiplayer: ## run the multiplayer service on localhost:8090, with a throwaway key in multiplayer/data
@@ -82,6 +83,7 @@ production preview:
 	@test -f .env.$@ || { echo "Put the $@ database's DATABASE_URL in .env.$@ first."; exit 1; }
 	@chmod 600 .env.$@
 	@test -z "$$(tail -c1 .env.$@)" || echo >> .env.$@
+	@sed -i.old -E "/^(APP_ENV|ENCRYPTION_KEY)=(\"\"|'')?[[:space:]]*$$/d" .env.$@ && rm -f .env.$@.old # an empty one would hide the one added below
 	@grep -q '^APP_ENV=' .env.$@ || echo 'APP_ENV=$@' >> .env.$@
 	@grep -q '^ENCRYPTION_KEY=.' .env.$@ || { echo "ENCRYPTION_KEY=$$(openssl rand -base64 32)" >> .env.$@; \
 		echo "Made a key in .env.$@. Keep a copy somewhere safe: without it, stored settings can't be read."; }
