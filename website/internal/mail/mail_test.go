@@ -50,7 +50,7 @@ func TestSend(t *testing.T) {
 	if err := s.Send(context.Background(), account.MailReset, "sam@example.com", ids.New(), "/reset?link=abc"); err != nil {
 		t.Fatal(err)
 	}
-	if token != "tok" || got["To"] != "sam@example.com" || got["From"] != "shed@gameshed.fun" || !strings.Contains(got["TextBody"].(string), "https://gameshed.fun/reset?link=abc") {
+	if token != "tok" || got["To"] != "sam@example.com" || got["From"] != "gameshed@seethespark.com" || !strings.Contains(got["TextBody"].(string), "https://gameshed.fun/reset?link=abc") {
 		t.Errorf("sent %v with token %q", got, token)
 	}
 	if got["TrackOpens"] != false || got["TrackLinks"] != "None" || got["HtmlBody"] != nil {
