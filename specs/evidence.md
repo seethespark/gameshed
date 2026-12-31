@@ -1,6 +1,6 @@
 # Keeping evidence, and keeping somebody out (GS44)
 
-**Status:** for Nick's decision with its pull request. Like the admin area, the pages don't exist while `collect_data` is
+Like the admin area, the pages don't exist while `collect_data` is
 off. The daily job still deletes a copy when its year ends.
 
 ## Keeping evidence
@@ -41,7 +41,7 @@ The daily job deletes it for good when it ends, whatever the settings say.
 - We hold no IP address or location with these records, so there is none in the copy. Family links are not copied. A
   child's games are not kept against their account, so there are no visits for a child.
 
-The lead agent or Nick should check these against the regulation's own text.
+Nick should check these against the regulation's own text.
 
 ## Keeping somebody out
 
