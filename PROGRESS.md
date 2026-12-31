@@ -155,3 +155,5 @@ don't open to the public until GS4 is accepted.**
   its use. The year runs from the copy, not from the report as the law has it, so the page says to extend. Nobody can list who is kept out.
 - **2026-12-31** GS46 (PR 55): the website moved into `website/`, its games into `website/games/`, by an agent. 536 addresses answered the same before and after, but
   for five of the games' test files, whose paths changed. A branch made before this must have main merged into it before Vercel can build it.
+- **2026-12-31** Vercel builds only `main`, which is preview, and `vercel`, which is live. The free plan's daily limit held up a deployment after a day of building every
+  push to every branch. Branches lose their own previews, and a pull request no longer shows Vercel's result: `scripts/vercel-build.sh` stands in for it.
