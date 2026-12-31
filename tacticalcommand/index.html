@@ -4046,12 +4046,13 @@ const WarMap = (() => {
     .map((n) => n.id);
 
   function planSelect(id) {
-    if (busy) return; // a redraw now would give away a fight that is still being shown
     if (selected && id && state.territories[selected].owner === friends.nation && foesOf(selected).includes(id)) target = id;
     else {
       selected = id;
       target = null;
     }
+    // Drawing now would give away a fight still being shown: the choice appears when it is over.
+    if (busy) return;
     render();
     if (narrow.matches && id && $('actions').firstChild) $('actions').scrollIntoView({ block: 'nearest' });
   }

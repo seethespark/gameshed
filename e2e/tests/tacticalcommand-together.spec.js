@@ -206,6 +206,7 @@ test.describe('Tactical Command with friends', () => {
     const other = first === sam ? bo : sam;
     await first.locator(`#map [data-id="${first === sam ? 'london' : 'berlin'}"]`).click();
     await first.getByRole('button', { name: /^Deploy 1/ }).click();
+    for (const page of [sam, bo]) await expect(page.locator('#log')).toContainText('deploys 1', { timeout: 20_000 });
     await agree([sam, bo]);
     await shoot(first, '3-my-turn', true);
 
