@@ -1,0 +1,11 @@
+[Unit]
+Description=Delete Game Shed records whose time is up, each night
+
+[Timer]
+OnCalendar=*-*-* 03:20:00
+RandomizedDelaySec=20min
+# If the server was off, as soon as it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
