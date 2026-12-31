@@ -2,18 +2,19 @@
 # The website is its own Go module in website/, and the multiplayer service another in multiplayer/.
 
 GITLEAKS ?= gitleaks
+GAME_TESTS := test-heliumhigh test-tacticalcommand test-duckface test-shedgolf test-mothtoaflame test-together
 
-.PHONY: production preview multiplayer-server github-secrets multiplayer test-multiplayer dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
+.PHONY: production preview multiplayer-server github-secrets multiplayer test-multiplayer test-go $(GAME_TESTS) test-heliumhigh-alone test-heliumhigh-together dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
 
 dev: ## run the server on http://localhost:8080
 	go -C website run .
 
-test: ## Go tests, the multiplayer service's, then the game tests
+test: test-go test-multiplayer test-games ## everything but the browsers. `make -j4 test` is much faster
+
+test-go: ## the website's Go tests, and that it builds as Vercel and GitHub will
 	go -C website test ./...
 	scripts/vercel-build.sh
 	scripts/deploy_test.sh
-	$(MAKE) test-multiplayer
-	$(MAKE) test-games
 
 test-multiplayer: ## the multiplayer service, its own Go module
 	cd multiplayer && go test -race ./...
@@ -24,28 +25,47 @@ test-multiplayer: ## the multiplayer service, its own Go module
 multiplayer: ## run the multiplayer service on localhost:8090, with a throwaway key in multiplayer/data
 	cd multiplayer && go run ./cmd/multiplayer -dev
 
-test-games: ## each game's own proof that it still plays as its SPEC.md says
+# Each game's own proof that it still plays as its SPEC.md says. They don't depend on each other, so -j runs them side by side.
+
+test-games: $(GAME_TESTS) ## every game, and the library they share for playing together
+
+test-heliumhigh: test-heliumhigh-alone test-heliumhigh-together
+
+test-heliumhigh-alone:
+	node website/games/heliumhigh/test/flybot.js --quick
+	node website/games/heliumhigh/test/golden.js
+
+test-heliumhigh-together:
+	node website/games/heliumhigh/test/duelbot.js --quick
+	node website/games/heliumhigh/test/netbot.js --quick
+
+test-tacticalcommand:
+	node website/games/tacticalcommand/test/run.js --quick
+	node --test website/games/tacticalcommand/test/together.test.js
+
+test-duckface:
+	node website/games/duckface/test/golden.js
+	node website/games/duckface/test/run.js
+	node --test website/games/duckface/test/together.test.js
+
+test-shedgolf:
+	node website/games/shedgolf/test/golfbot.js --quick
+	node website/games/shedgolf/test/golden.js
+	node --test website/games/shedgolf/test/together.test.js
+
+test-mothtoaflame:
 	node website/games/mothtoaflame/test/solver.js --quick
 	node website/games/mothtoaflame/test/golden.js
 	node website/games/mothtoaflame/test/duet.js --quick
 	node --test website/games/mothtoaflame/test/together.test.js
-	node website/games/shedgolf/test/golfbot.js --quick
-	node website/games/shedgolf/test/golden.js
-	node --test website/games/shedgolf/test/together.test.js
-	node website/games/duckface/test/golden.js
-	node website/games/duckface/test/run.js
-	node --test website/games/duckface/test/together.test.js
-	node website/games/heliumhigh/test/flybot.js --quick
-	node website/games/heliumhigh/test/golden.js
-	node website/games/heliumhigh/test/duelbot.js --quick
-	node website/games/heliumhigh/test/netbot.js --quick
-	node website/games/tacticalcommand/test/run.js --quick
-	node --test website/games/tacticalcommand/test/together.test.js
-	node --test website/internal/multiplayer/test/*.test.js
 
-test-e2e: ## Playwright: from the shed into every game, desktop and phone
+test-together:
+	node --test website/internal/multiplayer/test/*.test.js
+	node --test website/e2e/share.test.js
+
+test-e2e: ## Playwright: from the shed into every game, desktop and phone. SHARE=3/8 runs a part of it
 	test -d website/e2e/node_modules || npm --prefix website/e2e ci
-	cd website/e2e && npx playwright test
+	cd website/e2e && $(if $(SHARE),node share.js $(SHARE),npx playwright test)
 
 lint: ## go vet, gofmt and gitleaks
 	go -C website vet ./...
