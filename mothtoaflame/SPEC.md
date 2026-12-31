@@ -67,7 +67,7 @@ Two, each on their own screen, on the same side. `specs/multiplayer-library.md` 
 
 **The fun is that neither of you can do it alone.** Flit crosses the house from your light to your friend's and back, and you work out whose turn comes next without a word of chat.
 
-- **Half the lights each.** Ten houses of their own, made for two. Each lamp, candle and door has one owner. The first player's carry a **▲** and the second's a **●**; yours also have a solid ring, and the badge by the title says which you are. Shapes, never colours alone. You can only work your own.
+- **Half the lights each,** as near as the number allows. Ten houses of their own, made for two. Each lamp, candle and door has one owner. The first player's carry a **▲** and the second's a **●**; yours also have a solid ring, and the badge by the title says which you are. Shapes, never colours alone. You can only work your own.
 - **Point.** Touch a friend's thing and it rings on their screen: "that one". There are no words to type.
 - **Flit waits** until somebody switches something, so there is time to look and plan. After that the house is live.
 - **If one is slow,** nothing is lost but the try. Flit drifts down and rests where no light reaches. Left by a lamp, it singes and the room starts again by itself, resting. Nobody is told whose lamp it was.
