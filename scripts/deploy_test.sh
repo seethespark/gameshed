@@ -17,7 +17,8 @@ cat >"$T/bin/gh" <<EOF
 #!/bin/bash
 echo "gh \$*" >>"$T/commands"
 case "\$1 \$2" in
-"secret set") v=\$(cat); [ "\$4" = --env ] && printf %s "\$v" >"$T/hub/\$5.\$3" ;; # like gh, drops the last newline
+"secret set") [ -p /dev/stdin ] || { echo "bad file descriptor"; exit 1; } # as gh from a snap does with a file in ~/.ssh
+	v=\$(cat); [ "\$4" = --env ] && printf %s "\$v" >"$T/hub/\$5.\$3" ;; # like gh, drops the last newline
 "api -X") case "\$*" in *"--input -") cat >/dev/null ;; esac; case "\$3 \$4" in "POST "*) echo "\${6#name=}" >"$T/hub/\$(echo "\$4" | cut -d/ -f5).branches" ;; esac ;;
 "api repos"*) cat "$T/hub/\$(echo "\$2" | cut -d/ -f5).branches" 2>/dev/null || true ;;
 esac
