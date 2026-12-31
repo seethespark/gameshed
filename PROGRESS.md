@@ -105,6 +105,10 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS15 and GS37 (PR 35) built by an agent, reviewed and merged with their tables. None of the three is in the shadow log,
   which would keep comments past their two years. A concern keeps the names it was about after an account is deleted, until two years
   after it is dealt with.
+- **2026-12-30** GS22 (PR 37) built by an agent, reviewed and merged. Somebody joining isn't told whose game it is until they have asked, as
+  the server tells a stranger nothing. Reconnections that succeed aren't counted anywhere yet, so half its success signal waits for GS17.
+- **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
+  Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
 - **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
   Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.
 - **2026-12-30** GS45: the preview has its own database roles (`gameshed_app_preview`), because PostgreSQL's roles belong to the whole server.
@@ -123,6 +127,8 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-30** GS25 part 2 (PR 43) built by an agent, reviewed and merged. The maker's own controls wait up to a tenth of a second, so that making the
   game is no advantage: bots flying as guest win 46% at 80 ms each way. The quick check allows 35 to 65%, as 90 rounds vary that much; the full one 42 to 58%.
   Results can't be trusted from an edited page, and nothing is kept or ranked, so that is accepted.
+- **2026-12-30** GS24 (PR 42) built by an agent, reviewed and merged. Everybody putts at once, where `spec.md` §10 had said turns: nobody waits. Balls pass
+  through each other. Each browser works out only its own ball and sends where it stopped, as browsers' arithmetic can differ in the last digit.
   the server tells a stranger nothing. Reconnections that succeed aren't counted anywhere yet, so half its success signal waits for GS17.
 - **2026-12-30** GS28 and GS29 (PR 36) built by an agent, reviewed and merged. Medium is balanced; at Hard, Babylon and Luba run ahead and
   Kongo is very hard to win with. The history is stylised: Egypt, Babylon and Persia were not all free rivals when the canal was dug.

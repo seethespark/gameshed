@@ -23,6 +23,8 @@ multiplayer: ## run the multiplayer service on localhost:8090, with a throwaway 
 test-games: ## each game's own proof that it still plays as its SPEC.md says
 	node mothtoaflame/test/solver.js --quick
 	node shedgolf/test/golfbot.js --quick
+	node shedgolf/test/golden.js
+	node --test shedgolf/test/together.test.js
 	node duckface/test/run.js
 	node heliumhigh/test/flybot.js --quick
 	node heliumhigh/test/golden.js
