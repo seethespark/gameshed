@@ -42,7 +42,7 @@ Built to `specs/families.md`. **To check:** hand a child's login to another addr
 ### GS9 Roles, passkeys and the admin area
 **Status:** built · **Size:** L · **Plan:** stage 2 · **For:** person
 
-Built to `specs/admin.md`. **To check:** on your own machine, join, run `go run ./cmd/gameshed-admin make-admin`, add a passkey on a real device, and look round `/admin`.
+Built to `specs/admin.md`. **To check:** on your own machine, join, run `go -C website run ./cmd/gameshed-admin make-admin`, add a passkey on a real device, and look round `/admin`.
 
 ### GS10 Tiers and gates
 **Status:** built · **Size:** M · **Plan:** stage 3 · **For:** person
@@ -91,9 +91,10 @@ collecting on, make a token at `/admin/insights`, try the example in `docs/insig
 `make preview`, its own database roles, and `make multiplayer-server`, after which the server updates itself from `main` and `vercel`. **To check:** run them, then see `https://play-preview.gameshed.fun/healthz` say ok.
 
 ### GS46 Tidy the top of the repository
-**Status:** todo · **Size:** M · **Plan:** stage 5 · **Waiting:** GS16, GS23, GS25, GS30 · **For:** agent.claude.sonnet
+**Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Asked for by Nick, 30 December: the website's files clutter the top folder, so move them into `website/`: the games, `home.html`, the server's `main.go`, `cmd/`, `internal/` and `e2e/`, beside `multiplayer/`. `README.md`, the standard's own files, `docs/`, `specs/` and the `Makefile` stay at the top. Addresses on the site don't change. Vercel's root folder, CI, the Makefile and every link in the documents do. Waits for the branches in progress, as it moves the files they change.
+The website is in `website/` and its games in `website/games/`. Every `make` command is still run from the top, where the `.env` files stay. Vercel's Root Directory
+setting must be `website`. **To check:** `git pull`, then `make dev`.
 
 ### GS47 Tune South East Asia once people have played it
 **Status:** todo · **Size:** S · **Plan:** stage 6 · **Waiting:** people playing GS31 · **For:** agent.claude.sonnet
@@ -148,7 +149,7 @@ The service, in `multiplayer/`, built to its `SPEC.md`. **To check:** with GS23,
 ### GS20 Multiplayer: tickets and room records
 **Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Built to `multiplayer/SPEC.md` §3, in `internal/rooms`. Nothing uses it until GS22, and `feature.multiplayer` starts closed. **To check:** with GS23, make a game as a child whose parent hasn't agreed, and ask to join as somebody outside the family.
+Built to `multiplayer/SPEC.md` §3, in `website/internal/rooms`. Nothing uses it until GS22, and `feature.multiplayer` starts closed. **To check:** with GS23, make a game as a child whose parent hasn't agreed, and ask to join as somebody outside the family.
 
 ### GS21 Multiplayer: saving, restarts and limits
 **Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
@@ -163,25 +164,25 @@ Built to `specs/multiplayer-library.md`: the lobby, tickets, reconnecting and pa
 ### GS23 Tactical Command together
 **Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Built to `tacticalcommand/SPEC.md` §16, for two up to the number of powers. **To check:** play a war with a friend on two phones, turning one off and on. Is waiting
+Built to `website/games/tacticalcommand/SPEC.md` §16, for two up to the number of powers. **To check:** play a war with a friend on two phones, turning one off and on. Is waiting
 bearable? Can you follow the computer's turns? Does it feel fair when the computer covers a friend's turn?
 
 ### GS24 Shed Golf together
 **Status:** built · **Size:** M · **Plan:** stage 5 · **For:** person
 
-Built to `shedgolf/SPEC.md` §8, for two to four friends. **To check:** press **Play with friends** on two or more phones. Is everybody putting at once better
+Built to `website/games/shedgolf/SPEC.md` §8, for two to four friends. **To check:** press **Play with friends** on two or more phones. Is everybody putting at once better
 than turns? Are 75 seconds after the first ball is in enough for a child? Can you read the name tags?
 
 ### GS25 Helium High together
 **Status:** built · **Size:** L · **Plan:** stage 5 · **For:** person
 
-Built to `heliumhigh/SPEC.md` §11: flyers, today's sky, and two friends in one sky. **To check:** with a friend on two phones, press **Play with a friend**.
+Built to `website/games/heliumhigh/SPEC.md` §11: flyers, today's sky, and two friends in one sky. **To check:** with a friend on two phones, press **Play with a friend**.
 Is it fun? Does a bump feel fair? Can you always tell which one is you? Does whoever made the game feel their flyer answer late?
 
 ### GS26 Duck Face and Moth to a Flame together
 **Status:** built · **Size:** L · **Plan:** stage 5 · **For:** person
 
-Built to `duckface/SPEC.md` §8, a race for two to four, and `mothtoaflame/SPEC.md` §8, ten houses for two. **To check:** play each on two phones. Is a race you can't see
+Built to `website/games/duckface/SPEC.md` §8, a race for two to four, and `website/games/mothtoaflame/SPEC.md` §8, ten houses for two. **To check:** play each on two phones. Is a race you can't see
 fun, and are 20 seconds enough after the first duck? Are Moth's houses 4 to 7 and 9 too fiddly? Read item 6 in `docs/online-safety/measures.md`.
 
 ### GS27 Tactical Command: saved games and difficulty
@@ -202,12 +203,12 @@ As GS28. **To check:** play a war in Central Africa. Do the rivers change what y
 ### GS30 Tactical Command: Americas
 **Status:** built · **Size:** L · **Plan:** stage 6 · **For:** person
 
-Built to `tacticalcommand/SPEC.md`: Mexica, Maya and Inca, and a harbour on both oceans. **To check:** play one war at Medium. Is it worth fighting for the second ocean?
+Built to `website/games/tacticalcommand/SPEC.md`: Mexica, Maya and Inca, and a harbour on both oceans. **To check:** play one war at Medium. Is it worth fighting for the second ocean?
 
 ### GS31 Tactical Command: SE Asia
 **Status:** built · **Size:** L · **Plan:** stage 6 · **For:** person
 
-Built to `tacticalcommand/SPEC.md`: five powers, a monsoon that turns each round, and three capitals to win. **To check:** play one war at Easy. Is the wind
+Built to `website/games/tacticalcommand/SPEC.md`: five powers, a monsoon that turns each round, and three capitals to win. **To check:** play one war at Easy. Is the wind
 clear, and can you win? A simple test player seldom does (GS47).
 
 ### GS32 Helium High: characters

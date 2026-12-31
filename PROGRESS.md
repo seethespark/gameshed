@@ -140,7 +140,7 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-31** GS30 and GS31 (PR 44) built by an agent, reviewed and merged. South East Asia is won with any three capitals, as five powers holding out for
   all of them never ended. Two balance targets aren't met: a simple player's wins there don't fall from level to level, and the Inca's barely fall from Medium
   to Hard. The test prints both without failing; GS47 returns to them. Some place names are from general knowledge, not checked against a source.
-- **2026-12-31** Vercel refused every build with GS22 in it: `multiplayer/` in `.vercelignore` also left out `internal/multiplayer`. The live site kept its
+- **2026-12-31** Vercel refused every build with GS22 in it: `multiplayer/` in `.vercelignore` also left out `website/internal/multiplayer`. The live site kept its
   last good build. `make test` now builds the server from only what Vercel is sent, and nothing is merged or deployed while Vercel's own build is failing.
 - **2026-12-31** GS41: the nightly timer asks the site over the web, where the backlog had recommended running `gameshed-admin` on the server. That would have
   put the live database's password on a machine facing the internet; this puts a secret there that can only start a run.
@@ -153,3 +153,5 @@ don't open to the public until GS4 is accepted.**
 - **2026-12-31** GS44 (PR 53) built by an agent, reviewed and merged with its tables. A copy rather than a block on deletion, so nobody is tipped off and deletion
   stays simple. `evidence_hold` and `kept_out_identity` are really deleted, not logically, and the second has a hash for a key: both hold more than should outlast
   its use. The year runs from the copy, not from the report as the law has it, so the page says to extend. Nobody can list who is kept out.
+- **2026-12-31** GS46 (PR 55): the website moved into `website/`, its games into `website/games/`, by an agent. 536 addresses answered the same before and after, but
+  for five of the games' test files, whose paths changed. A branch made before this must have main merged into it before Vercel can build it.

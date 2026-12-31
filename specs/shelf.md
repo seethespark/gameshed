@@ -5,7 +5,7 @@
 ## Layout
 
 Inside the door there are two games to a shelf, and the "Spotted" slate. The server picks the arrangement from how many
-games this visitor is shown (`Layout` in `internal/site`), and `home.html` draws it.
+games this visitor is shown (`Layout` in `website/internal/site`), and `website/home.html` draws it.
 
 | Games shown | Arrangement |
 |---|---|

@@ -1,14 +1,15 @@
-# Game Shed task runner.
+# Game Shed task runner. Every command is run from here, the top folder.
+# The website is its own Go module in website/, and the multiplayer service another in multiplayer/.
 
 GITLEAKS ?= gitleaks
 
 .PHONY: production preview multiplayer-server multiplayer test-multiplayer dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
 
 dev: ## run the server on http://localhost:8080
-	go run .
+	go -C website run .
 
 test: ## Go tests, the multiplayer service's, then the game tests
-	go test ./...
+	go -C website test ./...
 	scripts/vercel-build.sh
 	$(MAKE) test-multiplayer
 	$(MAKE) test-games
@@ -23,31 +24,32 @@ multiplayer: ## run the multiplayer service on localhost:8090, with a throwaway 
 	cd multiplayer && go run ./cmd/multiplayer -dev
 
 test-games: ## each game's own proof that it still plays as its SPEC.md says
-	node mothtoaflame/test/solver.js --quick
-	node mothtoaflame/test/golden.js
-	node mothtoaflame/test/duet.js --quick
-	node --test mothtoaflame/test/together.test.js
-	node shedgolf/test/golfbot.js --quick
-	node shedgolf/test/golden.js
-	node --test shedgolf/test/together.test.js
-	node duckface/test/golden.js
-	node duckface/test/run.js
-	node --test duckface/test/together.test.js
-	node heliumhigh/test/flybot.js --quick
-	node heliumhigh/test/golden.js
-	node heliumhigh/test/duelbot.js --quick
-	node heliumhigh/test/netbot.js --quick
-	node tacticalcommand/test/run.js --quick
-	node --test tacticalcommand/test/together.test.js
-	node --test internal/multiplayer/test/*.test.js
+	node website/games/mothtoaflame/test/solver.js --quick
+	node website/games/mothtoaflame/test/golden.js
+	node website/games/mothtoaflame/test/duet.js --quick
+	node --test website/games/mothtoaflame/test/together.test.js
+	node website/games/shedgolf/test/golfbot.js --quick
+	node website/games/shedgolf/test/golden.js
+	node --test website/games/shedgolf/test/together.test.js
+	node website/games/duckface/test/golden.js
+	node website/games/duckface/test/run.js
+	node --test website/games/duckface/test/together.test.js
+	node website/games/heliumhigh/test/flybot.js --quick
+	node website/games/heliumhigh/test/golden.js
+	node website/games/heliumhigh/test/duelbot.js --quick
+	node website/games/heliumhigh/test/netbot.js --quick
+	node website/games/tacticalcommand/test/run.js --quick
+	node --test website/games/tacticalcommand/test/together.test.js
+	node --test website/internal/multiplayer/test/*.test.js
 
 test-e2e: ## Playwright: from the shed into every game, desktop and phone
-	test -d e2e/node_modules || npm --prefix e2e ci
-	cd e2e && npx playwright test
+	test -d website/e2e/node_modules || npm --prefix website/e2e ci
+	cd website/e2e && npx playwright test
 
 lint: ## go vet, gofmt and gitleaks
-	go vet ./...
+	go -C website vet ./...
 	cd multiplayer && go vet ./...
+	scripts/check-links.py
 	@out="$$(gofmt -l .)" || exit 1; test -z "$$out" || { echo "gofmt needed:"; echo "$$out"; exit 1; }
 	@if command -v $(GITLEAKS) >/dev/null 2>&1; then \
 		$(GITLEAKS) git --no-banner --redact . && $(GITLEAKS) git --staged --no-banner --redact .; \
@@ -56,7 +58,7 @@ lint: ## go vet, gofmt and gitleaks
 	fi
 
 generate: ## rebuild generated files
-	./duckface/build.sh
+	./website/games/duckface/build.sh
 
 DB_NAME := gameshed-pg
 DB_PORT := 5434
@@ -73,7 +75,7 @@ db-down: ## stop the database and keep its data
 	docker stop $(DB_NAME)
 
 migrate: .env ## apply new migrations to the local database
-	DATABASE_URL="$(DB_ADMIN)" go run ./cmd/gameshed-admin migrate
+	DATABASE_URL="$(DB_ADMIN)" go -C website run ./cmd/gameshed-admin migrate
 
 .env: | .env.example ## settings for this machine only, never committed
 	@umask 077; sed "s|^ENCRYPTION_KEY=$$|ENCRYPTION_KEY=$$(openssl rand -base64 32)|" .env.example > $@
@@ -92,10 +94,10 @@ production preview:
 	@grep -q '^APP_ENV=' .env.$@ || echo 'APP_ENV=$@' >> .env.$@
 	@grep -q '^ENCRYPTION_KEY=.' .env.$@ || { echo "ENCRYPTION_KEY=$$(openssl rand -base64 32)" >> .env.$@; \
 		echo "Made a key in .env.$@. Keep a copy somewhere safe: without it, stored settings can't be read."; }
-	go run ./cmd/gameshed-admin -$@ migrate
+	go -C website run ./cmd/gameshed-admin -$@ migrate
 
 test-db: ## every Go test, against a real PostgreSQL 18 (needs make db)
-	GAMESHED_TEST_DATABASE_URL="$${GAMESHED_TEST_DATABASE_URL:-$(DB_ADMIN)}" go test -count=1 ./...
+	GAMESHED_TEST_DATABASE_URL="$${GAMESHED_TEST_DATABASE_URL:-$(DB_ADMIN)}" go -C website test -count=1 ./...
 
 seed: ## development data
 	@echo "there is nothing to seed until accounts arrive (GS6)."

@@ -22,7 +22,7 @@ Gates, Groups, Usage, Votes, Feedback and Errors arrive with their own items.
 
 - **Anything somebody may not see is "not found",** in the same words as an address that doesn't exist. That covers visitors,
   players and children too.
-- **Every route names its permission** in one table, `routes` in `internal/admin`. A test tries each as a visitor, a player,
+- **Every route names its permission** in one table, `routes` in `website/internal/admin`. A test tries each as a visitor, a player,
   a child, somebody with every other permission, and somebody with only that one.
 - **A passkey** must have been used in this browser in the last 12 hours. The administrator stays signed in for playing.
 - **Adding a passkey** takes a passkey used lately, or a recovery code. A stolen password isn't enough.

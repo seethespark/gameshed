@@ -40,7 +40,7 @@ for i in preview production; do
 		continue
 	}
 	if [ $i = preview ]; then name=$PREVIEW_NAME site=$PREVIEW_SITE; else name=$PRODUCTION_NAME site=$PRODUCTION_SITE; fi
-	key=$(go run ./cmd/gameshed-admin "-$i" multiplayer-key)
+	key=$(go -C website run ./cmd/gameshed-admin "-$i" multiplayer-key)
 	[[ $name =~ $safe && $site =~ $safe && $key =~ $safe ]] || {
 		echo "The name, site or key for $i isn't one: see $config."
 		exit 1
@@ -54,7 +54,7 @@ trap 'rm -rf "${files:?}"' EXIT
 cp multiplayer/deploy/*.sh multiplayer/deploy/*.service multiplayer/deploy/*.timer "$files"
 if [ -e .env.production ]; then
 	# The one secret the server holds. It goes in a file, so that it is on nobody's command line.
-	secret=$(go run ./cmd/gameshed-admin -production tidy-secret)
+	secret=$(go -C website run ./cmd/gameshed-admin -production tidy-secret)
 	(umask 077 && echo "Authorization: Bearer $secret" >"$files/header")
 	install="$install && bash \"\$d/install-daily.sh\" $PRODUCTION_SITE"
 fi
@@ -64,8 +64,8 @@ tar -C "$files" -cf - . |
 
 if [ -e .env.preview ]; then
 	# The preview is for trying things, so it is told about its service straight away.
-	printf %s "$PREVIEW_SITE" | go run ./cmd/gameshed-admin -preview set site_address
-	printf %s "wss://$PREVIEW_NAME/v1" | go run ./cmd/gameshed-admin -preview set multiplayer_address
+	printf %s "$PREVIEW_SITE" | go -C website run ./cmd/gameshed-admin -preview set site_address
+	printf %s "wss://$PREVIEW_NAME/v1" | go -C website run ./cmd/gameshed-admin -preview set multiplayer_address
 fi
 
 for i in preview production; do
@@ -77,4 +77,4 @@ for i in preview production; do
 		echo "$i: https://$name doesn't answer yet. Does its DNS record point at the server? Caddy keeps trying for a certificate."
 	fi
 done
-[ ! -e .env.production ] || echo "The live site isn't told about its service: that waits for GS36. Then: gameshed-admin -production set multiplayer_address, to wss://$PRODUCTION_NAME/v1"
+[ ! -e .env.production ] || echo "The live site isn't told about its service: that waits for GS36. Then: go -C website run ./cmd/gameshed-admin -production set multiplayer_address, to wss://$PRODUCTION_NAME/v1"

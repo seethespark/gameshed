@@ -22,7 +22,7 @@ It installs Git, Go and Caddy if they are missing, makes the keys, starts both c
 changing anything in this folder, or a key. It is safe to repeat.
 
 It tells the preview site about its service. **The live site isn't told until GS36 is signed.** Then:
-`go run ./cmd/gameshed-admin -production set multiplayer_address`, and give it `wss://play.gameshed.fun/v1`.
+`go -C website run ./cmd/gameshed-admin -production set multiplayer_address`, and give it `wss://play.gameshed.fun/v1`.
 
 ## It updates itself
 
