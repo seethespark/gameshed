@@ -45,7 +45,7 @@ for i in preview production; do
 		echo "The name, site or key for $i isn't one: see $config."
 		exit 1
 	}
-	install="$install && bash \"\$d/install.sh\" $i $name $site $key"
+	install="$install && bash \"\$d/install.sh\" $i $name $site $key 8>&-"
 done
 [ -n "$install" ] || exit 1
 
@@ -56,11 +56,13 @@ if [ -e .env.production ]; then
 	# The one secret the server holds. It goes in a file, so that it is on nobody's command line.
 	secret=$(go -C website run ./cmd/gameshed-admin -production tidy-secret)
 	(umask 077 && echo "Authorization: Bearer $secret" >"$files/header")
-	install="$install && bash \"\$d/install-daily.sh\" $PRODUCTION_SITE"
+	install="$install && bash \"\$d/install-daily.sh\" $PRODUCTION_SITE 8>&-"
 fi
 
+# The lock (8) is because GitHub may deploy the preview and the live site at the same time. What is run
+# doesn't get it, or anything left running would keep it.
 tar -C "$files" -cf - . |
-	ssh -i "$SSH_KEY" "$SERVER" "d=\$(mktemp -d) && trap 'rm -rf \"\$d\"' EXIT && tar -C \"\$d\" -xf - $install"
+	ssh -i "$SSH_KEY" "$SERVER" "exec 8>/run/gameshed-deploy.lock && flock -w 900 8 && d=\$(mktemp -d) && trap 'rm -rf \"\$d\"' EXIT && tar -C \"\$d\" -xf - $install"
 
 if [ -e .env.preview ]; then
 	# The preview is for trying things, so it is told about its service straight away.

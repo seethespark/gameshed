@@ -3,7 +3,7 @@
 
 GITLEAKS ?= gitleaks
 
-.PHONY: production preview multiplayer-server multiplayer test-multiplayer dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
+.PHONY: production preview multiplayer-server github-secrets multiplayer test-multiplayer dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
 
 dev: ## run the server on http://localhost:8080
 	go -C website run .
@@ -11,6 +11,7 @@ dev: ## run the server on http://localhost:8080
 test: ## Go tests, the multiplayer service's, then the game tests
 	go -C website test ./...
 	scripts/vercel-build.sh
+	scripts/deploy_test.sh
 	$(MAKE) test-multiplayer
 	$(MAKE) test-games
 
@@ -83,6 +84,9 @@ migrate: .env ## apply new migrations to the local database
 
 multiplayer-server: ## set up or change the multiplayer server over SSH, from .env.multiplayer
 	multiplayer/deploy/deploy.sh
+
+github-secrets: ## let GitHub run preview, production and multiplayer-server on every merge, from this machine's .env files
+	scripts/github-secrets.sh
 
 production: ## set up or update the live database, from .env.production
 preview: ## set up or update the preview database, from .env.preview
