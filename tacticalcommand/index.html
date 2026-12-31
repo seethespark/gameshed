@@ -211,6 +211,33 @@ dialog ul { padding-left: 20px; }
 }
 
 .warning { margin: 0; color: var(--accent, #e8a93a); font-weight: 600; }
+
+/* ---------- Playing with friends ---------- */
+/* The Players line sits at the top centre, over the game, so the screens keep clear of it. */
+body.together #game { padding-top: calc(env(safe-area-inset-top) + 48px); }
+body.together #choose .start-inner { padding-top: calc(env(safe-area-inset-top) + 56px); }
+body.together .map-wrap { flex-direction: column; position: relative; }
+body.together #map { flex: 1; min-height: 0; }
+.roster { list-style: none; margin: 0; padding: 4px 8px 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.roster li { display: flex; align-items: center; gap: 5px; border: 2px solid var(--line); border-radius: 8px; padding: 2px 8px; font-size: 0.85rem; line-height: 1.3; }
+.roster li[aria-current="true"] { border-color: var(--text); background: var(--panel); font-weight: 650; }
+.roster .badge { margin: 0; }
+.roster small { display: block; font-size: 0.8rem; }
+.roster .out { text-decoration: line-through; color: var(--muted); }
+.flash { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); width: max-content; max-width: 92%; text-align: center;
+  padding: 10px 22px; border: 3px solid var(--text); border-radius: 10px; background: rgb(13 27 32 / 0.95); font-size: 1.5rem; font-weight: 700; pointer-events: none; }
+.friends-box { display: grid; gap: 8px; margin: 8px 0; }
+.friends-box:empty { display: none; }
+.friends-box .button-row button { flex: 1 1 140px; }
+.choose-list button[aria-pressed="true"] { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
+.taken { font-weight: 650; }
+.choose-action { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.choose-action button { width: 100%; max-width: 360px; min-height: 48px; }
+@media (max-width: 899px) {
+  body.together #game { padding-top: calc(env(safe-area-inset-top) + 48px); }
+  body.together .map-wrap { height: auto; min-height: 0; }
+  body.together #map { flex: none; height: min(72vw, 60vh); min-height: 260px; }
+}
 </style>
 </head>
 <body>
@@ -254,13 +281,37 @@ dialog ul { padding-left: 20px; }
 
     <div class="start-action">
       <button type="button" id="start-button" class="primary"></button>
+      <button type="button" id="friends-play" class="second" hidden>Play with friends</button>
       <p id="save-note" class="muted" hidden>Your saved game is replaced when you make your first move.</p>
+    </div>
+  </div>
+</main>
+
+<main id="choose" class="screen" hidden>
+  <div class="start-inner">
+    <header>
+      <h1 id="choose-title" tabindex="-1">Choose your nation</h1>
+      <p id="choose-note" class="pitch"></p>
+    </header>
+    <div id="choose-setup" hidden>
+      <h2>Theatre</h2>
+      <div id="choose-theatres" class="button-row choose-list"></div>
+      <h2>Difficulty</h2>
+      <div id="choose-levels" class="button-row choose-list"></div>
+    </div>
+    <div id="choose-nations" class="nation-list choose-list"></div>
+    <div class="choose-action">
+      <p id="choose-status" role="status"></p>
+      <button type="button" id="choose-start" class="primary">Start the war</button>
+      <button type="button" id="choose-leave" class="quiet">Leave game</button>
     </div>
   </div>
 </main>
 
 <main id="game" class="screen" hidden>
   <div class="map-wrap">
+    <ul id="roster" class="roster" aria-label="Nations in turn order" hidden></ul>
+    <p id="flash" class="flash" aria-hidden="true" hidden></p>
     <svg id="map" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Map of the theatre"></svg>
   </div>
 
@@ -281,6 +332,7 @@ dialog ul { padding-left: 20px; }
         <li data-step="rivals">Rivals</li>
       </ol>
       <p id="guidance" class="guidance"></p>
+      <div id="friends-box" class="friends-box"></div>
       <label class="speed">Rival speed
         <select id="speed">
           <option value="normal">Normal</option>
@@ -1952,6 +2004,482 @@ const AI = (() => {
 
 /*@@CORE-END*/
 
+/*@@TOGETHER-START*/
+/* ======================================================================
+   PLAYING WITH FRIENDS (SPEC.md §16): the shared record, the actions that
+   change it, and what one browser does in the room. No screen in here, so
+   that tests can run it. Every browser applies the same actions to its own
+   copy. The host alone thinks for the computer and sends what it decides,
+   so browsers never have to agree about the AI.
+   ====================================================================== */
+const FRIENDS = {
+  beat: 600,        // ms between the computer's moves
+  battleBeat: 1500, // ms after an attack, so that it can be watched
+  awayWait: 30,     // s a friend must be gone before the computer can be asked to cover
+  idleWait: 120,    // s the same, for a friend who is here but not moving
+  nudgeWait: 20,    // s of stillness before a nudge is offered
+  quiet: 15,        // s between one browser's nudges or cheers
+  again: 4,         // s before saying again something that hasn't come back
+  news: 8           // lands changing hands that are remembered
+};
+const SAY = { setup: 1, pick: 2, begin: 3, rule: 4, cover: 5, takeback: 6, gone: 7, here: 8, nudge: 9, cheer: 10, again: 11 };
+const STAGES = ['choosing', 'war', 'over'];
+const RULE_TYPES = ['deploy', 'fortify', 'endSupply', 'move', 'attack', 'battle', 'endTurn'];
+const NEWS = ['captured', 'out', 'won'];
+
+const nationIds = theatreId => Object.keys(THEATRES[theatreId].nations);
+const landIds = theatreId => Object.keys(THEATRES[theatreId].territories);
+const openTheatres = seats => Object.keys(THEATRES).filter(id => !THEATRES[id].locked && nationIds(id).length >= seats);
+
+const freshWar = () => ({
+  war: 1, stage: 'choosing', seats: 0, theatre: 'europe', level: DEFAULT_LEVEL,
+  picks: [], gone: [], step: 0, covered: false, news: [], game: null
+});
+
+/* ---------- the record as bytes ---------- */
+
+// A game under way, packed small. Numbers that need not be whole are written as text, so that they
+// come back exactly as they were.
+function packState(w, state) {
+  const nations = nationIds(state.theatre);
+  const lands = landIds(state.theatre);
+  const who = id => (id === null ? 0 : nations.indexOf(id) + 1);
+  const where = id => (id === null ? 0 : lands.indexOf(id) + 1);
+  const num = v => w.text(String(v));
+  w.varint(state.round).varint(state.turnCount).u32(state.seed >>> 0);
+  for (const id of state.order) w.u8(who(id));
+  w.u8(who(state.turn)).u8(who(state.player)).u8(state.phase === 'supply' ? 0 : 1).u8(who(state.winner)).u8(state.over ? 1 : 0);
+  for (const id of nations) {
+    const f = state.factions[id];
+    num(f.supply);
+    w.u8((f.alive ? 1 : 0) | (f.attackedThisTurn ? 2 : 0)).u8(f.momentum).u8(where(f.spearhead)).varint(f.turnAt).varint(f.prevTurnAt);
+  }
+  for (const id of lands) {
+    const t = state.territories[id];
+    w.u8(who(t.owner)).varint(t.units).varint(t.ready).u8(t.fort).u8(who(t.takenBy)).u8(who(t.takenFrom)).varint(t.takenAt);
+  }
+  const b = state.battle;
+  w.u8(b ? 1 : 0);
+  if (!b) return;
+  w.u8(where(b.from)).u8(where(b.to)).varint(b.count).varint(b.attackers).u8(who(b.defender)).u8(b.rounds);
+  for (const list of [b.modifiers.attack, b.modifiers.defence]) {
+    w.u8(list.length);
+    for (const m of list) { w.text(m.label); num(m.value); }
+  }
+  num(b.modifiers.attackTotal);
+  num(b.modifiers.defenceTotal);
+}
+
+// The keys go back in the order Rules.create puts them: the AI breaks ties by it.
+function unpackState(r, theatre, level) {
+  const nations = nationIds(theatre);
+  const lands = landIds(theatre);
+  const who = () => { const n = r.u8(); return n ? nations[n - 1] : null; };
+  const where = () => { const n = r.u8(); return n ? lands[n - 1] : null; };
+  const num = () => Number(r.text());
+  const round = r.varint(), turnCount = r.varint(), seed = r.u32() | 0;
+  const order = nations.map(() => who());
+  const turn = who(), player = who(), phase = r.u8() ? 'manoeuvre' : 'supply', winner = who(), over = r.u8() === 1;
+  const factions = {};
+  for (const id of nations) {
+    const supply = num(), flags = r.u8();
+    factions[id] = {
+      supply, alive: (flags & 1) !== 0, momentum: r.u8(), spearhead: where(), attackedThisTurn: (flags & 2) !== 0,
+      turnAt: r.varint(), prevTurnAt: r.varint()
+    };
+  }
+  const territories = {};
+  for (const id of lands) {
+    territories[id] = {
+      owner: who(), units: r.varint(), ready: r.varint(), fort: r.u8(),
+      takenBy: who(), takenFrom: who(), takenAt: r.varint()
+    };
+  }
+  let battle = null;
+  if (r.u8()) {
+    const from = where(), to = where(), count = r.varint(), attackers = r.varint(), defender = who(), rounds = r.u8();
+    const list = () => Array.from({ length: r.u8() }, () => ({ label: r.text(), value: num() }));
+    const attack = list(), defence = list();
+    battle = { from, to, count, attackers, defender, rounds, modifiers: { attack, defence, attackTotal: num(), defenceTotal: num() } };
+  }
+  const state = { theatre, level, round, order, turn, phase, player, seed, winner, over, factions, territories, battle, turnCount };
+  // the same test a saved game has to pass
+  if (!Rules.load(Rules.save(state))) throw new RangeError('not a game');
+  return state;
+}
+
+function packWar(pack, g) {
+  const theatres = Object.keys(THEATRES);
+  const w = pack.writer().u8(1).varint(g.war).u8(STAGES.indexOf(g.stage)).u8(g.seats)
+    .u8(theatres.indexOf(g.theatre)).u8(Object.keys(LEVELS).indexOf(g.level)).varint(g.step).u8(g.covered ? 1 : 0);
+  for (let seat = 0; seat < g.seats; seat++) {
+    w.u8(g.picks[seat] === null ? 0 : nationIds(g.theatre).indexOf(g.picks[seat]) + 1).u8(g.gone[seat] ? 1 : 0);
+  }
+  w.u8(g.news.length);
+  for (const n of g.news) {
+    w.varint(n.round).u8(NEWS.indexOf(n.kind)).u8(nationIds(g.theatre).indexOf(n.nation))
+      .u8(n.land ? landIds(g.theatre).indexOf(n.land) + 1 : 0);
+  }
+  w.u8(g.game ? 1 : 0);
+  if (g.game) packState(w, g.game);
+  return w.done();
+}
+
+// Throws unless the bytes are a record exactly.
+function unpackWar(pack, bytes) {
+  const r = pack.reader(bytes);
+  if (r.u8() !== 1) throw new RangeError('another version');
+  const g = freshWar();
+  g.war = r.varint(); g.stage = STAGES[r.u8()]; g.seats = r.u8();
+  g.theatre = Object.keys(THEATRES)[r.u8()]; g.level = Object.keys(LEVELS)[r.u8()];
+  g.step = r.varint(); g.covered = r.u8() === 1;
+  if (!g.stage || !g.theatre || !g.level || g.seats > 8) throw new RangeError('no such game');
+  const nations = nationIds(g.theatre);
+  for (let seat = 0; seat < g.seats; seat++) {
+    const pick = r.u8();
+    g.picks.push(pick ? nations[pick - 1] : null);
+    g.gone.push(r.u8() === 1);
+  }
+  g.news = Array.from({ length: r.u8() }, () => {
+    const round = r.varint(), kind = NEWS[r.u8()], nation = nations[r.u8()], land = r.u8();
+    if (!kind || !nation) throw new RangeError('no such news');
+    return { round, kind, nation, land: land ? landIds(g.theatre)[land - 1] : null };
+  });
+  if (r.u8()) g.game = unpackState(r, g.theatre, g.level);
+  r.done();
+  if ((g.stage === 'choosing') !== !g.game) throw new RangeError('no such game');
+  return g;
+}
+
+/* ---------- actions ---------- */
+
+function packRule(pack, g, computer, action) {
+  const lands = landIds(g.theatre);
+  const w = pack.writer().u8(SAY.rule).varint(g.war).varint(g.step).u8(computer ? 1 : 0).u8(RULE_TYPES.indexOf(action.type));
+  const at = id => w.u8(lands.indexOf(id));
+  if (action.type === 'deploy') { at(action.to); w.varint(action.count); }
+  else if (action.type === 'fortify') at(action.to);
+  else if (action.type === 'move' || action.type === 'attack') { at(action.from); at(action.to); w.varint(action.count); }
+  else if (action.type === 'battle') w.u8(action.choice === 'press' ? 1 : 0);
+  return w.done();
+}
+
+/* What a message says, or null if it isn't one. */
+function readSaid(pack, g, bytes) {
+  try {
+    const r = pack.reader(bytes);
+    const a = { kind: r.u8() };
+    const theatres = Object.keys(THEATRES);
+    if (a.kind === SAY.here) { r.done(); return a; }
+    a.war = r.varint();
+    if (a.kind === SAY.setup) { a.seats = r.u8(); a.theatre = theatres[r.u8()]; a.level = Object.keys(LEVELS)[r.u8()]; }
+    else if (a.kind === SAY.pick) a.nation = r.u8();
+    else if (a.kind === SAY.begin) a.seed = r.u32();
+    else if (a.kind === SAY.gone) a.who = r.u8();
+    else if (a.kind === SAY.cover || a.kind === SAY.takeback || a.kind === SAY.nudge) a.turn = r.varint();
+    else if (a.kind === SAY.rule) {
+      a.step = r.varint();
+      a.computer = r.u8() === 1;
+      const type = RULE_TYPES[r.u8()];
+      const lands = landIds(g.theatre);
+      const at = () => lands[r.u8()];
+      const action = { type };
+      if (type === 'deploy') { action.to = at(); action.count = r.varint(); }
+      else if (type === 'fortify') action.to = at();
+      else if (type === 'move' || type === 'attack') { action.from = at(); action.to = at(); action.count = r.varint(); }
+      else if (type === 'battle') action.choice = r.u8() ? 'press' : 'withdraw';
+      else if (!type) return null;
+      if (('to' in action && !action.to) || ('from' in action && !action.from)) return null;
+      a.action = action;
+    } else if (a.kind !== SAY.cheer && a.kind !== SAY.again) return null;
+    r.done();
+    return a;
+  } catch (e) {
+    return null;
+  }
+}
+
+// The seat of the friend who plays a nation, or -1 if the computer has it.
+const seatOf = (g, nation) => g.picks.findIndex((p, seat) => p === nation && !g.gone[seat]);
+// Whether the computer is to move now.
+const computerTurn = g => g.stage === 'war' && (g.covered || seatOf(g, g.game.turn) < 0);
+// A war is over when somebody has won, or no friend's nation is left standing.
+const warOver = g => g.game.over || !g.picks.some((p, seat) => p !== null && !g.gone[seat] && g.game.factions[p].alive);
+
+function remember(g, events) {
+  for (const e of events) {
+    if (e.type === 'result' && e.outcome === 'captured') g.news.push({ round: g.game.round, kind: 'captured', nation: e.faction, land: e.to });
+    else if (e.type === 'eliminated') g.news.push({ round: g.game.round, kind: 'out', nation: e.faction, land: null });
+    else if (e.type === 'victory') g.news.push({ round: g.game.round, kind: 'won', nation: e.faction, land: null });
+  }
+  g.news.splice(0, g.news.length - FRIENDS.news);
+}
+
+/* One action, the same in every browser. An illegal or repeated one changes nothing and answers null;
+   otherwise what happened, for the screen. Only the record, the seat and the bytes decide. */
+function applySaid(pack, g, seat, bytes) {
+  const a = readSaid(pack, g, bytes);
+  if (!a) return null;
+  if (a.kind === SAY.setup) {
+    if (g.seats && (seat !== 0 && !g.gone[0])) return null;
+    if (g.stage !== 'choosing' || a.war !== g.war || !a.theatre || !a.level) return null;
+    const seats = g.seats || a.seats;
+    if (seats < 2 || seats > 8 || !openTheatres(seats).includes(a.theatre)) return null;
+    if (g.seats && a.theatre === g.theatre && a.level === g.level) return null;
+    if (!g.seats || a.theatre !== g.theatre) {
+      g.picks = Array(seats).fill(null);
+      g.news = [];
+    }
+    if (!g.seats) g.gone = Array(seats).fill(false);
+    g.seats = seats; g.theatre = a.theatre; g.level = a.level;
+    return { t: 'setup' };
+  }
+  if (!(seat >= 0 && seat < g.seats)) return null;
+  const back = g.gone[seat];
+  g.gone[seat] = false; // whoever says something is here
+  if (a.kind === SAY.here) return back ? { t: 'back', seat } : null;
+  if (a.war !== g.war) return null;
+  if (a.kind === SAY.cheer) return { t: 'cheer', seat };
+  if (a.kind === SAY.gone) {
+    if (a.who >= g.seats || a.who === seat || g.gone[a.who]) return null;
+    g.gone[a.who] = true;
+    if (g.stage === 'war') {
+      // nobody left to be covered for, and perhaps no friend left in the war
+      if (g.picks[a.who] === g.game.turn) g.covered = false;
+      if (warOver(g)) g.stage = 'over';
+    }
+    return { t: 'gone', seat: a.who };
+  }
+  if (a.kind === SAY.pick) {
+    const nation = nationIds(g.theatre)[a.nation];
+    if (g.stage !== 'choosing' || !nation || seatOf(g, nation) >= 0) return null;
+    g.picks.forEach((p, s) => { if (p === nation) g.picks[s] = null; });
+    g.picks[seat] = nation;
+    return { t: 'pick', seat };
+  }
+  if (a.kind === SAY.begin) {
+    if (g.stage !== 'choosing') return null;
+    const nations = nationIds(g.theatre);
+    g.picks = g.picks.map((p, s) => (g.gone[s] ? null : p));
+    for (let s = 0; s < g.seats; s++) {
+      if (g.picks[s] === null && !g.gone[s]) g.picks[s] = nations.find(n => !g.picks.includes(n));
+    }
+    g.game = Rules.create(g.theatre, nations[a.seed % nations.length], a.seed | 0, g.level);
+    g.stage = 'war'; g.covered = false; g.news = []; g.step = 0;
+    return { t: 'begin' };
+  }
+  if (a.kind === SAY.again) {
+    if (g.stage !== 'over') return null;
+    g.war++; g.stage = 'choosing'; g.game = null; g.covered = false; g.news = []; g.step = 0;
+    return { t: 'again' };
+  }
+  if (g.stage !== 'war') return null;
+  const state = g.game;
+  const owner = seatOf(g, state.turn);
+  if (a.kind === SAY.nudge) return a.turn === state.turnCount && owner >= 0 && owner !== seat ? { t: 'nudge', seat, to: owner } : null;
+  if (a.kind === SAY.cover) {
+    if (a.turn !== state.turnCount || g.covered || owner < 0 || owner === seat) return null;
+    g.covered = true;
+    return { t: 'cover', seat, of: owner };
+  }
+  if (a.kind === SAY.takeback) {
+    if (a.turn !== state.turnCount || !g.covered || owner !== seat) return null;
+    g.covered = false;
+    return { t: 'takeback', seat };
+  }
+  if (a.step !== g.step) return null;
+  const computers = computerTurn(g);
+  if (a.computer !== computers || (!computers && owner !== seat)) return null;
+  if (Rules.check(state, a.action)) return null;
+  const turn = state.turnCount;
+  const events = Rules.apply(state, a.action);
+  g.step++;
+  if (state.turnCount !== turn) g.covered = false;
+  remember(g, events);
+  if (warOver(g)) g.stage = 'over';
+  return { t: 'rule', seat, computer: a.computer, action: a.action };
+}
+
+/* ---------- one browser in the room ---------- */
+
+/* `shed` is the shared script and `now` gives milliseconds. `choice` answers the theatre and level
+   picked on the start screen, which count if this player made the room. `seed` draws a new war's. */
+function createTogether(shed, now, choice, seed = () => Math.floor(Math.random() * 2147483647)) {
+  const pack = shed.pack;
+  let game = freshWar(), room = null;
+  let dirty = false, lastAt = 0, beat = FRIENDS.beat, finished = 0;
+  let sent = { step: -1, war: 0, at: 0 }, awaySince = [];
+  const said = {}, spoke = {};
+  // `queue` is what the screen has still to show, and `view` its own copy of the game, moved on one
+  // shown action at a time, so that nothing is given away before it has been seen.
+  const T = { queue: [], view: null, players: [], hidden: false, onNews: null, onOver: null };
+
+  const say = bytes => room.act(bytes);
+  const head = kind => pack.writer().u8(kind).varint(game.war);
+  const saidLately = (what, t) => { if (said[what] !== undefined && t - said[what] < FRIENDS.again * 1000) return true; said[what] = t; return false; };
+  const copy = state => (state ? JSON.parse(JSON.stringify(state)) : null);
+  const playerAt = seat => T.players.find(p => p.seat === seat);
+  const isAway = seat => { const p = playerAt(seat); return !p || p.state !== 'here'; };
+
+  function news(item) {
+    T.queue.push(item);
+    if (T.onNews) T.onNews();
+  }
+
+  function computerMove() {
+    const t = now();
+    if (sent.war === game.war && sent.step === game.step && t - sent.at < FRIENDS.again * 1000) return;
+    sent = { war: game.war, step: game.step, at: t };
+    say(packRule(pack, game, true, AI.nextAction(game.game)));
+  }
+
+  T.handlers = {
+    seats: [2, 5],
+    // Balance numbers and maps are in the build, so that two versions never share a room.
+    build: 'tc-1-' + shed.checksum(new TextEncoder().encode(JSON.stringify([CONFIG, LEVELS, THEATRES]))),
+    load(bytes) {
+      let g = freshWar();
+      if (bytes) { try { g = unpackWar(pack, bytes); } catch (e) { g = freshWar(); } }
+      game = g;
+      lastAt = now();
+      sent = { step: -1, war: 0, at: 0 };
+      T.queue.length = 0;
+      news({ t: 'load', game: copy(g.game) });
+    },
+    action(seat, bytes) {
+      const ev = applySaid(pack, game, seat, bytes);
+      if (!ev) return;
+      dirty = true;
+      if (ev.t === 'rule') {
+        lastAt = now();
+        beat = ev.action.type === 'attack' || ev.action.type === 'battle' ? FRIENDS.battleBeat : FRIENDS.beat;
+      } else if (ev.t === 'begin' || ev.t === 'takeback') lastAt = now();
+      if (ev.t === 'begin') ev.game = copy(game.game);
+      news(ev);
+      // A hidden page's timers crawl, so a hidden host moves on each message instead.
+      if (T.hidden && room && room.isHost && computerTurn(game)) computerMove();
+    },
+    snapshot: () => packWar(pack, game),
+    checksum: () => shed.checksum(packWar(pack, game)),
+    players(list) {
+      T.players = list;
+      for (const p of list) {
+        if (p.state === 'away') awaySince[p.seat] ??= now();
+        else delete awaySince[p.seat];
+      }
+      news({ t: 'players' });
+    },
+    over(reason) { room = null; if (T.onOver) T.onOver(reason); }
+  };
+
+  T.attach = r => { room = r; T.players = r.players; };
+
+  /* Takes the next thing to show. For a rule action it moves `view` on and answers what happened. */
+  T.next = () => {
+    const item = T.queue.shift();
+    if (!item) return null;
+    if (item.t === 'load' || item.t === 'begin') T.view = item.game;
+    else if (item.t === 'again') T.view = null;
+    else if (item.t === 'rule') item.events = Rules.apply(T.view, item.action);
+    return item;
+  };
+
+  Object.defineProperties(T, {
+    record: { get: () => game },
+    room: { get: () => room },
+    seat: { get: () => (room ? room.seat : -1) },
+    nation: { get: () => (room ? game.picks[room.seat] || null : null) }
+  });
+
+  T.nameOf = seat => { const p = playerAt(seat); return p ? p.nickname : 'A friend'; };
+  T.seatOf = nation => seatOf(game, nation);
+  T.computerTurn = () => computerTurn(game);
+  T.myTurn = () => game.stage === 'war' && !game.covered && game.game.turn === T.nation;
+  // Whose turn it is, if it is another friend's to take.
+  const theirs = () => (game.stage === 'war' && room ? seatOf(game, game.game.turn) : -1);
+
+  // Whether there is something we have sent that hasn't come back.
+  T.waiting = () => sent.war === game.war && sent.step === game.step && now() - sent.at < FRIENDS.again * 2000;
+  T.play = action => {
+    if (!room || !T.myTurn() || T.waiting() || Rules.check(game.game, action)) return false;
+    sent = { war: game.war, step: game.step, at: now() };
+    say(packRule(pack, game, false, action));
+    return true;
+  };
+  T.pick = nation => {
+    if (room && game.stage === 'choosing') say(head(SAY.pick).u8(nationIds(game.theatre).indexOf(nation)).done());
+  };
+  const setup = (theatre, level) => say(head(SAY.setup).u8(game.seats || room.seats)
+    .u8(Object.keys(THEATRES).indexOf(theatre)).u8(Object.keys(LEVELS).indexOf(level)).done());
+  // The maker's say, or the host's if the maker has left.
+  T.mayConfigure = () => !!room && (room.seat === 0 || (!!game.gone[0] && room.isHost));
+  T.configure = (theatre, level) => { if (T.mayConfigure() && game.stage === 'choosing') setup(theatre, level); };
+  // Everybody who is here has chosen.
+  T.ready = () => game.seats > 0 && game.picks.every((p, seat) => p !== null || game.gone[seat] || isAway(seat))
+    && game.picks.some(p => p !== null);
+  // The maker's button, or the host's if the maker is not to be found.
+  T.mayBegin = () => T.mayConfigure() || (!!room && room.isHost && isAway(0) && now() - (awaySince[0] ?? now()) >= FRIENDS.awayWait * 1000);
+  T.begin = () => {
+    if (!room || game.stage !== 'choosing' || !T.ready() || !T.mayBegin() || saidLately('begin' + game.war, now())) return;
+    say(head(SAY.begin).u32(seed()).done());
+  };
+
+  const turnSays = kind => say(head(kind).varint(game.game.turnCount).done());
+  T.coverOffer = () => {
+    const seat = theirs();
+    if (seat < 0 || seat === room.seat || game.covered) return false;
+    const t = now();
+    return (isAway(seat) && t - (awaySince[seat] ?? t) >= FRIENDS.awayWait * 1000) || t - lastAt >= FRIENDS.idleWait * 1000;
+  };
+  T.cover = () => { if (T.coverOffer()) turnSays(SAY.cover); };
+  T.mayTakeBack = () => !!room && game.stage === 'war' && game.covered && seatOf(game, game.game.turn) === room.seat;
+  T.takeBack = () => { if (T.mayTakeBack()) turnSays(SAY.takeback); };
+  const quietly = what => spoke[what] !== undefined && now() - spoke[what] < FRIENDS.quiet * 1000;
+  T.nudgeOffer = () => {
+    const seat = theirs();
+    return seat >= 0 && seat !== room.seat && !game.covered && !isAway(seat) && now() - lastAt >= FRIENDS.nudgeWait * 1000 && !quietly('nudge');
+  };
+  T.nudge = () => { if (T.nudgeOffer()) { spoke.nudge = now(); turnSays(SAY.nudge); } };
+  T.mayCheer = () => !!room && game.seats > 0 && !quietly('cheer');
+  T.cheer = () => { if (T.mayCheer()) { spoke.cheer = now(); say(head(SAY.cheer).done()); } };
+  T.again = () => { if (room && game.stage === 'over') say(head(SAY.again).done()); };
+  T.leave = () => { if (room) room.leave(); };
+
+  function hostDuties(t) {
+    T.players.forEach(p => {
+      if (p.state === 'left' && p.seat < game.seats && !game.gone[p.seat] && !saidLately('gone' + p.seat, t)) {
+        say(head(SAY.gone).u8(p.seat).done());
+      }
+    });
+    if (computerTurn(game) && t - lastAt >= beat) computerMove();
+  }
+
+  /* Says what needs saying. Call it often. */
+  T.update = () => {
+    if (!room) return;
+    const t = now();
+    // The maker sets the war up, or the host if the maker left before doing it.
+    const makerLeft = T.players.some(p => p.seat === 0 && p.state === 'left');
+    if (!game.seats) {
+      if ((room.seat === 0 || (makerLeft && room.isHost)) && !saidLately('setup', t)) {
+        const c = choice();
+        setup(openTheatres(room.seats).includes(c.theatre) ? c.theatre : openTheatres(room.seats)[0], c.level);
+      }
+      return;
+    }
+    // somebody who isn't here said we had gone
+    if (game.gone[room.seat] && !saidLately('here', t)) say(pack.writer().u8(SAY.here).done());
+    if (room.isHost) {
+      hostDuties(t);
+      if (dirty) { dirty = false; room.save(); }
+    }
+    if (game.stage === 'over' && finished !== game.war) { finished = game.war; room.finished(); }
+  };
+
+  return T;
+}
+/*@@TOGETHER-END*/
+
 /* ======================================================================
    MAP: the SVG operations-room table. Draws state; never changes it.
    ====================================================================== */
@@ -2191,7 +2719,7 @@ const WarMap = (() => {
   function draw() {
     if (!svg) return;
     const state = last && last.state;
-    const { selected = null, attack = [], move = [], deploy = [] } = last ? last.highlights : {};
+    const { selected = null, attack = [], move = [], deploy = [], mine = [] } = last ? last.highlights : {};
 
     for (const route of routes) {
       const other = route.a === selected ? route.b : route.b === selected ? route.a : null;
@@ -2203,7 +2731,7 @@ const WarMap = (() => {
       const start = point(id);
       const land = state ? state.territories[id] : { owner: start.owner, units: start.units, fort: start.fort || 0 };
       const marks = { selected: selected === id, attack: attack.includes(id), move: move.includes(id),
-        deploy: deploy.includes(id) };
+        deploy: deploy.includes(id), mine: mine.includes(id) };
       drawNode(id, land, state, marks);
     }
   }
@@ -2223,6 +2751,7 @@ const WarMap = (() => {
       el('circle', { r: r + 8, fill: '#eef5f2', 'fill-opacity': 0.1, stroke: '#eef5f2', 'stroke-opacity': 0.55,
         'stroke-width': 2 }, body);
     }
+    if (marks.mine) el('circle', { r: r + 4, fill: 'none', stroke: '#ffffff', 'stroke-width': 2.5, 'stroke-dasharray': '3 5' }, body);
     if (marks.move) el('circle', { r: r + 9, fill: 'none', stroke: '#5fd38a', 'stroke-width': 4 }, body);
     if (marks.attack) {
       // Cross-hair ticks separate "attack" from "move" without relying on colour.
@@ -2308,6 +2837,7 @@ const WarMap = (() => {
     parts.push(`supply ${place.supply}`);
     if (state && land.owner === state.turn && land.ready < land.units) parts.push(`${land.ready} ready`);
     for (const f of spearheads) parts.push(`${nationOf(f).adjective} spearhead, momentum ${state.factions[f].momentum}`);
+    if (marks.mine) parts.push('yours');
     if (marks.selected) parts.push('selected');
     if (marks.attack) parts.push('can attack');
     if (marks.move) parts.push('can move here');
@@ -2574,6 +3104,7 @@ const WarMap = (() => {
   let battle = null;       // what the log and withdraw card need to know about the attack in progress
   let battleEntry = null;  // log entry that the current battle's lines go into
   let lastDeploy = null;
+  let friends = null;      // the war shared with friends, or null when playing alone
 
   /* ---------- Small helpers ---------- */
   function el(tag, props, ...children) {
@@ -2633,6 +3164,7 @@ const WarMap = (() => {
   };
   // A finished game is not worth coming back to.
   function keep() {
+    if (friends) return; // a shared war is kept by the room, and leaves your own saved game be
     kept = write(SAVE_KEY, ended() ? null : Rules.save(state)) && !ended();
   }
 
@@ -2723,6 +3255,7 @@ const WarMap = (() => {
     busy = false;
     state = null;
     closeDialog();
+    $('choose').hidden = true;
     $('game').hidden = true;
     $('start').hidden = false;
     renderStart();
@@ -2772,6 +3305,7 @@ const WarMap = (() => {
     render();
     window.scrollTo(0, 0);
     $('turn-title').focus({ preventScroll: true });
+    if (friends) return;
     if (state.turn !== state.player) runRivals(run);
     else if (state.battle) focusKeyed('withdraw');
   }
@@ -2889,10 +3423,11 @@ const WarMap = (() => {
   }
 
   /* ---------- Turn flow ---------- */
-  const playerTurn = () => state && !state.over && state.turn === state.player;
+  const playerTurn = () => state && !state.over && state.turn === state.player && (!friends || friends.myTurn());
   const playerLost = () => !state.factions[state.player].alive;
-  const ended = () => state.over || playerLost();
-  const canAct = () => playerTurn() && !busy && !playerLost();
+  // With friends the war goes on without a nation that has been knocked out.
+  const ended = () => state.over || (friends ? friends.record.stage === 'over' : playerLost());
+  const canAct = () => playerTurn() && !busy && !playerLost() && !(friends && friends.waiting());
 
   // Animate before redrawing: apply() has already changed the state, and an early redraw would give away the result.
   async function perform(action, token) {
@@ -2907,15 +3442,37 @@ const WarMap = (() => {
     return true;
   }
 
+  // Where the keyboard was when an action was chosen, to put it back afterwards.
+  const whereFocused = () => ({ key: document.activeElement && document.activeElement.dataset.key,
+    inActions: $('actions').contains(document.activeElement) });
+  let focused = null;
+
   async function act(action) {
     if (!canAct()) return;
+    focused = whereFocused();
+    // With friends the action happens when it comes back from the room, to everybody.
+    if (friends) {
+      if (friends.play(action)) render();
+      return;
+    }
     const token = run;
     busy = true;
-    const focusKey = document.activeElement && document.activeElement.dataset.key;
-    const inActions = $('actions').contains(document.activeElement);
     render();
     if (!await perform(action, token)) return;
     busy = false;
+    afterAction(action);
+    if (ended()) return showOver();
+    if (state.turn !== state.player) return runRivals(token);
+    focusAfter();
+  }
+
+  function focusAfter() {
+    if (state.battle) focusKeyed('withdraw');
+    else if (focused && focused.inActions && !focusKeyed(focused.key)) $('turn-title').focus({ preventScroll: true });
+  }
+
+  // What stays selected once your own action has happened.
+  function afterAction(action) {
     if (action.type === 'move' || action.type === 'attack' || action.type === 'battle') target = null;
     if (action.type === 'endSupply' || action.type === 'endTurn') selected = target = null;
     if (selected && state.phase === 'manoeuvre') {
@@ -2923,10 +3480,6 @@ const WarMap = (() => {
       if (t.owner !== state.player || !t.ready) selected = null;
     }
     render();
-    if (ended()) return showOver();
-    if (state.turn !== state.player) return runRivals(token);
-    if (state.battle) focusKeyed('withdraw');
-    else if (inActions && !focusKeyed(focusKey)) $('turn-title').focus({ preventScroll: true });
   }
 
   async function runRivals(token) {
@@ -2954,13 +3507,14 @@ const WarMap = (() => {
 
   function phaseStep() {
     if (!state) return;
-    if (state.over || playerLost()) return showOver();
+    if (ended()) return showOver();
     if (!canAct() || state.battle) return;
     act({ type: state.phase === 'supply' ? 'endSupply' : 'endTurn' });
   }
 
   /* ---------- Selection ---------- */
   function onSelect(id) {
+    if (state && canPlan()) return planSelect(id);
     if (!state || !canAct() || state.battle) return;
     const targets = state.phase === 'manoeuvre' && selected ? Rules.targets(state, selected) : null;
     const isTarget = targets && (targets.attack.includes(id) || targets.move.includes(id));
@@ -2999,7 +3553,8 @@ const WarMap = (() => {
   }
 
   function guidance() {
-    if (state.over || playerLost()) return 'The game is over.';
+    if (ended()) return 'The game is over.';
+    if (friends && !playerTurn()) return watching();
     if (state.turn !== state.player) return `${nation(state.turn).name} is moving.`;
     if (state.battle) return 'First round fought. Press the attack or withdraw.';
     if (state.phase === 'supply') return 'Spend supply on units or forts. Anything unspent carries over.';
@@ -3010,8 +3565,10 @@ const WarMap = (() => {
 
   function renderTurn() {
     const mine = state.turn === state.player;
-    $('turn-title').replaceChildren(`Round ${state.round}: `, mine ? 'your turn, ' : '', who(state.turn));
-    const step = mine ? state.phase : 'rivals';
+    const seat = friends ? friends.seatOf(state.turn) : -1;
+    const whose = mine ? 'your turn, ' : seat >= 0 ? `${friends.nameOf(seat)}’s turn, ` : friends ? 'computer’s turn, ' : '';
+    $('turn-title').replaceChildren(`Round ${state.round}: `, whose, who(state.turn));
+    const step = mine && (!friends || friends.myTurn()) ? state.phase : 'rivals';
     for (const item of $('stepper').children) {
       if (item.dataset.step === step) item.setAttribute('aria-current', 'step');
       else item.removeAttribute('aria-current');
@@ -3170,7 +3727,8 @@ const WarMap = (() => {
 
   function renderActions() {
     let nodes = [];
-    if (canAct()) {
+    if (canPlan()) nodes = renderPlan();
+    else if (canAct()) {
       if (state.battle) nodes = renderBattleCard();
       else if (state.phase === 'supply') nodes = renderSupplyActions();
       else if (selected && target) nodes = renderTargetCard();
@@ -3186,7 +3744,7 @@ const WarMap = (() => {
       const f = state.factions[id];
       const momentum = rule ? `${f.momentum} of ${rule.max}${f.spearhead ? `, ${placeName(f.spearhead)}` : ''}` : '–';
       const name = el('th', { scope: 'row' }, swatch(id), el('span', { className: f.alive ? '' : 'out', textContent: nation(id).name }),
-        id === state.player ? ' (you)' : '');
+        friends ? ` (${ownerWord(id).toLowerCase() === 'you' ? 'you' : ownerWord(id)})` : id === state.player ? ' (you)' : '');
       return el('tr', {}, name, ...[
         lands.length,
         lands.reduce((sum, t) => sum + t.units, 0),
@@ -3198,7 +3756,10 @@ const WarMap = (() => {
 
   function renderMap() {
     const view = { selected, attack: [], move: [], deploy: [] };
-    if (canAct() && !state.battle) {
+    if (friends && friends.nation) view.mine = Object.keys(state.territories).filter((id) => state.territories[id].owner === friends.nation);
+    if (canPlan() && selected && state.territories[selected].owner === state.player) {
+      view.attack = foesOf(selected);
+    } else if (canAct() && !state.battle) {
       if (state.phase === 'supply') {
         if (state.factions[state.player].supply + 1e-9 >= Rules.unitCost(state, state.player)) {
           view.deploy = Object.keys(state.territories).filter((id) => state.territories[id].owner === state.player);
@@ -3219,9 +3780,14 @@ const WarMap = (() => {
     const button = $('phase-button');
     let label = state.phase === 'supply' ? 'Go to manoeuvre' : 'End turn';
     let disabled = busy || Boolean(state.battle);
-    if (state.over || playerLost()) {
+    if (ended()) {
       label = 'See the result';
       disabled = false;
+    } else if (friends && !playerTurn()) {
+      const seat = friends.seatOf(state.turn);
+      label = state.turn === state.player ? 'The computer is playing for you'
+        : seat >= 0 ? `Waiting for ${friends.nameOf(seat)}` : `${nation(state.turn).name} is moving`;
+      disabled = true;
     } else if (state.turn !== state.player) {
       label = `${nation(state.turn).name} is moving`;
       disabled = true;
@@ -3237,6 +3803,7 @@ const WarMap = (() => {
     renderStandings();
     renderPhaseButton();
     renderMap();
+    if (friends) renderFriends();
   }
 
   /* ---------- Game over ---------- */
@@ -3245,6 +3812,7 @@ const WarMap = (() => {
   }
 
   function showOver() {
+    if (friends) return showFriendsOver();
     const won = state.winner === state.player;
     const lands = Object.values(state.territories).filter((t) => t.owner === state.player).length;
     $('over-title').textContent = won ? 'Victory' : 'Defeat';
@@ -3260,6 +3828,388 @@ const WarMap = (() => {
     $('again-button').focus();
   }
 
+  /* ---------- Playing with friends (SPEC.md §16) ----------
+     Only reached through the button that appears when the site offers it, so from disk none of this runs. */
+  let ticking = 0, opening = false, pumping = false, shownWar = 0, confirming = 0, flashing = 0;
+  const drawn = { box: '', choose: '', roster: '' };
+
+  async function playWithFriends() {
+    if (opening || friends) return;
+    opening = true;
+    const f = createTogether(window.Shed, () => performance.now(), () => ({ theatre: theatreId, level }));
+    f.handlers.seats = [2, Object.keys(theatre().nations).length];
+    f.onOver = leftFriends;
+    let room = null;
+    try { room = await window.Shed.multiplayer.open(f.handlers); } catch (e) { /* the button stays */ }
+    opening = false;
+    if (!room) return;
+    f.attach(room);
+    friends = f;
+    run++;
+    state = null;
+    selected = target = null;
+    pumping = false;
+    shownWar = 0;
+    drawn.box = drawn.choose = drawn.roster = '';
+    document.body.classList.add('together');
+    closeDialog();
+    $('change-button').textContent = 'Leave game';
+    ticking = setInterval(tick, 250);
+    f.onNews = pump;
+    pump();
+  }
+
+  function tick() {
+    if (!friends) return;
+    friends.hidden = document.hidden;
+    friends.update();
+    if (!friends) return;
+    if (friends.record.stage === 'choosing') renderChoose();
+    else if (state) renderFriends();
+  }
+
+  function leftFriends() {
+    if (!friends) return;
+    friends = null;
+    clearInterval(ticking);
+    document.body.classList.remove('together');
+    document.title = 'Tactical Command';
+    $('change-button').textContent = 'Change nation';
+    $('roster').hidden = true;
+    $('flash').hidden = true;
+    $('friends-box').replaceChildren();
+    showStart();
+  }
+
+  // Shows what has happened, in order, one thing at a time.
+  async function pump() {
+    if (pumping || !friends) return;
+    pumping = true;
+    const mine = friends;
+    let item;
+    while (friends === mine && (item = mine.next())) {
+      if (item.t === 'load' || item.t === 'begin') {
+        if (item.game) showWar(item.game, item.t);
+        else showChoose();
+      } else if (item.t === 'again') showChoose();
+      else if (item.t === 'rule') await showRule(item);
+      else showWord(item);
+    }
+    if (friends !== mine) return;
+    pumping = false;
+    if (mine.record.stage === 'choosing') return renderChoose();
+    if (!state) return;
+    render();
+    // only once everything has been shown
+    if (mine.record.stage === 'over' && !$('over').open) showOver();
+  }
+
+  function flash(message) {
+    const node = $('flash');
+    node.textContent = message;
+    node.hidden = false;
+    clearTimeout(flashing);
+    flashing = setTimeout(() => { node.hidden = true; }, 1800);
+  }
+
+  function showWar(game, why) {
+    const record = friends.record;
+    game.player = friends.nation || game.player;
+    theatreId = game.theatre;
+    closeDialog();
+    $('choose').hidden = true;
+    $('start').hidden = true;
+    // Back after a break in the same war: keep the log and the map as they are.
+    if (shownWar === record.war && !$('game').hidden) {
+      state = game;
+    } else {
+      open(game);
+      shownWar = record.war;
+      $('roster').hidden = false;
+      if (why === 'load') {
+        for (const n of record.news) {
+          const what = n.kind === 'captured' ? ` took ${placeName(n.land)}` : n.kind === 'out' ? ' was knocked out' : ' won';
+          addEntry(el('p', {}, who(n.nation), `${what} in round ${n.round}.`));
+        }
+        if (record.news.length) addEntry(el('p', { className: 'turn-mark', textContent: 'Lately:' }));
+      }
+      if (friends.nation) {
+        flash(state.turn === friends.nation ? 'Your turn' : `You are ${nation(friends.nation).name}`);
+        announce(`You are ${nation(friends.nation).name}.`);
+      }
+    }
+    if (state.battle) battle = { from: state.battle.from, to: state.battle.to, attackers: state.battle.attackers,
+      defenders: state.territories[state.battle.to].units };
+    document.title = state.turn === friends.nation ? 'Your turn · Tactical Command' : 'Tactical Command';
+    render();
+  }
+
+  async function showRule(item) {
+    if (!state) return;
+    const token = run;
+    const mine = item.seat === friends.seat && !item.computer;
+    const wasTurn = state.turn;
+    // T.next has moved the same game on, so only the showing is left to do.
+    busy = true;
+    const waiting = friends.queue.length;
+    WarMap.speed = SPEEDS[speed] * (waiting > 6 ? 5 : waiting > 2 ? 2.5 : 1.5);
+    for (const event of item.events) {
+      logEvent(event);
+      await WarMap.play(event);
+      if (token !== run) return;
+    }
+    busy = false;
+    if (state.turn !== wasTurn) newTurn();
+    if (mine) {
+      const planned = item.action.type === 'endSupply' && plan;
+      afterAction(item.action);
+      if (planned && planStillGood()) {
+        selected = plan.from;
+        target = plan.to;
+        count = Rules.targets(state, selected).attackMax;
+      }
+      if (item.action.type === 'endSupply') plan = null;
+      render();
+      focusAfter();
+    } else render();
+  }
+
+  let plan = null; // the attack you had in mind while others played
+  const planStillGood = () => state.territories[plan.from].owner === friends.nation
+    && Rules.targets(state, plan.from).attack.includes(plan.to);
+
+  function newTurn() {
+    const my = state.turn === friends.nation;
+    const seat = friends.seatOf(state.turn);
+    plan = my && selected && target ? { from: selected, to: target } : null;
+    if (my) target = null;
+    const words = my ? 'Your turn' : seat >= 0 ? `${friends.nameOf(seat)}’s turn` : `Computer: ${nation(state.turn).name}`;
+    // Computer turns come thick and fast; the strip over the map is enough for them.
+    if (my || seat >= 0) flash(words);
+    if (my) announce('Your turn.');
+    document.title = my ? 'Your turn · Tactical Command' : 'Tactical Command';
+  }
+
+  // Nudges, cheers and who has come and gone.
+  function showWord(item) {
+    if (item.t === 'players') return;
+    if (!state) return;
+    const name = item.seat >= 0 ? friends.nameOf(item.seat) : '';
+    const me = item.seat === friends.seat;
+    const say = (words, big) => {
+      addEntry(el('p', { textContent: words }));
+      announce(words);
+      if (big) flash(big);
+    };
+    if (item.t === 'nudge') {
+      if (item.to === friends.seat) say(`${name} gives you a nudge: your turn when you’re ready.`, `${name} is ready when you are`);
+      else say(me ? `You nudge ${friends.nameOf(item.to)}.` : `${name} nudges ${friends.nameOf(item.to)}.`);
+    } else if (item.t === 'cheer') say(me ? 'You cheer.' : `${name} cheers!`, me ? 'You cheer!' : `${name} cheers!`);
+    else if (item.t === 'cover') {
+      say(item.of === friends.seat ? 'The computer is playing this turn for you.' : `The computer plays this turn for ${friends.nameOf(item.of)}.`);
+    } else if (item.t === 'takeback') say(me ? 'You take your turn back.' : `${name} is back and takes over again.`);
+    else if (item.t === 'gone') say(`${name} has left. The computer takes over their nation.`);
+    render();
+  }
+
+  const ownerWord = (id) => {
+    const seat = friends.seatOf(id);
+    return seat < 0 ? 'Computer' : seat === friends.seat ? 'You' : friends.nameOf(seat);
+  };
+
+  function watching() {
+    if (state.turn === friends.nation) return 'The computer is playing this turn for you.';
+    const seat = friends.seatOf(state.turn);
+    const doing = seat >= 0 ? `${friends.nameOf(seat)} is playing.` : `The computer is playing ${nation(state.turn).name}.`;
+    if (!friends.nation || playerLost()) return `${doing} Your nation is out: watch how it ends.`;
+    return `${doing} Plan ahead: pick your land, then a neighbour.`;
+  }
+
+  /* Looking ahead while others play: the odds if nothing changed. Nothing is sent. */
+  const canPlan = () => !!(friends && state && friends.nation && !playerLost() && !ended() && !friends.myTurn()
+    && state.turn !== friends.nation);
+  const foesOf = (id) => Rules.neighbours(state, id, friends.nation).filter((n) => state.territories[n.id].owner !== friends.nation)
+    .map((n) => n.id);
+
+  function planSelect(id) {
+    if (busy) return; // a redraw now would give away a fight that is still being shown
+    if (selected && id && state.territories[selected].owner === friends.nation && foesOf(selected).includes(id)) target = id;
+    else {
+      selected = id;
+      target = null;
+    }
+    render();
+    if (narrow.matches && id && $('actions').firstChild) $('actions').scrollIntoView({ block: 'nearest' });
+  }
+
+  function renderPlan() {
+    if (!selected || state.territories[selected].owner !== friends.nation) return [];
+    const units = Math.min(Rules.attackLimit(state, friends.nation), state.territories[selected].units - 1);
+    const card = (title, ...more) => [el('div', { className: 'card' }, el('h3', { textContent: title }), ...more,
+      el('div', { className: 'button-row' }, actionButton('cancel', 'Clear plan', () => { selected = target = null; render(); })))];
+    if (!target || !foesOf(selected).includes(target)) {
+      return card(`Planning from ${placeName(selected)}`, el('p', { className: 'muted', textContent: 'Pick a neighbour to see the odds.' }));
+    }
+    if (units < 1) return card(`Planning from ${placeName(selected)}`, el('p', { className: 'muted', textContent: 'It needs two units to attack.' }));
+    return card(`Plan: ${placeName(selected)} to ${placeName(target)} with ${units}`,
+      el('p', { className: 'muted', textContent: 'As things stand now. Nothing is sent, and it waits for your turn.' }),
+      ...forecastView(Rules.forecast(state, selected, target, units), false, selected, target).filter(Boolean));
+  }
+
+  // The strip over the map and the buttons for friends. Redrawn only when they change, to keep the keyboard's place.
+  function renderFriends() {
+    if (!friends || !state) return;
+    const record = friends.record;
+    const rows = state.order.map((id) => {
+      const seat = friends.seatOf(id);
+      const player = friends.players.find((p) => p.seat === seat);
+      let owner = ownerWord(id);
+      if (record.covered && record.game && record.game.turn === id) owner += ', computer covering';
+      else if (seat >= 0 && seat !== friends.seat && (!player || player.state !== 'here')) owner += ' (away)';
+      return [id, owner, state.turn === id && !ended(), state.factions[id].alive];
+    });
+    const signature = JSON.stringify([theatreId, rows]);
+    if (signature !== drawn.roster) {
+      drawn.roster = signature;
+      $('roster').replaceChildren(...rows.map(([id, owner, current, alive]) => {
+        const item = el('li', {}, swatch(id), el('span', {},
+          el('span', { className: alive ? '' : 'out', textContent: `${current ? '▶ ' : ''}${nation(id).name}` }),
+          el('small', { textContent: alive ? owner : `${owner}, out` })));
+        item.setAttribute('aria-current', String(current));
+        return item;
+      }));
+    }
+
+    const seat = ended() ? -1 : friends.seatOf(state.turn);
+    const name = seat >= 0 ? friends.nameOf(seat) : '';
+    if (confirming !== state.turnCount) confirming = 0;
+    const offers = { take: friends.mayTakeBack(), cover: friends.coverOffer(), nudge: friends.nudgeOffer(), cheer: friends.mayCheer(),
+      asking: confirming === state.turnCount };
+    const box = JSON.stringify([offers, name]);
+    if (box === drawn.box) return;
+    drawn.box = box;
+    const buttons = [];
+    const button = (key, label, onClick, primary) => {
+      const node = actionButton(key, label, () => { onClick(); drawn.box = ''; renderFriends(); }, '', primary);
+      buttons.push(node);
+    };
+    let question = null;
+    if (offers.take) button('takeback', 'Take back my turn', () => friends.takeBack(), true);
+    if (offers.cover && offers.asking) {
+      question = el('p', { textContent: `Let the computer play this one turn for ${name}? They can take it back at any time.` });
+      button('cover-yes', 'Yes, let it play', () => { confirming = 0; friends.cover(); });
+      button('cover-no', 'No, wait for them', () => { confirming = 0; });
+    } else if (offers.cover) button('cover', `Let the computer play ${name}’s turn`, () => { confirming = state.turnCount; });
+    if (offers.nudge) button('nudge', `Nudge ${name}`, () => friends.nudge());
+    if (offers.cheer && !ended()) button('cheer', 'Cheer', () => friends.cheer());
+    $('friends-box').replaceChildren(...[question, buttons.length ? el('div', { className: 'button-row' }, ...buttons) : null].filter(Boolean));
+  }
+
+  function showChoose() {
+    run++;
+    busy = false;
+    state = null;
+    plan = null;
+    selected = target = null;
+    shownWar = 0;
+    closeDialog();
+    $('start').hidden = true;
+    $('game').hidden = true;
+    $('choose').hidden = false;
+    document.title = 'Tactical Command';
+    drawn.choose = '';
+    renderChoose();
+    window.scrollTo(0, 0);
+    $('choose-title').focus({ preventScroll: true });
+  }
+
+  function renderChoose() {
+    if (!friends || $('choose').hidden) return;
+    const record = friends.record;
+    const names = record.picks.map((_, seat) => (seat === friends.seat ? 'You' : friends.nameOf(seat)));
+    const signature = JSON.stringify([record.theatre, record.level, record.picks, record.gone, names, friends.ready(),
+      friends.mayBegin(), friends.mayConfigure(), record.seats]);
+    if (signature === drawn.choose) return;
+    drawn.choose = signature;
+    const focusKey = document.activeElement && document.activeElement.dataset.key;
+    theatreId = record.theatre;
+    if (!record.seats) {
+      $('choose-status').textContent = 'Getting ready…';
+      $('choose-setup').hidden = true;
+      $('choose-nations').replaceChildren();
+      $('choose-start').hidden = true;
+      return;
+    }
+    const data = theatre();
+    $('choose-note').textContent = `${data.name}, ${LEVELS[record.level].name}. ${data.rule.text ? `${data.rule.name}: ${data.rule.text} ` : ''}`
+      + 'Nobody picked takes the computer. Who moves first is drawn by chance.';
+    const choice = (key, label, pressed, onClick) => {
+      const node = el('button', { type: 'button' }, label);
+      node.dataset.key = key;
+      node.setAttribute('aria-pressed', String(pressed));
+      node.addEventListener('click', onClick);
+      return node;
+    };
+    $('choose-setup').hidden = !friends.mayConfigure();
+    $('choose-theatres').replaceChildren(...openTheatres(record.seats).map((id) =>
+      choice(`theatre-${id}`, THEATRES[id].name, id === record.theatre, () => friends.configure(id, friends.record.level))));
+    $('choose-levels').replaceChildren(...Object.entries(LEVELS).map(([id, l]) =>
+      choice(`level-${id}`, l.name, id === record.level, () => friends.configure(friends.record.theatre, id))));
+    $('choose-nations').replaceChildren(...Object.keys(data.nations).map((id) => {
+      const f = data.nations[id];
+      const seat = friends.seatOf(id);
+      const card = el('button', { type: 'button', className: 'nation', disabled: seat >= 0 && seat !== friends.seat },
+        el('span', { className: 'nation-name' }, swatch(id), f.name),
+        el('span', { className: 'taken', textContent: seat < 0 ? 'Free' : seat === friends.seat ? '✓ Yours' : `Taken by ${friends.nameOf(seat)}` }),
+        el('span', {}, el('span', { className: 'term', textContent: 'Strength' }), f.strength),
+        el('span', {}, el('span', { className: 'term', textContent: 'Catch' }), f.catch));
+      card.dataset.key = `nation-${id}`;
+      card.setAttribute('aria-pressed', String(seat === friends.seat));
+      card.addEventListener('click', () => friends.pick(id));
+      return card;
+    }));
+    const waitingFor = names.filter((_, seat) => record.picks[seat] === null && !record.gone[seat] && seat !== friends.seat);
+    $('choose-status').textContent = !friends.nation ? 'Pick a nation.'
+      : waitingFor.length ? `Waiting for ${waitingFor.join(' and ')} to choose.`
+        : friends.mayBegin() ? 'Everybody has chosen.' : `${friends.nameOf(0)} starts the war.`;
+    $('choose-start').hidden = !friends.mayBegin();
+    $('choose-start').disabled = !friends.ready();
+    if (focusKey) {
+      const node = document.querySelector(`#choose [data-key="${focusKey}"]:not(:disabled)`);
+      if (node) node.focus({ preventScroll: true });
+    }
+  }
+
+  function showFriendsOver() {
+    const won = state.winner && state.winner === friends.nation;
+    const needed = theatre().capitalsToWin;
+    const seat = state.winner ? friends.seatOf(state.winner) : -1;
+    const winner = state.winner ? (seat >= 0 ? `${friends.nameOf(seat)}’s ${nation(state.winner).name}` : `${nation(state.winner).name}, played by the computer,`) : '';
+    $('over-title').textContent = won ? 'Victory' : 'The war is over';
+    $('over-text').textContent = !state.winner ? 'Every friend’s nation has fallen. The computer holds the field. Well fought.'
+      : `${won ? nation(state.winner).name : winner} holds ${needed ? `${needed} capitals` : 'every rival capital'}. Good game, everyone.`;
+    const lands = Object.values(state.territories).filter((t) => t.owner === friends.nation).length;
+    $('over-stats').replaceChildren(
+      el('li', { textContent: `Rounds played: ${state.round}` }),
+      el('li', { textContent: `Your territories: ${lands} of ${Object.keys(state.territories).length}` }));
+    if (!$('over').open) $('over').showModal();
+    $('again-button').focus();
+  }
+
+  function askToLeave() {
+    $('quit-question').textContent = 'Leave for good? The computer takes over your nation. To stop for now, just close the page.';
+    $('quit-yes').textContent = 'Leave game';
+    $('quit-confirm').hidden = false;
+    $('quit-no').focus();
+  }
+
+  async function offerFriends() {
+    if (!await window.Shed?.multiplayer?.available()) return; // from disk there is no Shed
+    $('friends-play').hidden = false;
+    $('friends-play').addEventListener('click', playWithFriends);
+    if (location.hash.startsWith('#room=')) playWithFriends();
+  }
+
   /* ---------- Wiring ---------- */
   function setSpeed(value) {
     speed = Object.hasOwn(SPEEDS, value) ? value : 'normal';
@@ -3271,10 +4221,14 @@ const WarMap = (() => {
   $('start-button').addEventListener('click', startGame);
   $('carry-on-button').addEventListener('click', carryOn);
   $('phase-button').addEventListener('click', phaseStep);
-  $('again-button').addEventListener('click', startGame);
-  $('change-button').addEventListener('click', showStart);
+  $('again-button').addEventListener('click', () => (friends ? friends.again() : startGame()));
+  $('change-button').addEventListener('click', () => (friends ? friends.leave() : showStart()));
+  $('choose-start').addEventListener('click', () => friends && friends.begin());
+  $('choose-leave').addEventListener('click', () => friends && friends.leave());
+  addEventListener('load', offerFriends);
   $('speed').addEventListener('change', () => setSpeed($('speed').value));
   $('quit-button').addEventListener('click', () => {
+    if (friends) return askToLeave();
     const leaving = kept && !ended();
     $('quit-question').textContent = leaving ? 'Leave this game? It is saved for later.' : 'Abandon this game?';
     $('quit-yes').textContent = leaving ? 'Leave' : 'Abandon';
@@ -3285,7 +4239,7 @@ const WarMap = (() => {
     $('quit-confirm').hidden = true;
     $('quit-button').focus();
   });
-  $('quit-yes').addEventListener('click', showStart);
+  $('quit-yes').addEventListener('click', () => (friends ? friends.leave() : showStart()));
 
   document.addEventListener('keydown', (event) => {
     if (!state || event.repeat || event.ctrlKey || event.metaKey || event.altKey || $('over').open) return;
@@ -3293,7 +4247,7 @@ const WarMap = (() => {
       if (!$('quit-confirm').hidden) {
         $('quit-confirm').hidden = true;
         $('quit-button').focus();
-      } else if (canAct() && !state.battle && selected) {
+      } else if ((canPlan() || (canAct() && !state.battle)) && selected) {
         cancelSelection();
         $('turn-title').focus({ preventScroll: true });
       }
