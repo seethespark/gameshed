@@ -247,3 +247,16 @@ func TestTidy(t *testing.T) {
 		t.Errorf("tidy = %q, %v", out, err)
 	}
 }
+
+// The secret stays the same, so running deploy.sh again doesn't stop the timer that has it.
+func TestTidySecret(t *testing.T) {
+	env := newEnv(t)
+	do(t, env, "migrate")
+	first, err := do(t, env, "tidy-secret")
+	if err != nil || len(strings.TrimSpace(first)) < 32 {
+		t.Fatalf("printed %d characters, %v", len(first), err)
+	}
+	if again, err := do(t, env, "tidy-secret"); err != nil || again != first {
+		t.Errorf("another secret the second time, %v", err)
+	}
+}

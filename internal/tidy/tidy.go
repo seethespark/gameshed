@@ -219,3 +219,14 @@ func (r Runs) Recent(ctx context.Context, limit int) ([]Run, error) {
 		return run, row.Scan(&run.Started, &run.Finished, &run.Counts)
 	})
 }
+
+// Overdue reports whether none of these runs finished in the last two days. A missed night is made up
+// the next one; two mean that something is wrong.
+func Overdue(runs []Run, now time.Time) bool {
+	for _, r := range runs {
+		if r.Finished != nil && now.Sub(*r.Finished) < 48*time.Hour {
+			return false
+		}
+	}
+	return true
+}

@@ -1,0 +1,23 @@
+# Deletes the live site's old records, by asking it to. gameshed-daily.timer runs it.
+[Unit]
+Description=Delete Game Shed records whose time is up
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/gameshed-daily/site
+ExecStart=/usr/local/sbin/gameshed-daily ${SITE} %d/header
+# Readable by root alone, and handed to this service without being on any command line.
+LoadCredential=header:/etc/gameshed-daily/header
+TimeoutStartSec=2h
+
+DynamicUser=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service

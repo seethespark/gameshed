@@ -47,10 +47,12 @@ func TestTheFilesAreKeptApart(t *testing.T) {
 		"development here":                 {".env", "APP_ENV=development\n" + here, setup.FromEnviron, nil},
 		"development, the live database":   {".env", "APP_ENV=development\n" + live, setup.FromEnviron, setup.ErrNotLocal},
 		"production":                       {".env.production", "APP_ENV=production\nENCRYPTION_KEY=k\n" + live, hosted("production"), nil},
-		"production with no key":           {".env.production", "APP_ENV=production\n" + live, hosted("production"), setup.ErrNoFile},
-		"production that says development": {".env.production", "APP_ENV=development\nENCRYPTION_KEY=k\n" + live, hosted("production"), setup.ErrNoFile},
+		"production with no key":           {".env.production", "APP_ENV=production\n" + live, hosted("production"), setup.ErrNoLine},
+		"production that says development": {".env.production", "APP_ENV=development\nENCRYPTION_KEY=k\n" + live, hosted("production"), setup.ErrWrongFile},
 		"preview":                          {".env.preview", "APP_ENV=preview\nENCRYPTION_KEY=k\n" + live, hosted("preview"), nil},
-		"preview that says production":     {".env.preview", "APP_ENV=production\nENCRYPTION_KEY=k\n" + live, hosted("preview"), setup.ErrNoFile},
+		"preview that says production":     {".env.preview", "APP_ENV=production\nENCRYPTION_KEY=k\n" + live, hosted("preview"), setup.ErrWrongFile},
+		"preview with a longer name":       {".env.preview", "APP_ENV=preview\nENCRYPTION_KEY=k\nDATABASE_URL_PREVIEW=postgres://a:b@db.example.com/c\n", hosted("preview"), setup.ErrMisnamed},
+		"preview with an empty line":       {".env.preview", "APP_ENV=preview\nENCRYPTION_KEY=k\nDATABASE_URL=\n", hosted("preview"), setup.ErrNoLine},
 		"production with only a .env":      {".env", "APP_ENV=production\nENCRYPTION_KEY=k\n" + live, hosted("production"), setup.ErrNoFile},
 	} {
 		t.Run(name, func(t *testing.T) {

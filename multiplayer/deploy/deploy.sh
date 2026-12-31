@@ -49,8 +49,18 @@ for i in preview production; do
 done
 [ -n "$install" ] || exit 1
 
-tar -C multiplayer/deploy -cf - install.sh update.sh gameshed-multiplayer@.service gameshed-multiplayer-update.service gameshed-multiplayer-update.timer |
-	ssh -i "$SSH_KEY" "$SERVER" "d=\$(mktemp -d) && tar -C \"\$d\" -xf - $install"
+files=$(mktemp -d)
+trap 'rm -rf "${files:?}"' EXIT
+cp multiplayer/deploy/*.sh multiplayer/deploy/*.service multiplayer/deploy/*.timer "$files"
+if [ -e .env.production ]; then
+	# The one secret the server holds. It goes in a file, so that it is on nobody's command line.
+	secret=$(go run ./cmd/gameshed-admin -production tidy-secret)
+	(umask 077 && echo "Authorization: Bearer $secret" >"$files/header")
+	install="$install && bash \"\$d/install-daily.sh\" $PRODUCTION_SITE"
+fi
+
+tar -C "$files" -cf - . |
+	ssh -i "$SSH_KEY" "$SERVER" "d=\$(mktemp -d) && trap 'rm -rf \"\$d\"' EXIT && tar -C \"\$d\" -xf - $install"
 
 if [ -e .env.preview ]; then
 	# The preview is for trying things, so it is told about its service straight away.

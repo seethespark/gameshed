@@ -61,8 +61,11 @@ it has one, is trimmed without saying anything.
 - **Who can see it:** `/admin/audit` shows the last 7 runs and how many of each went, never whose. Permission
   `audit.read`.
 
-**Nothing calls it daily yet.** Vercel's cron can only send the secret held in an environment variable called
-`CRON_SECRET`, not a database setting, and the standard prefers settings. That choice is Nick's.
+**A timer on the multiplayer server calls it each night** after 3 (`multiplayer/deploy/daily.sh`, set up by `make multiplayer-server`),
+again and again until the run has finished. It holds the secret, which can start a run and do nothing else, and no database
+password. `gameshed-admin -production tidy-secret` makes the secret. Only the live site has a timer: a preview holds nobody's real records.
+
+**If it stops,** `/admin/audit` says so once two days have passed with no finished run.
 
 ## The change logs
 
