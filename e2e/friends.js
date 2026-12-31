@@ -69,6 +69,9 @@ function together(test, expect, offset) {
         execFileSync(path.join(bin, 'gameshed-admin'), ['set', key], { cwd: root, env, input: '' });
       }
       sql("UPDATE gameshed.gate SET is_open = false WHERE gate_key = 'feature.multiplayer'");
+      // Everybody here joins from one address, which may only join 20 times an hour. Give the specs
+      // after this one their tries back: this database is only for tests.
+      sql('DELETE FROM gameshed.attempt_count');
     }
     if (dir) fs.rmSync(dir, { recursive: true, force: true });
   });

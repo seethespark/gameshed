@@ -3004,8 +3004,8 @@ if (typeof document !== 'undefined') (() => {
       : seats.length < 2 ? 'Everyone else has gone' : won.length > 1 ? 'A tie: ' + who + '!' : you ? 'You win!' : who + ' wins!';
     $('hCard').textContent = title;
     $('cardLine').textContent = over && seats.length < 2 ? 'Make a new game to play with friends again.'
-      : g.first === Together.NOBODY ? 'No ducks this time. The Quackometer blames the scraps.'
-      : 'First duck: ' + (g.first === friends.seat ? 'you!' : friends.nameOf(g.first) + '.');
+      : (over ? 'Last round. ' : '') + (g.first === Together.NOBODY ? 'No ducks this time. The Quackometer blames the scraps.'
+        : 'First duck: ' + (g.first === friends.seat ? 'you!' : friends.nameOf(g.first) + '.'));
     $('cardRows').textContent = '';
     for (const i of seats) {
       const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');

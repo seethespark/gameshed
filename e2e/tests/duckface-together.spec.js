@@ -121,7 +121,8 @@ test.describe('Duck Face with friends', () => {
     await expect(me.getByRole('heading', { name: 'Round 1 done' })).toBeVisible({ timeout: 40_000 });
     await shoot(me, 'duck-7-four-card', sizes);
     for (let n = 2; n <= 5; n++) {
-      for (const p of pages) await expect.poll(async () => (await state(p)).game.round, { timeout: 30_000 }).toBe(n);
+      // an order may refuse the test's plain duck ("exactly three scraps"), and then the whole clock runs
+      for (const p of pages) await expect.poll(async () => (await state(p)).game.round, { timeout: 150_000 }).toBe(n);
       await me.waitForTimeout(1200);
       if (n === 3) await shoot(me, 'duck-8-order', sizes);
       for (const p of n === 5 ? [rest[0]] : pages) await makeDuck(p);
