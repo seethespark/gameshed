@@ -1,0 +1,24 @@
+{{define "content"}}
+{{- template "evidence-rules"}}
+<div class="card">
+<h2>{{.Data.What}}, {{at .Data.At}}</h2>
+{{- if .Data.Held}}
+<p class="off">{{t "admin.evidence.held"}} <a href="/admin/evidence">{{t "admin.evidence.title"}}</a></p>
+{{- end}}
+<p>{{t "admin.evidence.what"}}</p>
+<p>{{t "admin.evidence.soon"}}</p>
+<p>{{t "admin.evidence.year"}}</p>
+<form method="post" action="/admin/concerns/keep">
+<input type="hidden" name="concern" value="{{.Data.ID}}">
+<fieldset>
+<legend>{{t "admin.evidence.whose"}}</legend>
+{{- range .Data.People}}
+<label class="tick"><input type="checkbox" name="person" value="{{.Account}}" checked> {{.Name}}</label>
+{{- else}}
+<p>{{t "admin.evidence.nobody"}}</p>
+{{- end}}
+</fieldset>
+<button class="main">{{t "admin.evidence.keep"}}</button>
+</form>
+</div>
+{{end}}

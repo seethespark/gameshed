@@ -1,0 +1,12 @@
+{{define "content"}}
+<div class="card">
+<p>{{t "admin.evidence.hold"}} {{at .Data.Taken}}{{with .Data.Reference}}, <span class="typed">{{.}}</span>{{end}}</p>
+<p><strong>{{t "admin.evidence.sure"}}</strong></p>
+<form method="post" action="/admin/evidence/end">
+<input type="hidden" name="hold" value="{{.Data.ID}}">
+<input type="hidden" name="sure" value="yes">
+<button class="grave">{{t "admin.evidence.end.yes"}}</button>
+</form>
+<p><br><a href="/admin/evidence">{{t "admin.evidence.end.no"}}</a></p>
+</div>
+{{end}}

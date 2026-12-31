@@ -21,6 +21,8 @@ import (
 	"gameshed/internal/admin"
 	"gameshed/internal/audit"
 	"gameshed/internal/collect"
+	"gameshed/internal/evidence"
+	held "gameshed/internal/evidence/mem"
 	"gameshed/internal/feedback"
 	heard "gameshed/internal/feedback/mem"
 	"gameshed/internal/gate"
@@ -75,6 +77,7 @@ type world struct {
 	allowed bool
 	now     time.Time
 	tokens  *kept.Store
+	held    *held.Store
 }
 
 func newWorld(t *testing.T) *world {
@@ -108,7 +111,10 @@ func newWorld(t *testing.T) *world {
 	w.tokens = kept.New()
 	w.stars = &starred.Store{Games: map[string]*time.Time{"balloons": nil, "new": nil}, Now: time.Now}
 	var m *members.Pages
-	w.pages = admin.New(admin.Pages{Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key}, Gates: w.gates, Usage: w.usage, Feedback: w.said,
+	w.people.OutKey = make([]byte, 32)
+	w.held = &held.Store{Names: map[ids.UUID]string{}, People: map[ids.UUID]evidence.Person{}}
+	w.pages = admin.New(admin.Pages{Evidence: &evidence.Service{Store: w.held, People: w.held, Concerns: w.heard, Cipher: cipher, Now: func() time.Time { return w.now }},
+		Accounts: w.people, Roles: w.roles, Passkeys: w.keys, Settings: w.conf, Changes: w.changes, Limits: limits, Fixed: []string{collect.Key}, Gates: w.gates, Usage: w.usage, Feedback: w.said,
 		Insights: &insights.Tokens{Store: w.tokens, Now: func() time.Time { return w.now }},
 		Stars:    &votes.Service{Store: w.stars, Now: time.Now},
 		Who:      func(r *http.Request) (account.Account, string, bool, error) { return m.Who(r) }})

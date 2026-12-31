@@ -58,6 +58,7 @@ One line for each day each thing happened, and `count` null where held back. A d
 | `joined`, `joined_google` (accounts made), `confirmed` | `sign_in_event` | sign-in, Google sign-in |
 | `signed_in`, `signed_in_google`, `google_connected`, `google_failed` | `sign_in_event` | Google sign-in |
 | `child_added`, `family_joined`, `handover_asked`, `handed_over` | `sign_in_event` | families |
+| `kept_out_refused` (a banned address or Google account turned away. No account) | `sign_in_event` | evidence |
 | `family_made` | `player_group` | |
 | `concern_raised`, `concern_resolved` | `concern`. Counts only: no kind, room or child | feedback |
 | `rooms_made`, `rooms_finished` (by the day each happened; 30 days back) | `multiplayer_room` | multiplayer |
