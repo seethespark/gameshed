@@ -105,7 +105,7 @@ A game must work when `Shed` is missing. The line is added only while collecting
   not only signing in. A family's accounts are used if any one of them is, so a child who plays keeps the whole family.
 - **Sign-up** asks for an email, a password and a nickname, and asks plainly whether you are 13 or over. If not, it
   explains how a parent can set you up. No birthday is asked for or stored.
-- **Passwords** are at least 15 characters, with no other rules, checked against known breached passwords.
+- **Passwords** are at least 8 characters, with no other rules, checked against known breached passwords.
 - **A line beside each question** says why we ask it.
 - **Nicknames** are the only name anyone else sees. So that one can't carry a message, a blocked-word list applies, there are at most 4 digits and 3 changes a day, and it stays the same for the life of a room. One an administrator resets stays reset until they allow another. They needn't be unique, and we say not to use a full name. Everyone
   chooses one; until then they are "New player". The name Google sends is usually a real one, so we never store it. Signing in with Google is in

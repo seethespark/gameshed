@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -74,7 +75,7 @@ func open(t *testing.T) *visitor {
 	svc.Hash = password.HashForTests
 	svc.Check = func(_ context.Context, pass string, _ ...string) error {
 		if len(pass) < password.MinLength {
-			return password.ErrTooShort.With("min", "15")
+			return password.ErrTooShort.With("min", strconv.Itoa(password.MinLength))
 		}
 		return nil
 	}
@@ -376,7 +377,7 @@ func TestResettingFromThePages(t *testing.T) {
 	o.want("opening it", code, body, 200, "members.reset.go")
 	_, secret, _ := strings.Cut(link, "link=")
 	code, body, _ = o.do("POST", "/reset", "link", secret, "password", "short")
-	if code != 422 || !strings.Contains(body, "at least 15") || !strings.Contains(body, secret) {
+	if code != 422 || !strings.Contains(body, "at least 8") || !strings.Contains(body, secret) {
 		t.Errorf("a short password: %d %s", code, trim(body))
 	}
 	if code, _, _ = o.do("POST", "/reset", "link", secret, "password", "seven quiet geese in a row"); code != 303 {
