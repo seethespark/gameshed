@@ -13,7 +13,7 @@ The plan, and a log of decisions and departures from the standard or the spec.
 | **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17, GS37 | done, 2027-01-01 |
 | **5 Together** | The multiplayer service, then each game | GS36, GS43, GS50 (GS18–GS26, GS42, GS44–GS46, GS51 done) | in progress |
 | **6 Bigger games** | Theatres, characters, daily runs | GS47, GS48, GS49 (GS27–GS34 done) | in progress |
-| **7 Friends** | An address book, and asking a friend to play | GS52, GS53 | in progress |
+| **7 Friends** | An address book, and asking a friend to play | GS52, GS53 | built, 2027-01-01 |
 
 Stages 1 to 3 are in order. Stage 6 needs none of the others except where marked, so it can run alongside. **Accounts
 don't open to the public until GS4 is accepted.**
@@ -169,3 +169,5 @@ don't open to the public until GS4 is accepted.**
   GS21 (the load test) and GS44 (the law's own text) is in the README's list.
 - **2027-01-01** GS52: a room now asks before somebody joins whether it would make them friends, which adds one address to `multiplayer/SPEC.md` §3. "Don't ask again"
   can't be undone outside the family. "Something's wrong" beside a friend doesn't say which friend, as a concern's tables only know rooms.
+- **2027-01-01** GS53: a page in view asks the web server every 15 seconds whether a friend wants to play, for anybody with friends or family on their list: 240 requests in
+  an hour. If that nears what the host allows, the multiplayer service carries it instead. The strip asks "Leave this game?" on every game's page, as it can't tell whether one is being played.

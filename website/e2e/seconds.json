@@ -1,4 +1,6 @@
 {
+  "strip desktop": 8,
+  "strip phone": 8,
   "alone-golden desktop": 9,
   "alone-golden phone": 1,
   "duckface-together desktop": 44,
