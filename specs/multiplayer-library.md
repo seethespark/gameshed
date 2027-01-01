@@ -76,6 +76,9 @@ table in the file: plain British English for a nine-year-old.
   nickname, with **Let in** and **No**. "Only let in people you know."
 - **Joining from a link:** **Ask to join**, then "Waiting for Sam to let you in…". Somebody not yet let in or asking is told nothing about a
   room, so the first screen can't name whose it is.
+- **Friends** (`specs/friends.md`): where being let in would make the two friends, the join button says **Join and be friends**, with a line
+  saying so, and the maker sees "Letting Sam in makes you friends." beside the request. Otherwise the words are as above. The library learns it
+  from `POST /play/rooms/{code}/friends` before asking, and from each entry under `asking`. It is told yes or no, never why.
 - **Signed out:** a link to sign in. The room stays in the address, to come back to.
 - **Refused, full, gone, family only:** the server's own words, and a way out.
 - The lobby asks the server for news every 2 seconds while it is open and visible, and never otherwise.

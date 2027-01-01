@@ -25,7 +25,7 @@ both that a player meets such content, and that the service is used to commit or
 | Child users | **Yes** | See the access assessment |
 | User profiles | **Yes** | A nickname is a small profile |
 | Anonymous profiles | **Yes** | Nobody's name is checked. Visitors without accounts cannot meet other players |
-| User connections (following, friends) | No | A room is not a lasting connection. There is no friends list |
+| User connections (following, friends) | Yes, once `feature.friends` is opened | A list of friends, made by both saying yes to a link or by being let into a game. No search, suggestions or messages |
 | User groups | Arguably | A family, and a room of up to 8. Neither can be found or browsed |
 | Direct messaging, encrypted messaging | No | |
 | Livestreaming, comments, posting pictures or video | No | |
@@ -87,6 +87,9 @@ address and they cannot change their nickname.
   is designed to ask again every 2 seconds, so **it can be used as a slow, 24-character message channel**, including by somebody only
   waiting to be let in.
 - Nicknames need not be unique, so somebody can copy a friend's.
+- **A friends list raises the risk of contact** (built, GS52, and closed until `feature.friends` is opened). A link or one game can make a
+  lasting connection. An under-13 whose parents have allowed friends can add somebody the parents don't know, and the parents find out only
+  by looking at the list. The levels below were set without this and **need reviewing before it is opened**.
 
 **Level: low, on condition that nickname changes are stopped from reaching a room (change 4 in
 [`measures.md`](measures.md)). Without that change, record it as medium.**

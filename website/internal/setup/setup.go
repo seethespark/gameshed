@@ -210,6 +210,10 @@ func (e Env) FlowKey() ([]byte, error) { return e.derive("gameshed google flow")
 // and is for that alone.
 func (e Env) OutKey() ([]byte, error) { return e.derive("gameshed kept out") }
 
+// FriendKey keys the hashes of the codes in friends' links. It comes from the encryption key, and
+// is for that and naming family in the friends pages.
+func (e Env) FriendKey() ([]byte, error) { return e.derive("gameshed friends") }
+
 // Cipher encrypts with the encryption key, for what is kept encrypted outside the settings.
 func (e Env) Cipher() (*settings.Cipher, error) {
 	key, err := settings.DecodeKey(e.EncryptionKey)

@@ -55,6 +55,7 @@ func NewWeb(w Web) *Web {
 		"GET /play/rooms":                  w.mine,
 		"GET /play/rooms/{code}":           w.look,
 		"POST /play/rooms/{code}/ask":      w.ask,
+		"POST /play/rooms/{code}/friends":  w.friends,
 		"POST /play/rooms/{code}/let-in":   w.decide(true),
 		"POST /play/rooms/{code}/refuse":   w.decide(false),
 		"POST /play/rooms/{code}/ticket":   w.ticket,
@@ -143,6 +144,8 @@ type (
 	askingView struct {
 		ID       string `json:"id"`
 		Nickname string `json:"nickname"`
+		Friends  bool   `json:"friends,omitempty"` // letting them in makes the two friends
+		account  ids.UUID
 	}
 	passView struct {
 		Address string `json:"address"`
@@ -167,7 +170,18 @@ func show(r Room, me Player) roomView {
 		case p.Admitted != nil && (me.In() || p.Account == r.Maker):
 			v.Players = append(v.Players, playerView{p.Seat, p.Nickname, p.Left != nil})
 		case p.Waiting() && me.In() && me.Account == r.Maker:
-			v.Asking = append(v.Asking, askingView{p.ID.String(), p.Nickname})
+			v.Asking = append(v.Asking, askingView{ID: p.ID.String(), Nickname: p.Nickname, account: p.Account})
+		}
+	}
+	return v
+}
+
+// forMaker is show, saying whom letting in would make a friend.
+func (w *Web) forMaker(ctx context.Context, r Room, me Player) roomView {
+	v := show(r, me)
+	if f := w.Rooms.Friends; f != nil {
+		for i, a := range v.Asking {
+			v.Asking[i].Friends = !a.account.IsZero() && f.Would(ctx, me.Account, a.account)
 		}
 	}
 	return v
@@ -208,7 +222,7 @@ func (w *Web) mine(ctx context.Context, p player, _ string, r *http.Request) (an
 	for _, room := range rooms {
 		if _, ok := p.game(room.Game); ok && (only == "" || only == room.Game) {
 			me, _ := room.Of(p.ID)
-			v.Rooms = append(v.Rooms, show(room, me))
+			v.Rooms = append(v.Rooms, show(room, me)) // only for going back to one
 		}
 	}
 	return v, nil
@@ -222,7 +236,7 @@ func (w *Web) look(ctx context.Context, p player, code string, _ *http.Request) 
 	if _, ok := p.game(room.Game); !ok {
 		return nil, ErrNotFound
 	}
-	return show(room, me), nil
+	return w.forMaker(ctx, room, me), nil
 }
 
 func (w *Web) ask(ctx context.Context, p player, code string, _ *http.Request) (any, error) {
@@ -231,6 +245,13 @@ func (w *Web) ask(ctx context.Context, p player, code string, _ *http.Request) (
 		return nil, err
 	}
 	return show(room, me), nil
+}
+
+func (w *Web) friends(ctx context.Context, p player, code string, _ *http.Request) (any, error) {
+	yes, err := w.Rooms.WouldBeFriends(ctx, p.Account, code, func(game string) bool { _, ok := p.game(game); return ok })
+	return struct {
+		Friends bool `json:"friends"`
+	}{yes}, err
 }
 
 func (w *Web) decide(letIn bool) handler {
@@ -250,7 +271,7 @@ func (w *Web) decide(letIn bool) handler {
 			return nil, err
 		}
 		me, _ := room.Of(p.ID)
-		return show(room, me), nil
+		return w.forMaker(ctx, room, me), nil
 	}
 }
 
@@ -276,7 +297,7 @@ func (w *Web) remove(ctx context.Context, p player, code string, r *http.Request
 		return nil, err
 	}
 	me, _ := room.Of(p.ID)
-	return show(room, me), nil
+	return w.forMaker(ctx, room, me), nil
 }
 
 func (w *Web) leave(ctx context.Context, p player, code string, _ *http.Request) (any, error) {

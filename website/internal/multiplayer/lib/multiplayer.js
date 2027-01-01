@@ -35,6 +35,7 @@
     isAway: 'away',
     gone: 'has left',
     asking: '{name} wants to join.',
+    makesFriends: 'Letting {name} in makes you friends.',
     letIn: 'Let in',
     no: 'No',
     letInLabel: 'Let {name} in',
@@ -42,6 +43,8 @@
     joinTitle: 'Join a game',
     joinWhy: 'A friend sent you a link. They will see your nickname and can let you in.',
     ask: 'Ask to join',
+    askFriends: 'Join and be friends',
+    joinFriends: 'If they let you in, you’ll be friends, and can play together again.',
     askedTitle: 'Waiting to be let in',
     asked: 'Waiting for {name} to let you in…',
     signedOutTitle: 'Sign in first',
@@ -875,12 +878,20 @@
       show({ screen: 'loading' });
       call(env, 'GET', address(code), null, (status, body) => {
         if (!open) return;
-        if (status === 404) show({ screen: 'join' }); // not one of ours yet: ask, or hear it's gone
+        if (status === 404) offer(); // not one of ours yet: ask, or hear it's gone
         else if (status !== 200) failed(status, body, true);
         else {
           returning = body.you.state === 'in';
           looked(body);
         }
+      });
+    }
+
+    // The join button, which says first whether being let in would make the two friends. The web
+    // server says only yes or no, and no to anything it doesn't answer.
+    function offer() {
+      call(env, 'POST', address(code) + '/friends', null, (status, body) => {
+        if (open) show({ screen: 'join', friends: status === 200 && !!body.friends });
       });
     }
 
@@ -976,7 +987,7 @@
       show({
         screen: 'waiting', link: env.link(code), seats, maker: room.you.seat === 0,
         alone: seats.every(s => s.you || s.state === 'left'),
-        asking: (room.asking || []).map(a => ({ id: a.id, nickname: a.nickname })),
+        asking: (room.asking || []).map(a => ({ id: a.id, nickname: a.nickname, friends: !!a.friends })),
         trouble: seated.trouble, stopped: seated.stopped,
       });
     }
@@ -1295,11 +1306,13 @@
             })));
         keyed(askers, s.asking, a => a.id, a => el('li', null,
           el('span', { text: say('asking', { name: a.nickname }) }),
+          a.friends && el('span', { class: 'note', text: say('makesFriends', { name: a.nickname }) }),
           el('span', { class: 'row' },
             button(WORDS.letIn, () => actions.letIn(a.id), { class: 'main', 'aria-label': say('letInLabel', { name: a.nickname }) }),
             button(WORDS.no, () => actions.refuse(a.id), { 'aria-label': say('noLabel', { name: a.nickname }) }))));
         // A screen reader hears who has asked, and who has arrived.
-        const newcomers = s.asking.filter(a => !asked.has(a.id)).map(a => say('asking', { name: a.nickname }));
+        const newcomers = s.asking.filter(a => !asked.has(a.id))
+          .map(a => say('asking', { name: a.nickname }) + (a.friends ? ' ' + say('makesFriends', { name: a.nickname }) : ''));
         const here = s.seats.filter(x => x.state === 'here' && !x.you).map(x => x.nickname);
         const arrived = ready ? here.filter(n => !ready.includes(n)).map(n => n + ': ' + WORDS.here) : [];
         if (newcomers.length || arrived.length) news.textContent = [...newcomers, ...arrived].join(' ');
@@ -1333,8 +1346,9 @@
         }
       }],
       waiting: () => [WORDS.waitingTitle, () => { patch = waitingScreen(); }],
-      join: () => [WORDS.joinTitle, () => body.append(el('p', { text: WORDS.joinWhy }),
-        el('div', { class: 'row' }, button(WORDS.ask, () => actions.ask(), { class: 'main' })),
+      join: s => [WORDS.joinTitle, () => body.append(el('p', { text: WORDS.joinWhy }),
+        s.friends ? el('p', { text: WORDS.joinFriends }) : '',
+        el('div', { class: 'row' }, button(s.friends ? WORDS.askFriends : WORDS.ask, () => actions.ask(), { class: 'main' })),
         el('p', { class: 'note', text: WORDS.known }))],
       asked: s => [WORDS.askedTitle, () => body.append(el('p', { text: say('asked', { name: s.name }), role: 'status' }),
         el('div', { class: 'row' }, wrong()))],

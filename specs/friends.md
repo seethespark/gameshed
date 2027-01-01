@@ -49,6 +49,8 @@ it exists while `collect_data` is off. It needs `feature.multiplayer` and a gate
 
 ## Asking a friend to play
 
+*Not built yet (GS53), with **Not today**, the strip, the list in a game's lobby and `room_invitation`.*
+
 - Whoever makes the room asks. Asking is letting in: a friend who presses **Join** gets a seat without being let in again. If the seats
   are full, they are told so.
 - **The strip** shows on the shelf and in any game, on a page that is open and in view. It sits at the top, never covers the controls, makes no
@@ -100,6 +102,26 @@ finds out only by looking. This is Nick's decision, and the risk assessments mus
 2. **GS52:** becoming friends when let into a game, and the words for it in the shared lobby, so that every game gets it at once.
 3. **GS53:** invitations, the strip in `shed.js`, and the list in the lobby. Each game needs no change of its own.
 
+## As built (GS52)
+
+- **The button learns by asking.** Somebody who opens a room's link but hasn't asked yet gets "not found" for the room, so the library sends
+  `POST /play/rooms/{code}/friends`, which answers only `{"friends": true}` or `false`. It is `true` only when the two would become friends.
+  Every other reason, and more than 30 asks an hour, reads as `false` and the words are as before. The maker gets the same mark beside
+  each person asking.
+- **Links.** The code is kept as a keyed hash (HMAC), with a key derived from the encryption key. Making is limited to 20 an hour; opening
+  and saying yes to 30 an hour together, counted before anything is looked up.
+- **One set of rules for links and games:** friends open to both, not one family, both allowed to play with friends, neither has said
+  "don't ask again" about the other, and neither already has 100. A link between two who are friends already reads as not working.
+- **Saying No** when you open a link does nothing: the link stays usable. If the rule fails at the owner's Yes, the link is closed.
+- **Don't ask again** can't be undone, except between brother and sister, where it is **Hide** and **Show again**. It never stops family
+  playing together.
+- **Family** means everybody in the family, those who took their own login over too. Only somebody who doesn't manage it can hide, and only
+  another who doesn't. A friend who becomes family shows once, as family; the friendship is kept, and shows again if they leave.
+- **Something's wrong** is the ordinary button (`/concern`). It doesn't carry which friend: a concern's context is a room's, and carrying a
+  friend would need a change to its tables.
+- The words about the list, by the parent's switch and on the child's page, show only while `feature.friends` is open to them.
+
 ## Success signal
 
+For GS52: friendships made each day by a link and by a game (`friends_made_link`, `friends_made_game`, in the Insights API's events). For GS53:
 Rooms started by asking a friend rather than by a link, each week, and how many invitations are joined. Both are counts, with nothing about who.

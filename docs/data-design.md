@@ -241,6 +241,20 @@ pass messages), `seat` (0 is the maker's, and null until let in), `asked_at`, `a
 Neither is logged: a room changes every few minutes while it is played, and is really deleted 30 days after it ends. When an
 account is erased, its places stay with no account, so that the others can finish their game.
 
+### Friends (GS52, migration 0015)
+
+`specs/friends.md`. Family are not stored here: they are read from the family. All three are logged, and are really deleted by the daily
+job. Deleting an account marks its rows deleted, on both sides.
+
+**`friendship`**: `friendship_id`, `lower_account_id` and `higher_account_id` (the pair in one order, so it can't be there twice),
+`became_by` (`link` or `game`). One live row for a pair. Ending it is the logical delete.
+
+**`friend_link`**: `friend_link_id`, `account_id` (whose it is), `code_hash` (a keyed hash, never the code; *secret*, left out of the log),
+`expires_at` (7 days), `answered_by_account_id` and `answered_at` (who opened it and said yes), `decided_at` and `accepted` (the owner's answer).
+
+**`friend_refusal`**: `friend_refusal_id`, `account_id`, `refused_account_id`: "don't ask again", and between brother and sister, **Hide**.
+One live row for each way round. Showing somebody again deletes it.
+
 ## What is kept, and for how long
 
 | Data | Kept |
@@ -249,6 +263,8 @@ account is erased, its places stay with no account, so that the others can finis
 | Feedback | Two years, then the comment is scrubbed and the score kept |
 | Visit records | 90 days |
 | Rooms | 30 days after they end |
+| Friendships, and "don't ask again" | Until ended or taken back, or an account is deleted, then 30 days |
+| Friend links | 7 days after they expire, are answered by their owner or are cancelled |
 | Sign-in events | 90 days |
 | Accounts whose address was never confirmed | 7 days |
 | Unused accounts | One year after `last_used_on`, with a warning by email first. In a family, the latest of anyone's counts for all |
@@ -296,7 +312,7 @@ years.
 **`deployment`**: `deployment_id`, `build` (the start of a commit, unique), `committed_at`, `first_seen_at` (to the minute).
 Nothing about anybody. Not logged; two years.
 
-**`event_count`**: `event_count_id`, `event_name` (only `rooms_reconnected` so far), `counted_on` (the UK day),
+**`event_count`**: `event_count_id`, `event_name` (`rooms_reconnected`, `friends_made_link` or `friends_made_game`), `counted_on` (the UK day),
 `occurrence_count`. One row for each name and day. No account, room or address, and every time column keeps the day only.
 Not logged; two years.
 

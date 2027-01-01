@@ -5,6 +5,12 @@
 <input id="nickname" name="nickname" value="{{.Nickname}}" maxlength="{{.Max}}" autocomplete="nickname" required aria-describedby="nickname-why">
 <button class="plain">{{t "members.account.nickname.go"}}</button>
 </form>
+{{- if .FriendsPage}}
+<section>
+<h2>{{t "members.friends.title"}}</h2>
+<p><a href="/friends">{{t "members.account.friends.go"}}</a></p>
+</section>
+{{- end}}
 <section>
 <h2>{{t "members.family.title"}}</h2>
 <p>{{t "members.account.family"}}</p>

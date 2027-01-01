@@ -19,8 +19,8 @@ address about anything here.
 | Who | What we will hold | Why |
 |---|---|---|
 | Visitors | Visit statistics not linked to you. Your IP address, as needed to send pages and stop abuse | To run and improve the site |
-| Players 13 and over | Nickname, email address, a scrambled (hashed) password or Google identifier, stars, feedback, visit records, rooms, sign-in records | To run your account and games with friends |
-| Under-13s | Nickname, username, a hashed passphrase, stars, face ratings, rooms, anything they say is wrong (their parent sees it too), sign-in records, and who their parent is. Visit statistics not linked to them | To run the account under a parent's control |
+| Players 13 and over | Nickname, email address, a scrambled (hashed) password or Google identifier, stars, feedback, visit records, rooms, friends, sign-in records | To run your account and games with friends |
+| Under-13s | Nickname, username, a hashed passphrase, stars, face ratings, rooms, friends, anything they say is wrong (their parent sees it too), sign-in records, and who their parent is. Visit statistics not linked to them | To run the account under a parent's control |
 | Parents | What any player has, plus when you confirmed you are responsible for the child | To give you control |
 
 We also keep error reports, and a history of changes to records. We never ask for a birthday. If you use Google, we
@@ -38,6 +38,7 @@ Where we rely on consent, you can withdraw it. Deleting the child's account does
 | Feedback | Two years, then the comment is scrubbed and the score kept |
 | Visit records | 90 days. We keep the totals, which don't identify anyone |
 | Sign-in records | 90 days |
+| Friends | Until you remove them or delete your account, then 30 days. Links to add a friend go about 7 days after they end |
 | Game rooms | 30 days after they end. The game server's own copy lasts 7 days at most after everyone has left |
 | Staying signed in | 90 days after your last visit |
 | Totals by day, week and month, with nobody identified | Kept for good |
@@ -66,13 +67,19 @@ made the room lets each person in by nickname. Others in the room see your nickn
 over can play with friends. Under-13s can once a parent agrees; until then, only with their family. Do not use a full
 name as a nickname.
 
+**Friends.** We can keep a list of people you have agreed to be friends with, so that you can play again. You become friends by both saying
+yes to a link, or when somebody is let into a game by its link. You are told first. A friend sees your nickname. You can remove anybody,
+and stop them asking again.
+
 ## Parents
 
 To make a child's login you need a verified email address, and to be 18 or over with parental responsibility. You can:
 
 - rename the child and reset the passphrase
 - sign them out everywhere
-- allow or stop play with friends outside the family (with two parents, both must allow it)
+- allow or stop play with friends outside the family (with two parents, both must allow it). Allowing it also lets your child keep friends
+  on a list. We don't ask you about each one
+- see who is on that list and when they were added, and remove anybody. You only see new friends by looking
 - download what we hold about them
 - delete their account
 
