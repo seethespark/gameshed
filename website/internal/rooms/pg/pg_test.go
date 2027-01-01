@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -38,7 +39,109 @@ func TestConformance(t *testing.T) {
 	storetest.Run(t, func(t *testing.T) (rooms.Store, func(string) ids.UUID) { _, s, p := open(t); return s, p })
 }
 
+// friendsOfAll lists whoever is asked about, to whoever asks.
+type friendsOfAll struct{ all []rooms.Askable }
+
+func (f friendsOfAll) Blocked(context.Context, ids.UUID, ids.UUID) (bool, error)  { return false, nil }
+func (f friendsOfAll) Would(context.Context, ids.UUID, ids.UUID) bool             { return false }
+func (f friendsOfAll) Joined(context.Context, ids.UUID, ids.UUID)                 {}
+func (f friendsOfAll) Askable(context.Context, ids.UUID) ([]rooms.Askable, error) { return f.all, nil }
+func (f friendsOfAll) Lists(context.Context, ids.UUID, ids.UUID) (bool, error)    { return true, nil }
+func (f friendsOfAll) HasAny(context.Context, ids.UUID) (bool, error)             { return true, nil }
+
+// Several friends asked for one seat, all joining at the same moment: exactly one gets it. Run
+// through the real store, with the room's lock.
+func TestInvitedFriendsAndOneSeat(t *testing.T) {
+	d, s, person := open(t)
+	ctx, sam := context.Background(), person("Sam")
+	_, key, _ := ed25519.GenerateKey(nil)
+	var pals friendsOfAll
+	var refs []string
+	var who []account.Account
+	for i := range 5 {
+		a := account.Account{ID: person(fmt.Sprint("Friend ", i)), Nickname: "Friend"}
+		who = append(who, a)
+		refs = append(refs, fmt.Sprint(i))
+		pals.all = append(pals.all, rooms.Askable{Ref: refs[i], Account: a.ID})
+	}
+	rs := &rooms.Rooms{Store: s, People: anyone{}, Friends: pals, Now: time.Now, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: time.Now},
+		Service: func(context.Context) (rooms.Service, bool) { return rooms.Service{Address: "ws://x", Key: key}, true }}
+	r, _, err := rs.Make(ctx, account.Account{ID: sam, Nickname: "Sam"}, rooms.Game{Folder: "golf", Most: 4, Keep: time.Hour}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	yes := func(string) bool { return true }
+	opens := func(context.Context, ids.UUID) (func(string) bool, error) { return yes, nil }
+	if err := rs.Invite(ctx, account.Account{ID: sam, Nickname: "Sam"}, r.Code, refs, yes, opens); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	var in, full atomic.Int32
+	for _, a := range who {
+		_, waiting, err := rs.Invitations(ctx, a.ID, yes, opens)
+		if err != nil || len(waiting) != 1 {
+			t.Fatalf("invitations: %v %v", waiting, err)
+		}
+		wg.Go(func() {
+			switch _, err := rs.Accept(ctx, a, waiting[0].ID, yes, opens); {
+			case err == nil:
+				in.Add(1)
+			case errors.Is(err, rooms.ErrThatFull):
+				full.Add(1)
+			default:
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if in.Load() != 1 || full.Load() != 4 {
+		t.Errorf("%d got in and %d heard it was full", in.Load(), full.Load())
+	}
+	got, err := s.Room(ctx, r.Code, time.Now())
+	if err != nil || len(got.Players) != 2 {
+		t.Fatalf("players: %+v %v", got.Players, err)
+	}
+	var n int
+	if err := d.Pool.QueryRow(ctx, `SELECT sum(occurrence_count) FROM event_count WHERE event_name IN ('invitations_sent', 'invitations_joined', 'rooms_by_invitation')`).Scan(&n); err != nil || n != 7 {
+		t.Errorf("counted %d, %v: want 5 sent, 1 joined, 1 room", n, err)
+	}
+}
+
+// Deleting an account takes its name off its invitations, as off its seats, and they go with the room.
+func TestErasingAndDeletingWithTheRoom(t *testing.T) {
+	d, s, person := open(t)
+	ctx, now := context.Background(), time.Now()
+	sam, zoe := person("Sam"), person("Zoe")
+	r := rooms.Room{ID: ids.New(), Code: "ABCDEFGH", Game: "golf", Maker: sam, Seats: 2, Made: now, Expires: now.Add(time.Hour)}
+	if err := s.Add(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddInvitation(ctx, rooms.Invitation{ID: ids.New(), Room: r.ID, To: zoe, Made: now, Expires: now.Add(time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := accounts.New(d.Pool).Erase(ctx, zoe, now); err != nil {
+		t.Fatal(err)
+	}
+	count := func(q string) (n int) {
+		if err := d.Pool.QueryRow(ctx, q).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if count(`SELECT count(*) FROM room_invitation WHERE account_id IS NULL`) != 1 {
+		t.Error("the invitation still names them")
+	}
+	if _, err := d.Pool.Exec(ctx, `DELETE FROM multiplayer_room`); err != nil {
+		t.Fatal(err)
+	}
+	if count(`SELECT count(*) FROM room_invitation`) != 0 {
+		t.Error("it didn't go with its room")
+	}
+}
+
 type anyone struct{}
+
+func (anyone) Paused(context.Context, ids.UUID) (account.Paused, error) { return account.Paused{}, nil }
 
 func (anyone) Company(context.Context, ids.UUID) (account.Company, error) {
 	return account.Company{}, nil

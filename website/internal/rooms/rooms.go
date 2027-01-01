@@ -132,11 +132,33 @@ type Store interface {
 	// CameBack counts, for the UK day, somebody who got back into a room. Nothing says who.
 	CameBack(ctx context.Context, day time.Time) error
 	End(ctx context.Context, room ids.UUID, at time.Time) error
+
+	// LockAsker makes anybody else asking for this person wait until the transaction ends.
+	LockAsker(ctx context.Context, who ids.UUID) error
+	// AddInvitation keeps an invitation. One to the same room and person that was never answered is
+	// replaced by it.
+	AddInvitation(ctx context.Context, i Invitation) error
+	// Invitation finds one, whatever has become of it or its room.
+	Invitation(ctx context.Context, id ids.UUID) (Invitation, error)
+	// Waiting are those to somebody that are unanswered, unexpired and to a room still going, oldest first.
+	Waiting(ctx context.Context, to ids.UUID, now time.Time) ([]Invitation, error)
+	// AnswerInvitation is ErrNotFound if it has been answered.
+	AnswerInvitation(ctx context.Context, id ids.UUID, answer string, at time.Time) error
+	// NotNows are when somebody said Not now, since a time, to rooms a person made.
+	NotNows(ctx context.Context, to, maker ids.UUID, since time.Time) ([]time.Time, error)
+	// JoinedByInvitation reports whether anybody has joined a room that way.
+	JoinedByInvitation(ctx context.Context, room ids.UUID) (bool, error)
+	// Invitations are all that are kept about somebody being asked, for their download.
+	Invitations(ctx context.Context, to ids.UUID) ([]Invitation, error)
+	// Tally counts, for the UK day, one of the Count names. Nothing says who.
+	Tally(ctx context.Context, day time.Time, name string) error
 }
 
 // People is what the rules need to know about accounts.
 type People interface {
 	Company(ctx context.Context, id ids.UUID) (account.Company, error)
+	// Paused is whether somebody isn't to be asked to play.
+	Paused(ctx context.Context, id ids.UUID) (account.Paused, error)
 }
 
 // Friends is what a room needs to know of friends (specs/friends.md).
@@ -147,6 +169,12 @@ type Friends interface {
 	Would(ctx context.Context, maker, who ids.UUID) bool
 	// Joined is told when the maker has just let somebody in. Nothing it does can undo that.
 	Joined(ctx context.Context, maker, who ids.UUID)
+	// Askable is somebody's list as it shows to them.
+	Askable(ctx context.Context, who ids.UUID) ([]Askable, error)
+	// Lists reports whether other is on who's list as it shows to them.
+	Lists(ctx context.Context, who, other ids.UUID) (bool, error)
+	// HasAny reports whether anybody at all could be on somebody's list.
+	HasAny(ctx context.Context, who ids.UUID) (bool, error)
 }
 
 // Game is what a game says about being played together.

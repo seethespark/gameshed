@@ -26,7 +26,8 @@ over with parental responsibility.
 
 **What we do to protect people.** There is no chat. Rooms are never listed. Only somebody with your link can ask to join,
 and you choose who to let in. Under-13s play only with their family until a parent agrees. Where the friends list is open, somebody you let in
-goes on your list and you on theirs; you can remove anybody and stop them asking again.
+goes on your list and you on theirs; you can remove anybody and stop them asking again. Somebody on your list can ask you
+to play while you have Game Shed open. You can turn that off.
 
 | Kind | How we protect you |
 |---|---|

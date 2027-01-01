@@ -14,6 +14,9 @@ collecting is off. **Gap** means needed, with no backlog item yet.
 risk assessments and the measures below first. It has: both sides agreeing, no search, removal and "don't ask again", and a parent's view of
 their child's list. A parent isn't asked about each friend.
 
+**Invitations (GS53)** come under the same gate and the same review. They are a new way for a friend to reach a child. What limits them: friends
+only, no free text, 2 minutes, 20 an hour, **Not now**, and **Don't ask me to play** for the child or the parent.
+
 ## Recommended measures for every such service
 
 | Measure | What it asks, in short | State | How |

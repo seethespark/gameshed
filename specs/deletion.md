@@ -14,6 +14,7 @@ now. It runs whether or not `collect_data` is on: what is already held must stil
 | Invitation | 7 days after it expires |
 | Friendship, and "don't ask again" | 30 days after it is ended or taken back, or the account is deleted |
 | Friend link | 7 days after it expires, is decided or is cancelled |
+| Invitation to play (`room_invitation`) | With its room. When the account asked is erased, as a seat: the row stays with no account |
 | Waiting handover | When it expires, after 7 days |
 | Sign-in event, record of email sent | 90 days |
 | Attempt count | When its window ends |

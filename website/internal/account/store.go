@@ -137,6 +137,11 @@ type Store interface {
 	EndMember(ctx context.Context, family, account ids.UUID) error
 	AddGuardian(ctx context.Context, g Guardianship) error
 	SetMayPlay(ctx context.Context, guardian, child ids.UUID, agree bool) error
+	// SetPaused is somebody's own switch against being asked to play, and SetChildPaused an adult's
+	// for a child they look after.
+	SetPaused(ctx context.Context, account ids.UUID, paused bool) error
+	SetChildPaused(ctx context.Context, guardian, child ids.UUID, paused bool) error
+	Paused(ctx context.Context, account ids.UUID) (Paused, error)
 	EndGuardian(ctx context.Context, guardian, child ids.UUID) error
 
 	// AddInvitation adds a link, and stops any earlier one to that family.

@@ -26,7 +26,7 @@ import (
 )
 
 // Gate is the feature that must be open, as well as rooms.Gate. It starts closed.
-const Gate = "feature.friends"
+const Gate = rooms.FriendsGate
 
 const (
 	// Most is how many friends somebody can have, family aside.
@@ -688,6 +688,93 @@ func (s *Friends) Joined(ctx context.Context, maker, who ids.UUID) {
 	if err != nil {
 		slog.Error("two players let into a game weren't made friends", "err", err)
 	}
+}
+
+// ---------- asking to play ----------
+
+// Askable is everybody on somebody's list as it shows to them: family they haven't hidden, and
+// friends, unless their parents haven't all agreed.
+func (s *Friends) Askable(ctx context.Context, who ids.UUID) ([]rooms.Askable, error) {
+	family, manages, err := s.family(ctx, who)
+	if err != nil {
+		return nil, err
+	}
+	var out []rooms.Askable
+	for _, m := range family {
+		if hideable(manages, m) {
+			if hidden, err := s.Store.Refuses(ctx, who, m.ID); err != nil {
+				return nil, err
+			} else if hidden {
+				continue
+			}
+		}
+		out = append(out, rooms.Askable{Ref: s.ref(who, m.ID), Account: m.ID, Nickname: m.Nickname, Family: true})
+	}
+	if err := s.familyOnly(ctx, who); errors.Is(err, ErrFamilyOnly) {
+		return out, nil
+	} else if err != nil {
+		return nil, err
+	}
+	all, err := s.friends(ctx, who, family, true)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range all {
+		other, err := s.theirs(ctx, who, f.ID)
+		if errors.Is(err, ErrNotFound) {
+			continue // removed a moment ago
+		} else if err != nil {
+			return nil, err
+		}
+		out = append(out, rooms.Askable{Ref: f.ID.String(), Account: other, Nickname: f.Nickname})
+	}
+	return out, nil
+}
+
+// Lists is Askable for one person, without reading the rest of the list.
+func (s *Friends) Lists(ctx context.Context, who, other ids.UUID) (bool, error) {
+	if who == other || other.IsZero() {
+		return false, nil
+	}
+	family, manages, err := s.family(ctx, who)
+	if err != nil {
+		return false, err
+	}
+	for _, m := range family {
+		if m.ID != other {
+			continue
+		}
+		if !hideable(manages, m) {
+			return true, nil
+		}
+		hidden, err := s.Store.Refuses(ctx, who, other)
+		return !hidden, err
+	}
+	if _, err := s.Store.Between(ctx, who, other); errors.Is(err, ErrNotFound) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	// Neither a child whose parents haven't agreed, nor one their friend.
+	for _, id := range []ids.UUID{who, other} {
+		if err := s.familyOnly(ctx, id); errors.Is(err, ErrFamilyOnly) {
+			return false, nil
+		} else if err != nil {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// HasAny reports whether somebody has family or a friendship, so that a page knows whether anybody
+// could ever ask them.
+func (s *Friends) HasAny(ctx context.Context, who ids.UUID) (bool, error) {
+	family, _, err := s.family(ctx, who)
+	if err != nil || len(family) > 0 {
+		return len(family) > 0, err
+	}
+	all, err := s.Store.Of(ctx, who)
+	return len(all) > 0, err
 }
 
 // ---------- downloading what we hold ----------

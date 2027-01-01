@@ -170,3 +170,69 @@ func (s *Store) CameBack(ctx context.Context, day time.Time) error {
 func (s *Store) End(ctx context.Context, room ids.UUID, at time.Time) error {
 	return s.exec(ctx, `UPDATE multiplayer_room SET ended_at = coalesce(ended_at, $2) WHERE multiplayer_room_id = $1`, room, at)
 }
+
+// LockAsker holds, for the transaction, one person's asking.
+func (s *Store) LockAsker(ctx context.Context, who ids.UUID) error {
+	return db.Run(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('invite ' || $1::text, 0))`, who.String())
+		return err
+	})
+}
+
+func (s *Store) AddInvitation(ctx context.Context, i rooms.Invitation) error {
+	return s.exec(ctx, `INSERT INTO room_invitation (room_invitation_id, multiplayer_room_id, account_id, expires_at, created_at)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (multiplayer_room_id, account_id) WHERE answered_at IS NULL
+		DO UPDATE SET room_invitation_id = excluded.room_invitation_id, expires_at = excluded.expires_at, created_at = excluded.created_at`,
+		i.ID, i.Room, i.To, i.Expires, i.Made)
+}
+
+const invitation = `SELECT i.room_invitation_id, i.multiplayer_room_id, r.room_code, coalesce(i.account_id, '00000000-0000-0000-0000-000000000000'),
+		i.created_at, i.expires_at, i.answered_at, coalesce(i.answer, '')
+	FROM room_invitation AS i JOIN multiplayer_room AS r USING (multiplayer_room_id) `
+
+func (s *Store) invitations(ctx context.Context, where string, args ...any) ([]rooms.Invitation, error) {
+	rows, _ := db.Q(ctx, s.pool).Query(ctx, invitation+where+` ORDER BY i.created_at, i.room_invitation_id`, args...)
+	return pgx.CollectRows(rows, func(x pgx.CollectableRow) (i rooms.Invitation, err error) {
+		return i, x.Scan(&i.ID, &i.Room, &i.Code, &i.To, &i.Made, &i.Expires, &i.Answered, &i.Answer)
+	})
+}
+
+func (s *Store) Invitation(ctx context.Context, id ids.UUID) (rooms.Invitation, error) {
+	all, err := s.invitations(ctx, `WHERE i.room_invitation_id = $1`, id)
+	if err == nil && len(all) == 0 {
+		err = rooms.ErrNotFound
+	}
+	if err != nil {
+		return rooms.Invitation{}, err
+	}
+	return all[0], nil
+}
+
+func (s *Store) Waiting(ctx context.Context, to ids.UUID, now time.Time) ([]rooms.Invitation, error) {
+	return s.invitations(ctx, `WHERE i.account_id = $1 AND i.answered_at IS NULL AND i.expires_at > $2 AND`+live, to, now)
+}
+
+func (s *Store) AnswerInvitation(ctx context.Context, id ids.UUID, answer string, at time.Time) error {
+	return s.exec(ctx, `UPDATE room_invitation SET answer = $2, answered_at = $3 WHERE room_invitation_id = $1 AND answered_at IS NULL`, id, answer, at)
+}
+
+func (s *Store) NotNows(ctx context.Context, to, maker ids.UUID, since time.Time) ([]time.Time, error) {
+	rows, _ := db.Q(ctx, s.pool).Query(ctx, `SELECT i.answered_at FROM room_invitation AS i JOIN multiplayer_room AS r USING (multiplayer_room_id)
+		WHERE i.account_id = $1 AND r.created_by_account_id = $2 AND i.answer = 'not_now' AND i.answered_at >= $3 ORDER BY i.answered_at`, to, maker, since)
+	return pgx.CollectRows(rows, pgx.RowTo[time.Time])
+}
+
+func (s *Store) JoinedByInvitation(ctx context.Context, room ids.UUID) (yes bool, err error) {
+	err = db.Q(ctx, s.pool).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM room_invitation WHERE multiplayer_room_id = $1 AND answer = 'joined')`, room).Scan(&yes)
+	return yes, err
+}
+
+func (s *Store) Invitations(ctx context.Context, to ids.UUID) ([]rooms.Invitation, error) {
+	return s.invitations(ctx, `WHERE i.account_id = $1`, to)
+}
+
+func (s *Store) Tally(ctx context.Context, day time.Time, name string) error {
+	return s.exec(ctx, `INSERT INTO event_count AS e (event_name, counted_on) VALUES ($2, $1)
+		ON CONFLICT (event_name, counted_on) DO UPDATE SET occurrence_count = e.occurrence_count + 1`, day, name)
+}

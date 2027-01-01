@@ -29,6 +29,9 @@ list. Stars and feedback are seen only by administrators, though stars change th
 picture" puts a file on the player's own device, and Helium High's "Copy result" puts a line on their clipboard. Neither
 goes through Game Shed to anybody.
 
+**Since that paragraph:** a friends list (GS52) and invitations to play (GS53) are built, and closed until `feature.friends` is opened.
+An invitation is a new way for a friend to reach a child: a nickname and a game, with no words of the sender's (`specs/friends.md`).
+
 **Two limits on "no free text".** A nickname is free text. And somebody who altered the game in their own browser could
 send any bytes to the others already in their room. The unaltered games do not show such bytes as words or pictures
 (`multiplayer/SPEC.md` §9 requires games to check them).

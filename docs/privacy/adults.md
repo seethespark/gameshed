@@ -67,6 +67,10 @@ made the room lets each person in by nickname. Others in the room see your nickn
 over can play with friends. Under-13s can once a parent agrees; until then, only with their family. Do not use a full
 name as a nickname.
 
+**Being asked to play.** Somebody on your list can ask you to play while you have Game Shed open. You see their nickname and the game, and
+say Join or Not now. Nobody is told whether you are online. "Don't ask me to play" on your friends page turns this off, and a parent can turn
+it off for a child. We keep who was asked and the answer until 30 days after the game's room ends. We don't email you about it.
+
 **Friends.** We can keep a list of people you have agreed to be friends with, so that you can play again. You become friends by both saying
 yes to a link, or when somebody is let into a game by its link. You are told first. A friend sees your nickname. You can remove anybody,
 and stop them asking again.

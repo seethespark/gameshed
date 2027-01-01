@@ -49,8 +49,6 @@ it exists while `collect_data` is off. It needs `feature.multiplayer` and a gate
 
 ## Asking a friend to play
 
-*Not built yet (GS53), with **Not today**, the strip, the list in a game's lobby and `room_invitation`.*
-
 - Whoever makes the room asks. Asking is letting in: a friend who presses **Join** gets a seat without being let in again. If the seats
   are full, they are told so.
 - **The strip** shows on the shelf and in any game, on a page that is open and in view. It sits at the top, never covers the controls, makes no
@@ -60,7 +58,8 @@ it exists while `collect_data` is off. It needs `feature.multiplayer` and a gate
 - **Nobody is told who is online.** "We've asked Sam" is the same whether Sam is there, says no, or is away.
 - **Not now** tells the other nothing. Three to the same person in an hour and they can't ask you again that day.
 - At most 20 invitations an hour from one person, and one at a time to each friend.
-- **Not today:** a switch on `/friends`, and for a parent on `/family`, that stops every invitation until it is turned back.
+- **Don't ask me to play:** a switch on `/friends`, and for a parent **Don't let friends ask them to play** on `/family`. It stops every
+  invitation until it is turned back. With two adults, either one's switch stops them, and the child can't undo it.
 - The under-13 rule is checked when asking, when joining and at every ticket, as rooms already do.
 
 **How it arrives.** A signed-in page in view asks `GET /play/invitations` every 15 seconds, only if that person has a friend. It is
@@ -76,7 +75,8 @@ service would carry it instead. The count is watched on `/admin/usage`.
 | `friend_refusal` | Who won't be asked by whom | Until taken back, or either account is deleted |
 | `room_invitation` | Room, who is asked, when, and the answer | With the room |
 
-Each has its shadow log and its line in `manifest.go`. The pair in `friendship` is kept in one order, so that it can't be there twice.
+Each has its line in `manifest.go`. All but `room_invitation` have a shadow log: like rooms and seats, it changes too often and goes
+with its room. The pair in `friendship` is kept in one order, so that it can't be there twice.
 Family isn't stored here: it is read from the family.
 
 A friend sees your nickname and nothing else: not your age, your family, your other friends, or when you last played. The privacy papers
@@ -90,7 +90,7 @@ A friend sees your nickname and nothing else: not your age, your family, your ot
 | **Tampering:** asking on another's behalf, or joining on somebody else's invitation | The server checks both ends against the session, every time |
 | **Repudiation:** "I never agreed" | When and how they became friends is in the table, and every change in its shadow log |
 | **Information disclosure:** finding out who has an account, is under 13 or is online | No search. Every refusal reads the same, and no answer depends on being online |
-| **Denial of service:** pestering by invitations | The limits above, **Not now**, **Not today** and **don't ask again** |
+| **Denial of service:** pestering by invitations | The limits above, **Not now**, **Don't ask me to play** and **don't ask again** |
 | **Elevation:** an adult befriends a child to keep reaching them | A parent must have agreed to friends, sees the list and can remove anybody for good. Each side says yes once. No messages exist, only an invitation to a game |
 
 **What is left.** A child whose parent agreed to friends can add somebody the parent doesn't know, and that person can then ask again. The parent
@@ -121,7 +121,31 @@ finds out only by looking. This is Nick's decision, and the risk assessments mus
   friend would need a change to its tables.
 - The words about the list, by the parent's switch and on the child's page, show only while `feature.friends` is open to them.
 
+## As built (GS53)
+
+| Route | Does |
+|---|---|
+| `GET /play/friends` | The asker's own list for the lobby: a reference, a nickname and whether they are family |
+| `POST /play/rooms/{code}/invite` | `{"to": [references]}`. The room's maker asks. Answers `{"asked": true}` |
+| `GET /play/invitations` | `watch` (whether to keep asking), and what is waiting: id, nickname, game and seconds left |
+| `POST /play/invitations/{id}/join` | Gives a seat, and says where to go: the game's page with `#room=CODE` |
+| `POST /play/invitations/{id}/not-now` | Puts it away |
+| `POST /friends/pause`, `POST /family/friends/pause` | The switches |
+
+All are 404 unless friends is open to the person. An invitation also needs multiplayer and the game open to both.
+
+- **One answer.** A reference that isn't on the list, or no longer is, is answered like any other, so asking can't tell anybody they were
+  removed. The words "We've asked Sam" are made by the page from the names ticked.
+- **Said to the asker:** that the room is full, that it isn't their room, and that they have asked too often. Every reference counts towards
+  the 20 an hour, delivered or not; a request over the limit delivers nothing. One request names at most 120.
+- **One at a time** is for each pair of asker and friend, over all the asker's rooms. Asking again replaces an unanswered one.
+- **Too late:** Join on an invitation that has run out says "That invitation has run out."
+- A friend who had already asked to join by the link, and is then invited, is seated by **Join**.
+- **Leave this game?** is asked on any game's page, as the script can't tell whether a game is going on. The shelf doesn't ask.
+- The shelf has the shared script only for somebody signed in with friends open. A visitor's shelf is as before.
+- The answer to asking is the same in words, status and body. It isn't the same in time to the microsecond: delivering does more work.
+
 ## Success signal
 
-For GS52: friendships made each day by a link and by a game (`friends_made_link`, `friends_made_game`, in the Insights API's events). For GS53:
-Rooms started by asking a friend rather than by a link, each week, and how many invitations are joined. Both are counts, with nothing about who.
+For GS52: friendships made each day by a link and by a game (`friends_made_link`, `friends_made_game`, in the Insights API's events). For GS53: invitations sent and joined, and rooms at least one person joined by invitation (`invitations_sent`, `invitations_joined`,
+`rooms_by_invitation`), each by the UK day. All are counts, with nothing about who.

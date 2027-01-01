@@ -46,6 +46,8 @@ type friendsView struct {
 	Code      string // of the link they are deciding on
 	Link      string // the link just made
 	Owner     string // whose link they are deciding on
+	// Paused is their own switch against being asked to play, and their grown-up's.
+	Paused account.Paused
 }
 
 type friendRow struct{ ID, Nickname, Since string }
@@ -105,7 +107,10 @@ func (p *Pages) drawFriends(w http.ResponseWriter, status int, v view, f friends
 // friendsPage is the list as it stands, with whatever has just happened.
 func (p *Pages) friendsPage(w http.ResponseWriter, r *http.Request, a account.Account, status int, v view, f friendsView) {
 	var err error
-	if f.List, err = p.Friends.List(r.Context(), a.ID); err != nil {
+	if f.List, err = p.Friends.List(r.Context(), a.ID); err == nil {
+		f.Paused, err = p.Accounts.Paused(r.Context(), a.ID)
+	}
+	if err != nil {
 		p.failed(w, err)
 		return
 	}
@@ -115,7 +120,7 @@ func (p *Pages) friendsPage(w http.ResponseWriter, r *http.Request, a account.Ac
 func (p *Pages) friendsList(w http.ResponseWriter, r *http.Request, a account.Account) {
 	var v view
 	switch d := r.URL.Query().Get("done"); d {
-	case "asked", "yes", "no", "cancelled", "removed", "hidden", "shown":
+	case "asked", "yes", "no", "cancelled", "removed", "hidden", "shown", "paused", "resumed":
 		v.Done = words("members.friends.done." + d)
 	}
 	p.friendsPage(w, r, a, http.StatusOK, v, friendsView{})
@@ -209,6 +214,35 @@ func (p *Pages) hideFamily(w http.ResponseWriter, r *http.Request, a account.Acc
 		done = "hidden"
 	}
 	p.friendsDone(w, r, a, done, p.Friends.Hide(r.Context(), a.ID, r.PostFormValue("member"), hide))
+}
+
+// pauseInvitations is somebody's own switch against being asked to play.
+func (p *Pages) pauseInvitations(w http.ResponseWriter, r *http.Request, a account.Account) {
+	paused, done := r.PostFormValue("paused") == "yes", "resumed"
+	if paused {
+		done = "paused"
+	}
+	p.friendsDone(w, r, a, done, p.Accounts.Pause(r.Context(), a.ID, paused))
+}
+
+// pauseChild is a parent's switch for a child. The child can't turn it off.
+func (p *Pages) pauseChild(w http.ResponseWriter, r *http.Request, a account.Account) {
+	if !p.friendsFor(r.Context(), a.ID) {
+		notFound(w)
+		return
+	}
+	child, err := childID(r)
+	if err == nil {
+		err = p.mayChange(r, a, false)
+	}
+	if err == nil {
+		err = p.Accounts.PauseChild(r.Context(), a.ID, child, r.PostFormValue("paused") == "yes")
+	}
+	if err != nil {
+		p.refused(w, r, a, view{}, err)
+		return
+	}
+	http.Redirect(w, r, "/family?done=friends", http.StatusSeeOther)
 }
 
 // removeChildFriend is a parent taking somebody off a child's list, for good.

@@ -14,6 +14,7 @@ import (
 type pals struct {
 	blocked, would map[[2]ids.UUID]bool // maker, then the other
 	joined         [][2]ids.UUID
+	list           map[ids.UUID][]rooms.Askable
 }
 
 func (p *pals) Blocked(_ context.Context, maker, who ids.UUID) (bool, error) {
@@ -27,7 +28,7 @@ func (p *pals) Joined(_ context.Context, maker, who ids.UUID) {
 }
 
 func (w *world) friendly() *pals {
-	p := &pals{blocked: map[[2]ids.UUID]bool{}, would: map[[2]ids.UUID]bool{}}
+	p := &pals{blocked: map[[2]ids.UUID]bool{}, would: map[[2]ids.UUID]bool{}, list: map[ids.UUID][]rooms.Askable{}}
 	w.rooms.Friends = p
 	return p
 }

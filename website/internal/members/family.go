@@ -14,6 +14,7 @@ import (
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/messages"
+	"gameshed/internal/rooms"
 	"gameshed/internal/usage"
 	"gameshed/internal/votes"
 )
@@ -42,6 +43,9 @@ type childView struct {
 	Agreed                           bool   // this adult has, to playing with friends
 	Friends                          string // where that stands, in words
 	Pending                          string // the address a handover is waiting on
+	// Paused is this adult's switch against friends asking the child to play, and PausedByOther the
+	// other adult's.
+	Paused, PausedByOther bool
 }
 
 type concernView struct {
@@ -92,7 +96,9 @@ func (p *Pages) familyView(ctx context.Context, a account.Account) (*familyView,
 		}
 		for _, g := range f.Guardians(c.ID) {
 			if g.Guardian == a.ID {
-				x.Agreed = g.MayPlay
+				x.Agreed, x.Paused = g.MayPlay, g.Paused
+			} else {
+				x.PausedByOther = g.Paused
 			}
 		}
 		switch {
@@ -374,6 +380,9 @@ func (p *Pages) download(w http.ResponseWriter, r *http.Request, a account.Accou
 	if err == nil && p.Friends != nil {
 		out.Friends, err = p.Friends.Held(r.Context(), a.ID)
 	}
+	if err == nil {
+		err = p.asked(r.Context(), a.ID, &out)
+	}
 	if err == nil && p.Feedback != nil {
 		out.Given, out.Said, err = p.Feedback.Held(r.Context(), a.ID)
 	}
@@ -394,6 +403,24 @@ type holding struct {
 	Starred []votes.Given `json:"games_starred,omitempty"`
 	// Friends says when and how each friendship was made, never who with.
 	Friends *friends.Held `json:"friends,omitempty"`
+	// Invited is when they were asked to play and what they answered, never by whom.
+	Invited []rooms.HeldInvitation `json:"asked_to_play,omitempty"`
+	// NotAsked is their own switch against being asked, and NotAskedByGrownUp a parent's.
+	NotAsked          bool `json:"asked_not_to_be_asked_to_play,omitempty"`
+	NotAskedByGrownUp bool `json:"a_grown_up_asked_not_to_be_asked_to_play,omitempty"`
+}
+
+// asked adds what is held about being asked to play.
+func (p *Pages) asked(ctx context.Context, id ids.UUID, out *holding) error {
+	paused, err := p.Accounts.Paused(ctx, id)
+	if err != nil {
+		return err
+	}
+	out.NotAsked, out.NotAskedByGrownUp = paused.Own, paused.GrownUp
+	if p.Invited != nil {
+		out.Invited, err = p.Invited(ctx, id)
+	}
+	return err
 }
 
 func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.Account) {
@@ -411,6 +438,9 @@ func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.
 	}
 	if err == nil && p.Friends != nil {
 		out.Friends, err = p.Friends.Held(r.Context(), id)
+	}
+	if err == nil {
+		err = p.asked(r.Context(), id, &out)
 	}
 	if err == nil && p.Feedback != nil {
 		out.Given, out.Said, err = p.Feedback.Held(r.Context(), id)

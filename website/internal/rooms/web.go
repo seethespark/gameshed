@@ -35,6 +35,8 @@ type Web struct {
 	Open func(ctx context.Context, who ids.UUID) (func(key string) bool, error)
 	// Game is what a folder's game.json says about playing together.
 	Game func(folder string) (Game, bool)
+	// Title is what a folder's game is called.
+	Title func(folder string) string
 
 	guard http.Handler
 }
@@ -43,6 +45,16 @@ type player struct {
 	account.Account
 	// game finds a game this player may open.
 	game func(folder string) (Game, bool)
+	// open says whether a gate is open to them.
+	open func(key string) bool
+}
+
+// may finds a game somebody may open, given their gates.
+func (w *Web) may(open func(string) bool) func(string) (Game, bool) {
+	return func(folder string) (Game, bool) {
+		g, ok := w.Game(folder)
+		return g, ok && open("game."+folder)
+	}
 }
 
 type handler func(ctx context.Context, p player, code string, r *http.Request) (any, error)
@@ -66,6 +78,16 @@ func NewWeb(w Web) *Web {
 	} {
 		mux.HandleFunc(route, w.player(h))
 	}
+	// These exist only while friends is open too.
+	for route, h := range map[string]handler{
+		"GET /play/friends":                   w.listFriends,
+		"POST /play/rooms/{code}/invite":      w.invite,
+		"GET /play/invitations":               w.invitations,
+		"POST /play/invitations/{id}/join":    w.join,
+		"POST /play/invitations/{id}/not-now": w.notNow,
+	} {
+		mux.HandleFunc(route, w.player(w.friendly(h)))
+	}
 	mux.HandleFunc("/", func(rw http.ResponseWriter, _ *http.Request) { answer(rw, nil, ErrNotFound) })
 	cross := http.NewCrossOriginProtection()
 	cross.SetDenyHandler(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { answer(rw, nil, errElsewhere) }))
@@ -75,12 +97,21 @@ func NewWeb(w Web) *Web {
 
 // Has reports whether a request is for one of these.
 func (w *Web) Has(r *http.Request) bool {
-	return r.URL.Path == "/play/rooms" || strings.HasPrefix(r.URL.Path, "/play/rooms/")
+	for _, path := range []string{"/play/rooms", "/play/invitations"} {
+		if r.URL.Path == path || strings.HasPrefix(r.URL.Path, path+"/") {
+			return true
+		}
+	}
+	return r.URL.Path == "/play/friends"
 }
 
 func (w *Web) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	rw.Header().Set("Cache-Control", "no-store")
-	r.Body = http.MaxBytesReader(rw, r.Body, 1<<10)
+	most := int64(1 << 10)
+	if strings.HasSuffix(r.URL.Path, "/invite") {
+		most = 8 << 10 // a hundred friends
+	}
+	r.Body = http.MaxBytesReader(rw, r.Body, most)
 	w.guard.ServeHTTP(rw, r)
 }
 
@@ -104,10 +135,7 @@ func (w *Web) player(h handler) http.HandlerFunc {
 			answer(rw, nil, err)
 			return
 		}
-		got, err := h(ctx, player{a, func(folder string) (Game, bool) {
-			g, ok := w.Game(folder)
-			return g, ok && open("game."+folder)
-		}}, strings.ToUpper(r.PathValue("code")), r)
+		got, err := h(ctx, player{a, w.may(open), open}, strings.ToUpper(r.PathValue("code")), r)
 		answer(rw, got, err)
 	}
 }
@@ -329,6 +357,9 @@ var statuses = []struct {
 	{ErrWaiting, http.StatusConflict},
 	{ErrFull, http.StatusConflict},
 	{ErrTooManyRooms, http.StatusConflict},
+	{ErrInvitationOver, http.StatusConflict},
+	{ErrThatFull, http.StatusConflict},
+	{ErrFinished, http.StatusConflict},
 }
 
 // answer writes what was asked for, or why not: a code for the page and words for the player.

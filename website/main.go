@@ -270,6 +270,14 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		Stars:    stars,
 		Fixed:    []string{collect.Key},
 	})
+	playable := &rooms.Rooms{Store: seats, People: people, Limits: limits, Friends: friendly, Now: time.Now,
+		Service: func(ctx context.Context) (rooms.Service, bool) {
+			s, err := live.Snapshot(ctx)
+			if err != nil {
+				return rooms.Service{}, false
+			}
+			return rooms.FromSettings(s)
+		}}
 	joining = members.New(members.Pages{
 		Google: &google.Provider{},
 		GoogleConfig: func(ctx context.Context) (google.Config, bool) {
@@ -287,6 +295,7 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 		Feedback:    told,
 		Stars:       stars,
 		Friends:     friendly,
+		Invited:     playable.Held,
 		Secure:      hosted,
 		BehindProxy: hosted,
 		Address:     sender.Address,
@@ -323,15 +332,16 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 			return doors.Features(r.Context(), v)
 		}}
 	playing := rooms.NewWeb(rooms.Web{
-		Rooms: &rooms.Rooms{Store: seats, People: people, Limits: limits, Friends: friendly, Now: time.Now,
-			Service: func(ctx context.Context) (rooms.Service, bool) {
-				s, err := live.Snapshot(ctx)
-				if err != nil {
-					return rooms.Service{}, false
+		Rooms: playable,
+		Who:   joining.Who,
+		Title: func(folder string) string {
+			for _, g := range found {
+				if g.Folder == folder {
+					return g.Title
 				}
-				return rooms.FromSettings(s)
-			}},
-		Who: joining.Who,
+			}
+			return folder
+		},
 		Open: func(ctx context.Context, who ids.UUID) (func(string) bool, error) {
 			v, err := opens.Viewer(ctx, who)
 			if err != nil {
