@@ -64,6 +64,7 @@
   "settings.key_length": "ENCRYPTION_KEY is {bytes} bytes long. It must be 32.",
   "settings.key_encoding": "ENCRYPTION_KEY isn't valid base64.",
   "settings.undecryptable": "The setting {key} was saved with a different ENCRYPTION_KEY.",
+  "settings.misplaced": "The stored value of {key} belongs to {from}. It has been moved in the database, so no settings can be read until the right value is put back.",
 
   "account.wrong": "Those don't match an account. Check both and try again.",
   "account.unconfirmed": "Confirm your email address first.",

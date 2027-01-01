@@ -74,6 +74,11 @@ really deleted, and the log keeps them. Copied into the database by `gameshed-ad
 characters, readable, to tell one token from another; null if the value is 10 characters or shorter. Both are excluded from
 the log. A small `log_exclusion` table in the log schema lists every column the logs leave out, and why.
 `collect_data` is one of these, and is off unless its row can be read and says otherwise.
+A value may be **bound** to its setting's name (GS48): it then opens under that name and no other. Both bound values and
+the older unbound ones are read. A bound value found under another name is `settings.misplaced`, and then, as with a wrong
+key, no settings can be read: a running server keeps the last it read, a fresh one has only the defaults, and nothing is
+collected. An unbound value can't be told from another setting's, so it can still be swapped. Nothing writes bound values
+yet, so that the site can be rolled back past this change.
 
 **`email_sent`**: `email_sent_id`, `account_id`, `template`, `provider_reference`, `sent_at`. Not the address or contents.
 
