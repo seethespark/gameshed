@@ -77,13 +77,18 @@ func TestInvitedFriendsAndOneSeat(t *testing.T) {
 	}
 	var wg sync.WaitGroup
 	var in, full atomic.Int32
+	// All are looked up before anybody joins: a full room shows no invitations.
+	var asked []ids.UUID
 	for _, a := range who {
 		_, waiting, err := rs.Invitations(ctx, a.ID, yes, opens)
 		if err != nil || len(waiting) != 1 {
 			t.Fatalf("invitations: %v %v", waiting, err)
 		}
+		asked = append(asked, waiting[0].ID)
+	}
+	for i, a := range who {
 		wg.Go(func() {
-			switch _, err := rs.Accept(ctx, a, waiting[0].ID, yes, opens); {
+			switch _, err := rs.Accept(ctx, a, asked[i], yes, opens); {
 			case err == nil:
 				in.Add(1)
 			case errors.Is(err, rooms.ErrThatFull):
