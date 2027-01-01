@@ -242,3 +242,9 @@ Visible gusts and thermals, then storm clouds, kites and planes.
 **Status:** built · **Size:** S · **Plan:** stage 6 · **For:** person
 
 One seed a day, the same sky for everyone. No streaks.
+
+### GS52 Friends
+**Status:** todo · **For:** agent
+
+Add an address book of friends to make starting multiplayer session easier. Friends can be added with a link (must be accepted before use). Family members are automatically added as friends. Using the multiplayer links already in existence will add the person as a friend if they accept. 
+Add a management page to add or delete friends. Family members who are family managers can't be deleted.
