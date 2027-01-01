@@ -10,6 +10,7 @@
 //	go -C website run ./cmd/gameshed-admin multiplayer-key      # just the public one, made if there is none
 //	go -C website run ./cmd/gameshed-admin tidy-secret          # what the daily timer sends to start that, made if there is none
 //	go -C website run ./cmd/gameshed-admin tidy                 # delete what has had its time (specs/deletion.md)
+//	go -C website run ./cmd/gameshed-admin bind-settings        # bind older stored settings to their names
 //
 // With -production or -preview first, it reads .env.production or .env.preview and nothing else.
 // Those files, and a relative name given to site-login, are in the top folder, beside the Makefile.
@@ -109,6 +110,8 @@ func run(ctx context.Context, env setup.Env, in io.Reader, out io.Writer, args .
 		return setCollect(ctx, env, args[1], say)
 	case len(args) == 1 && args[0] == "tidy":
 		return tidyUp(ctx, env, say)
+	case len(args) == 1 && args[0] == "bind-settings":
+		return bindSettings(ctx, env, say)
 	case len(args) == 1 && args[0] == "tidy-secret":
 		return tidySecret(ctx, env, out)
 	case len(args) == 1 && args[0] == "multiplayer-keys":
@@ -190,6 +193,23 @@ func set(ctx context.Context, env setup.Env, key string, in io.Reader, say func(
 	} else {
 		say("admin.setting_saved", "key", key)
 	}
+	return nil
+}
+
+// bindSettings resaves the settings that were stored before each was bound to its name, without
+// anybody typing them again. It is not part of migrate: the site from before GS48 can't read a
+// bound value, so somebody chooses when (docs/data-design.md).
+func bindSettings(ctx context.Context, env setup.Env, say func(string, ...string)) error {
+	pool, live, err := env.OpenAs(ctx, env.App())
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	n, err := live.Bind(ctx)
+	if err != nil {
+		return err
+	}
+	say("admin.settings_bound", "count", strconv.Itoa(n))
 	return nil
 }
 

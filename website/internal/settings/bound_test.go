@@ -3,14 +3,18 @@ package settings_test
 import (
 	"testing"
 
+	"gameshed/internal/settings"
+
 	"gameshed/internal/settings/mem"
 	"gameshed/internal/settings/storetest"
 )
 
 func TestReading(t *testing.T) { storetest.RunReading(t, mem.New()) }
 
-// A rollback to the code before GS48 must read what this code saves: it writes the old form.
-func TestSavingIsStillAsBefore(t *testing.T) {
+func TestBinding(t *testing.T) { storetest.RunBinding(t, mem.New()) }
+
+// Every value that is saved, a new default included, is bound to its name.
+func TestSavingBinds(t *testing.T) {
 	l, st, _ := live(t)
 	if _, err := l.Reconcile(bg); err != nil {
 		t.Fatal(err)
@@ -23,8 +27,8 @@ func TestSavingIsStillAsBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range rows {
-		if _, err := cipherOf(t).Decrypt(r.Value); err != nil {
-			t.Errorf("%s can't be read the old way: %v", r.Key, err)
+		if _, err := cipherOf(t).DecryptFor(settings.Bound(r.Key), r.Value); err != nil {
+			t.Errorf("%s isn't bound to its name: %v", r.Key, err)
 		}
 	}
 }

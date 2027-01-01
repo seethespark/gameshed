@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,7 @@ import (
 	roles "gameshed/internal/rbac/pg"
 	"gameshed/internal/rooms"
 	"gameshed/internal/settings"
+	settingspg "gameshed/internal/settings/pg"
 	"gameshed/internal/setup"
 )
 
@@ -258,5 +260,53 @@ func TestTidySecret(t *testing.T) {
 	}
 	if again, err := do(t, env, "tidy-secret"); err != nil || again != first {
 		t.Errorf("another secret the second time, %v", err)
+	}
+}
+
+// A database as the code before GS48 left it is bound without anybody typing a value again.
+func TestBindSettings(t *testing.T) {
+	env, ctx := newEnv(t), context.Background()
+	if _, err := do(t, env, "migrate"); err != nil {
+		t.Fatal(err)
+	}
+	c, err := env.Cipher()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, live, err := env.OpenAs(ctx, env.App())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	store := settingspg.New(pool)
+	// As the old code saved them: every value with nothing to say whose it is.
+	n, err := store.Rewrite(ctx, func(r settings.Row) ([]byte, error) {
+		v, err := c.DecryptFor(settings.Bound(r.Key), r.Value)
+		if err != nil {
+			return nil, err
+		}
+		if r.Key == "site_address" {
+			v = "https://gameshed.example"
+		}
+		return c.Encrypt(v)
+	})
+	if err != nil || n == 0 {
+		t.Fatalf("rewritten %d, %v", n, err)
+	}
+	out, err := do(t, env, "bind-settings")
+	if want := messages.Text("admin.settings_bound", map[string]string{"count": strconv.Itoa(n)}); err != nil || strings.TrimSpace(out) != want {
+		t.Fatalf("bind-settings = %q, %v, want %q", out, err, want)
+	}
+	rows, err := store.Settings(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if _, err := c.DecryptFor(settings.Bound(r.Key), r.Value); err != nil {
+			t.Errorf("%s isn't bound: %v", r.Key, err)
+		}
+	}
+	if s, err := live.Snapshot(ctx); err != nil || s.String("site_address") != "https://gameshed.example" {
+		t.Errorf("site_address = %q, %v", s.String("site_address"), err)
 	}
 }

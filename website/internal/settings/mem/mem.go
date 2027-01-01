@@ -4,6 +4,8 @@ package mem
 import (
 	"bytes"
 	"context"
+	"maps"
+	"slices"
 	"sort"
 	"sync"
 
@@ -52,4 +54,27 @@ func (s *Store) SetSetting(_ context.Context, key string, value []byte, ending s
 	r.Value, r.Ending = bytes.Clone(value), ending
 	s.rows[key] = r
 	return nil
+}
+
+func (s *Store) Rewrite(_ context.Context, f func(settings.Row) ([]byte, error)) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	keys := slices.Sorted(maps.Keys(s.rows))
+	next := maps.Clone(s.rows)
+	n := 0
+	for _, k := range keys {
+		r := s.rows[k]
+		r.Value = bytes.Clone(r.Value)
+		value, err := f(r)
+		if err != nil {
+			return 0, err
+		}
+		if value != nil {
+			r.Value = bytes.Clone(value)
+			next[k] = r
+			n++
+		}
+	}
+	s.rows = next
+	return n, nil
 }

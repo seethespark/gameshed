@@ -87,7 +87,7 @@ func (l *Live) Reconcile(ctx context.Context) (int, error) {
 	}
 	missing := l.reg.Reconcile(stored)
 	for _, m := range missing {
-		sealed, err := l.cipher.Encrypt(m.Value)
+		sealed, err := l.cipher.EncryptFor(Bound(m.Key), m.Value)
 		if err != nil {
 			return 0, err
 		}
@@ -119,7 +119,7 @@ func (l *Live) Set(ctx context.Context, key, value string) ([]Problem, error) {
 	if p, fatal := FirstFatal(problems); fatal {
 		return problems, ErrIncoherent.With("key", p.Key).With("problem", p.Err.Code)
 	}
-	sealed, err := l.cipher.Encrypt(value)
+	sealed, err := l.cipher.EncryptFor(Bound(key), value)
 	if err != nil {
 		return nil, err
 	}
@@ -128,6 +128,36 @@ func (l *Live) Set(ctx context.Context, key, value string) ([]Problem, error) {
 	}
 	l.snap = next
 	return problems, nil
+}
+
+// Bind resaves each declared setting still in the older, unbound form, bound to its name, and
+// returns how many. It is all or none: one that can't be read stops it with nothing changed. It
+// can be run again at any time. Whatever a row holds now is what is bound to it, so it can't
+// undo a swap made before.
+func (l *Live) Bind(ctx context.Context) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.store.Rewrite(ctx, func(r Row) ([]byte, error) {
+		if _, declared := l.reg.Lookup(r.Key); !declared {
+			return nil, nil
+		}
+		if _, err := l.cipher.DecryptFor(Bound(r.Key), r.Value); err == nil {
+			return nil, nil
+		}
+		value, err := l.open(r.Key, r.Value)
+		if err != nil {
+			return nil, err
+		}
+		sealed, err := l.cipher.EncryptFor(Bound(r.Key), value)
+		if err != nil {
+			return nil, err
+		}
+		// Nothing is written that hasn't been read back.
+		if again, err := l.cipher.DecryptFor(Bound(r.Key), sealed); err != nil || again != value {
+			return nil, ErrUndecryptable.With("key", r.Key).With("fingerprint", l.cipher.Fingerprint())
+		}
+		return sealed, nil
+	})
 }
 
 // read decrypts the stored rows of declared keys. One that won't decrypt fails the whole read:
