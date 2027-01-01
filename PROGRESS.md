@@ -8,11 +8,12 @@ The plan, and a log of decisions and departures from the standard or the spec.
 |---|---|---|---|
 | **0 Agree** | This spec and data design approved | GS1 | done, 2026-12-29 |
 | **1 Foundations** | Nothing visible: tests, CI, database, proof it runs on Vercel | GS4, GS38 (GS5, GS35 done) | in progress |
-| **2 Accounts** | Sign in, family logins, roles | GS6–GS9, GS39, GS40 | in progress |
-| **3 Control** | Tiers, groups and gates. Staff can try games in production | GS10, GS11 | todo |
-| **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17, GS37 | todo |
-| **5 Together** | The multiplayer service, then each game | GS18–GS26, GS36 | todo |
-| **6 Bigger games** | Theatres, characters, daily runs | GS27–GS34 | todo |
+| **2 Accounts** | Sign in, family logins, roles | GS6–GS9, GS39–GS41 | done, 2027-01-01. Opens with GS4 |
+| **3 Control** | Tiers, groups and gates. Staff can try games in production | GS10, GS11 | done, 2027-01-01 |
+| **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17, GS37 | done, 2027-01-01 |
+| **5 Together** | The multiplayer service, then each game | GS36, GS43, GS50 (GS18–GS26, GS42, GS44–GS46, GS51 done) | in progress |
+| **6 Bigger games** | Theatres, characters, daily runs | GS47, GS48, GS49 (GS27–GS34 done) | in progress |
+| **7 Friends** | An address book, and asking a friend to play | GS52, GS53 | being specified |
 
 Stages 1 to 3 are in order. Stage 6 needs none of the others except where marked, so it can run alongside. **Accounts
 don't open to the public until GS4 is accepted.**
@@ -163,3 +164,5 @@ don't open to the public until GS4 is accepted.**
   key to the server. In exchange: a key of its own, secrets that only `main` or `vercel` can read, actions named by commit, and parts of secrets hidden in the public logs.
 - **2026-12-31** CI took 13 minutes, nearly all of it 71 browser tests in a queue. Eight machines now take a share each, and the game tests run side by side.
   No test was dropped. `website/e2e/seconds.json` evens the shares out; a new file is run without being in it.
+- **2027-01-01** Nick accepted every built item, so they leave the backlog: GS39, GS41, GS7, GS8, GS40, GS9, GS10, GS11, GS12, GS13, GS14, GS15, GS16, GS17, GS45, GS46, GS51, GS37, GS42, GS44, GS18, GS19, GS20, GS21, GS22, GS23, GS24, GS25, GS26, GS27, GS28, GS29, GS30, GS31, GS32, GS33, GS34. What was left to do in GS7 (the real Google),
+  GS21 (the load test) and GS44 (the law's own text) is in the README's list.
