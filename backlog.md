@@ -248,3 +248,9 @@ One seed a day, the same sky for everyone. No streaks.
 
 Add an address book of friends to make starting multiplayer session easier. Friends can be added with a link (must be accepted before use). Family members are automatically added as friends. Using the multiplayer links already in existence will add the person as a friend if they accept. 
 Add a management page to add or delete friends. Family members who are family managers can't be deleted.
+
+### GS53 Friends invite to game
+**Status:** todo · **For:** agent
+
+Allow multiplayer games to be started with existing friends. A message pops up on the friends' screen asking if they want to join. Allow them to accept or reject.
+Depends on GS52
