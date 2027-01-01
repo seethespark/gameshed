@@ -48,13 +48,13 @@ Drafted in `docs/online-safety/`. Start with its `README.md`. Nick runs Ofcom's 
 Nick chooses the address and who covers when he is away. Then the agent puts the terms on the site from `docs/online-safety/terms-draft.md`, linked from the shed, joining and every room. **Blocks accounts.**
 
 ### GS52 Friends
-**Status:** todo · **Size:** L · **Plan:** stage 7 · **For:** agent.claude.opus
+**Status:** built · **Size:** L · **Plan:** stage 7 · **For:** person
 
-Add an address book of friends to make starting multiplayer session easier. Friends can be added with a link (must be accepted before use). Family members are automatically added as friends. Using the multiplayer links already in existence will add the person as a friend if they accept. 
-Add a management page to add or delete friends. Family members who are family managers can't be deleted.
+Built to `specs/friends.md`: a list at `/friends`, links, becoming friends by being let into a game, and a parent's view at `/family`. **To check:** on the preview,
+open `feature.friends` and `feature.multiplayer` at `/admin/gates`. With two accounts, become friends by a link and by a game, then remove each other. As a parent, look
+at a child's list. Do children understand "Join and be friends"? **Before it opens on the live site,** review the levels in both online safety risk assessments (GS36).
 
 ### GS53 Friends invite to game
-**Status:** todo · **Size:** M · **Plan:** stage 7 · **Waiting:** GS52 · **For:** agent.claude.opus
+**Status:** todo · **Size:** M · **Plan:** stage 7 · **For:** agent.claude.opus
 
 Allow multiplayer games to be started with existing friends. A message pops up on the friends' screen asking if they want to join. Allow them to accept or reject.
-Depends on GS52

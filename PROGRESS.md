@@ -13,7 +13,7 @@ The plan, and a log of decisions and departures from the standard or the spec.
 | **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17, GS37 | done, 2027-01-01 |
 | **5 Together** | The multiplayer service, then each game | GS36, GS43, GS50 (GS18–GS26, GS42, GS44–GS46, GS51 done) | in progress |
 | **6 Bigger games** | Theatres, characters, daily runs | GS47, GS48, GS49 (GS27–GS34 done) | in progress |
-| **7 Friends** | An address book, and asking a friend to play | GS52, GS53 | being specified |
+| **7 Friends** | An address book, and asking a friend to play | GS52, GS53 | in progress |
 
 Stages 1 to 3 are in order. Stage 6 needs none of the others except where marked, so it can run alongside. **Accounts
 don't open to the public until GS4 is accepted.**
@@ -167,3 +167,5 @@ don't open to the public until GS4 is accepted.**
   No test was dropped. `website/e2e/seconds.json` evens the shares out; a new file is run without being in it.
 - **2027-01-01** Nick accepted every built item, so they leave the backlog: GS39, GS41, GS7, GS8, GS40, GS9, GS10, GS11, GS12, GS13, GS14, GS15, GS16, GS17, GS45, GS46, GS51, GS37, GS42, GS44, GS18, GS19, GS20, GS21, GS22, GS23, GS24, GS25, GS26, GS27, GS28, GS29, GS30, GS31, GS32, GS33, GS34. What was left to do in GS7 (the real Google),
   GS21 (the load test) and GS44 (the law's own text) is in the README's list.
+- **2027-01-01** GS52: a room now asks before somebody joins whether it would make them friends, which adds one address to `multiplayer/SPEC.md` §3. "Don't ask again"
+  can't be undone outside the family. "Something's wrong" beside a friend doesn't say which friend, as a concern's tables only know rooms.
