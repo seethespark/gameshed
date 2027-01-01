@@ -28,4 +28,8 @@ type Store interface {
 	// SetSetting replaces one value and its ending, or returns ErrNotFound for a key that isn't
 	// stored.
 	SetSetting(ctx context.Context, key string, value []byte, ending string) error
+	// Rewrite gives f every live row, and stores what f returns as that row's value, and
+	// nothing else of the row. Nil leaves it. It is all or none: if f or a write fails, nothing
+	// changes, and no other write comes between. It returns how many were stored.
+	Rewrite(ctx context.Context, f func(Row) ([]byte, error)) (int, error)
 }

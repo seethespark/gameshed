@@ -77,8 +77,18 @@ the log. A small `log_exclusion` table in the log schema lists every column the 
 A value may be **bound** to its setting's name (GS48): it then opens under that name and no other. Both bound values and
 the older unbound ones are read. A bound value found under another name is `settings.misplaced`, and then, as with a wrong
 key, no settings can be read: a running server keeps the last it read, a fresh one has only the defaults, and nothing is
-collected. An unbound value can't be told from another setting's, so it can still be swapped. Nothing writes bound values
-yet, so that the site can be rolled back past this change.
+collected.
+
+Every value saved is bound. One saved before stays unbound until it is saved again or
+`gameshed-admin bind-settings` is run (`-production` or `-preview` for the hosted databases). The command binds every
+declared setting in one transaction, or none, and prints only a count. `migrate` doesn't run it.
+
+- **Unbound values can still be swapped** until they are bound, and binding keeps whatever a row holds then. Because
+  unbound values are still read, somebody who has an old one (from a backup) and can write to the database can still put
+  it in any row. Refusing unbound values altogether is a later step, once every database is bound.
+- **Rolling back:** the site from just before this change reads both forms. Anything older can't read a bound value, and
+  so would read no settings at all. After a setting has been saved or bound, don't roll back further than one step.
+- A `gameshed-admin` from an older checkout can't read a bound value either.
 
 **`email_sent`**: `email_sent_id`, `account_id`, `template`, `provider_reference`, `sent_at`. Not the address or contents.
 

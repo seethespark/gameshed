@@ -12,7 +12,7 @@ The plan, and a log of decisions and departures from the standard or the spec.
 | **3 Control** | Tiers, groups and gates. Staff can try games in production | GS10, GS11 | done, 2027-01-01 |
 | **4 Listening** | Usage, errors, feedback, votes, a shelf for any number of games | GS12–GS17, GS37 | done, 2027-01-01 |
 | **5 Together** | The multiplayer service, then each game | GS36, GS43, GS50 (GS18–GS26, GS42, GS44–GS46, GS51 done) | in progress |
-| **6 Bigger games** | Theatres, characters, daily runs | GS47, GS48, GS49 (GS27–GS34 done) | in progress |
+| **6 Bigger games** | Theatres, characters, daily runs | GS47, GS54 (GS27–GS34, GS48, GS49 done) | in progress |
 | **7 Friends** | An address book, and asking a friend to play | GS52, GS53 | built, 2027-01-01 |
 
 Stages 1 to 3 are in order. Stage 6 needs none of the others except where marked, so it can run alongside. **Accounts
@@ -173,3 +173,5 @@ don't open to the public until GS4 is accepted.**
   an hour. If that nears what the host allows, the multiplayer service carries it instead. The strip asks "Leave this game?" on every game's page, as it can't tell whether one is being played.
 - **2027-01-01** GS49, accepted by the lead agent as nothing visible changed: while collecting is on, games and the shed may send to this site and the multiplayer service only.
   A game could still open another address in the tab; a policy can't stop that.
+- **2027-01-01** GS48 shipped in two steps, reading bound settings before writing them, so that the live site could always be rolled back one step. **Don't roll back past
+  pull request 77:** older code can't read a bound setting, and would start with none.

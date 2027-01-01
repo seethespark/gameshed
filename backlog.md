@@ -20,11 +20,11 @@ A simple test player wins 10 to 34% of wars at Easy and 1 to 10% at Medium, agai
 playing each other are even. It is a poor stand-in for a person, so wait for real play before changing numbers. The Inca are also too strong at Hard when
 rivals play each other (58%).
 
-### GS48 Bind each encrypted setting to its name
-**Status:** todo · **Size:** S · **Plan:** stage 6 · **For:** agent.claude.sonnet
+### GS54 Refuse a setting that isn't bound to its name
+**Status:** todo · **Size:** S · **Plan:** stage 6 · **Waiting:** `bind-settings` run for the live and preview databases · **For:** agent.claude.sonnet
 
-Somebody able to change the database could swap one encrypted setting for another, as nothing ties the value to its name. The cipher can do it since GS44
-(`EncryptFor`). Values already saved must still be read, and be bound when next saved.
+GS48 binds each saved setting to its name, but still reads the older form, so an old value from a backup could be put in any row. Once every database is bound, stop reading
+it. Say so in `docs/data-design.md`, as the site can't be rolled back past it without its settings.
 
 ### GS50 Send email from gameshed.fun again
 **Status:** blocked · **Size:** S · **Plan:** stage 1 · **For:** person · **Waiting:** Postmark lifting its temporary restriction

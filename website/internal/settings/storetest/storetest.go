@@ -42,4 +42,31 @@ func Run(t *testing.T, s settings.Store) {
 	if err := s.SetSetting(ctx, "never_inserted", []byte("x"), ""); !errors.Is(err, settings.ErrNotFound) {
 		t.Errorf("SetSetting(unknown) = %v", err)
 	}
+
+	// Rewrite offers every row, and stores what it is given back.
+	var offered []string
+	n, err := s.Rewrite(ctx, func(r settings.Row) ([]byte, error) {
+		offered = append(offered, r.Key+" "+string(r.Value))
+		if r.Key == "alpha" {
+			return []byte("rewritten"), nil
+		}
+		return nil, nil
+	})
+	if err != nil || n != 1 || len(offered) != 2 || offered[0] != "alpha chosen" {
+		t.Fatalf("Rewrite = %d, %v, offered %q", n, err, offered)
+	}
+	// All or none.
+	stop := errors.New("stop")
+	if n, err := s.Rewrite(ctx, func(r settings.Row) ([]byte, error) {
+		if r.Key == "zeta" {
+			return nil, stop
+		}
+		return []byte("half done"), nil
+	}); !errors.Is(err, stop) || n != 0 {
+		t.Errorf("a Rewrite that fails = %d, %v", n, err)
+	}
+	rows, err = s.Settings(ctx)
+	if err != nil || len(rows) != 2 || string(rows[0].Value) != "rewritten" || rows[0].Ending != "" || string(rows[1].Value) != string(raw) || rows[1].Ending != "9f3c" {
+		t.Errorf("after Rewrite: %+v, %v", rows, err)
+	}
 }

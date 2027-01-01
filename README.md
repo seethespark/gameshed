@@ -13,6 +13,8 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 3. **Database (GS38):** set up and connected on 30 December. Left to do:
    - Migrations now apply themselves on each merge ([Deploying](#deploying)). 0014 is the newest, and it is applied.
    - Back it up: encrypted, and kept 30 days at most.
+   - After pulling, run `go -C website run ./cmd/gameshed-admin -production bind-settings`, and the same with `-preview`. It ties each stored
+     setting to its name (GS48), asks for nothing and can be run twice.
 4. **Postmark:** make a server for Game Shed, add `gameshed@seethespark.com` as a sender signature or verify `seethespark.com`, in the same account as the
    token, and sign the data processing agreement. Emails come from there until Postmark lets `gameshed.fun` send (GS50). Until Postmark approves
    the account it only sends to addresses at the sender's own domain.
