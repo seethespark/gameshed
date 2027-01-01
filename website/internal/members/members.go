@@ -20,6 +20,7 @@ import (
 	"gameshed/internal/actor"
 	"gameshed/internal/code"
 	"gameshed/internal/feedback"
+	"gameshed/internal/friends"
 	"gameshed/internal/google"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
@@ -27,6 +28,7 @@ import (
 	"gameshed/internal/messages"
 	"gameshed/internal/nickname"
 	"gameshed/internal/password"
+	"gameshed/internal/rooms"
 	"gameshed/internal/usage"
 	"gameshed/internal/votes"
 )
@@ -71,6 +73,10 @@ type Pages struct {
 	Feedback *feedback.Service
 	// Stars are the games they have starred, for their download. Optional.
 	Stars *votes.Service
+	// Friends are the friends pages, the parent's side and their download. Optional.
+	Friends *friends.Friends
+	// Invited is when somebody has been asked to play, for their download. Optional.
+	Invited func(ctx context.Context, account ids.UUID) ([]rooms.HeldInvitation, error)
 	// Settle is the least time joining and asking for a new password take, so that how long the
 	// answer took doesn't say whether an email was sent.
 	Settle time.Duration
@@ -85,7 +91,7 @@ type Pages struct {
 func New(p Pages) *Pages {
 	p.layout = map[string]*template.Template{}
 	funcs := template.FuncMap{"t": func(id string) string { return messages.Text(id, nil) }}
-	for _, name := range []string{"join", "note", "confirm", "sign-in", "forgot", "reset", "account", "child", "family", "once", "family-join", "handover", "google-link", "google-join"} {
+	for _, name := range []string{"join", "note", "confirm", "sign-in", "forgot", "reset", "account", "child", "family", "once", "family-join", "handover", "google-link", "google-join", "friends"} {
 		p.layout[name] = template.Must(template.New("layout.html").Funcs(funcs).ParseFS(files, "pages/layout.html", "pages/"+name+".html"))
 	}
 	p.mux, p.paths = http.NewServeMux(), map[string]bool{}
@@ -116,6 +122,18 @@ func New(p Pages) *Pages {
 		"POST /family/handover":             p.adult(p.handOver),
 		"POST /family/handover/cancel":      p.child("handover_cancelled", p.cancelHandover),
 		"POST /family/remove-grown":         p.adult(p.removeGrown),
+		"GET /friends":                      p.friendly(p.friendsList),
+		"GET /friends/{$}":                  p.friendly(p.friendsList),
+		"POST /friends/link":                p.friendly(p.makeFriendLink),
+		"POST /friends/link/cancel":         p.friendly(p.cancelFriendLink),
+		"POST /friends/open":                p.friendly(p.openFriendLink),
+		"POST /friends/answer":              p.friendly(p.answerFriendLink),
+		"POST /friends/decide":              p.friendly(p.decideFriend),
+		"POST /friends/remove":              p.friendly(p.removeFriend),
+		"POST /friends/hide":                p.friendly(p.hideFamily),
+		"POST /friends/pause":               p.friendly(p.pauseInvitations),
+		"POST /family/friends/remove":       p.adult(p.removeChildFriend),
+		"POST /family/friends/pause":        p.adult(p.pauseChild),
 		"GET /handover":                     p.openHandover,
 		"POST /handover":                    p.takeOver,
 		"GET /family/join":                  p.openInvitation,
@@ -130,7 +148,7 @@ func New(p Pages) *Pages {
 	} {
 		p.mux.HandleFunc(route, h)
 		_, path, _ := strings.Cut(route, " ")
-		p.paths[path] = true
+		p.paths[strings.TrimSuffix(path, "{$}")] = true
 	}
 	// Refuses a form posted from any other site.
 	cross := http.NewCrossOriginProtection()
@@ -176,6 +194,9 @@ type view struct {
 	NoPassword bool // and has no password, so don't ask for one
 	Check      bool // and must sign in with Google again before a change that would have
 	AddOpen    bool // came to add one
+
+	Pals        *friendsView // on the friends page
+	FriendsPage bool         // whether they have one
 }
 
 func (p *Pages) render(w http.ResponseWriter, status int, page string, v view) {
@@ -219,7 +240,7 @@ func init() {
 		password.ErrTooShort, password.ErrKnown, nickname.ErrShape, nickname.ErrBlocked, nickname.ErrDigits, account.ErrNicknameLocked,
 		account.ErrUsername, account.ErrUsernameTaken, account.ErrDeclare, account.ErrFull, account.ErrTwoAdults, account.ErrInFamily, account.ErrOwnLink,
 		account.ErrThirteen, account.ErrHandoverUsername, account.ErrHandoverTaken,
-		account.ErrLastAdmin, account.ErrCheckGoogle, account.ErrNeedsPassword, account.ErrOtherGoogle, account.ErrGoogleTaken, account.ErrHasGoogle, account.ErrHasPassword, account.ErrOnlyWayIn, account.ErrTaken, account.ErrKeptOut, google.ErrFailed} {
+		friends.ErrDeadLink, friends.ErrFamilyOnly, friends.ErrTooManyLinks, friends.ErrMost, account.ErrLastAdmin, account.ErrCheckGoogle, account.ErrNeedsPassword, account.ErrOtherGoogle, account.ErrGoogleTaken, account.ErrHasGoogle, account.ErrHasPassword, account.ErrOnlyWayIn, account.ErrTaken, account.ErrKeptOut, google.ErrFailed} {
 		expected[e.Code] = true
 	}
 }
@@ -486,6 +507,7 @@ func (p *Pages) accountView(ctx context.Context, a account.Account) (v view, err
 		return v, err
 	}
 	v.Admin = p.HasAdmin != nil && p.HasAdmin(ctx, a.ID)
+	v.FriendsPage = p.friendsFor(ctx, a.ID)
 	v.Children, err = p.Accounts.OnlyAdult(ctx, a.ID)
 	return v, err
 }

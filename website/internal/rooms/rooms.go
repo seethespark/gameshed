@@ -49,10 +49,11 @@ var (
 )
 
 var (
-	makeRoom  = limit.Rule{Name: "room_make", Max: 10, Window: time.Hour}
-	askToJoin = limit.Rule{Name: "room_ask", Max: 30, Window: time.Hour}
-	getTicket = limit.Rule{Name: "room_ticket", Max: 200, Window: time.Hour}
-	cameBack  = limit.Rule{Name: "room_back", Max: 60, Window: time.Hour}
+	askFriends = limit.Rule{Name: "room_friends", Max: 30, Window: time.Hour}
+	makeRoom   = limit.Rule{Name: "room_make", Max: 10, Window: time.Hour}
+	askToJoin  = limit.Rule{Name: "room_ask", Max: 30, Window: time.Hour}
+	getTicket  = limit.Rule{Name: "room_ticket", Max: 200, Window: time.Hour}
+	cameBack   = limit.Rule{Name: "room_back", Max: 60, Window: time.Hour}
 )
 
 // Room is a game somebody made for their friends.
@@ -131,11 +132,49 @@ type Store interface {
 	// CameBack counts, for the UK day, somebody who got back into a room. Nothing says who.
 	CameBack(ctx context.Context, day time.Time) error
 	End(ctx context.Context, room ids.UUID, at time.Time) error
+
+	// LockAsker makes anybody else asking for this person wait until the transaction ends.
+	LockAsker(ctx context.Context, who ids.UUID) error
+	// AddInvitation keeps an invitation. One to the same room and person that was never answered is
+	// replaced by it.
+	AddInvitation(ctx context.Context, i Invitation) error
+	// Invitation finds one, whatever has become of it or its room.
+	Invitation(ctx context.Context, id ids.UUID) (Invitation, error)
+	// Waiting are those to somebody that are unanswered, unexpired and to a room still going, oldest first.
+	Waiting(ctx context.Context, to ids.UUID, now time.Time) ([]Invitation, error)
+	// AnswerInvitation is ErrNotFound if it has been answered.
+	AnswerInvitation(ctx context.Context, id ids.UUID, answer string, at time.Time) error
+	// NotNows are when somebody said Not now, since a time, to rooms a person made.
+	NotNows(ctx context.Context, to, maker ids.UUID, since time.Time) ([]time.Time, error)
+	// JoinedByInvitation reports whether anybody has joined a room that way.
+	JoinedByInvitation(ctx context.Context, room ids.UUID) (bool, error)
+	// Invitations are all that are kept about somebody being asked, for their download.
+	Invitations(ctx context.Context, to ids.UUID) ([]Invitation, error)
+	// Tally counts, for the UK day, one of the Count names. Nothing says who.
+	Tally(ctx context.Context, day time.Time, name string) error
 }
 
 // People is what the rules need to know about accounts.
 type People interface {
 	Company(ctx context.Context, id ids.UUID) (account.Company, error)
+	// Paused is whether somebody isn't to be asked to play.
+	Paused(ctx context.Context, id ids.UUID) (account.Paused, error)
+}
+
+// Friends is what a room needs to know of friends (specs/friends.md).
+type Friends interface {
+	// Blocked reports whether the maker has said not to be asked by somebody.
+	Blocked(ctx context.Context, maker, who ids.UUID) (bool, error)
+	// Would reports whether letting them in would make the two friends.
+	Would(ctx context.Context, maker, who ids.UUID) bool
+	// Joined is told when the maker has just let somebody in. Nothing it does can undo that.
+	Joined(ctx context.Context, maker, who ids.UUID)
+	// Askable is somebody's list as it shows to them.
+	Askable(ctx context.Context, who ids.UUID) ([]Askable, error)
+	// Lists reports whether other is on who's list as it shows to them.
+	Lists(ctx context.Context, who, other ids.UUID) (bool, error)
+	// HasAny reports whether anybody at all could be on somebody's list.
+	HasAny(ctx context.Context, who ids.UUID) (bool, error)
 }
 
 // Game is what a game says about being played together.
@@ -150,6 +189,8 @@ type Rooms struct {
 	Store  Store
 	People People
 	Limits *limit.Limiter
+	// Friends is optional. Nil, there are none.
+	Friends Friends
 	// Service is the multiplayer service, if it is set up.
 	Service func(context.Context) (Service, bool)
 	Now     func() time.Time
@@ -164,7 +205,8 @@ type Pass struct {
 // letters are what codes are made of: 32, none easily taken for another.
 const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-func newCode() string {
+// NewCode is eight letters that can be read out and typed. Friends' links use them too.
+func NewCode() string {
 	b := make([]byte, 8)
 	_, _ = rand.Read(b) // never fails
 	for i := range b {
@@ -194,7 +236,7 @@ func (s *Rooms) Make(ctx context.Context, who account.Account, g Game, seats int
 	r := Room{ID: ids.New(), Game: g.Folder, Maker: who.ID, Seats: seats, Made: now, Expires: now.Add(g.Keep)}
 	r.Players = []Player{{ID: ids.New(), Account: who.ID, Nickname: who.Nickname, Asked: now, Admitted: &now}}
 	for range 5 { // a clash is one in billions
-		r.Code = newCode()
+		r.Code = NewCode()
 		err := s.Store.Add(ctx, r)
 		if errors.Is(err, ErrCodeTaken) {
 			continue
@@ -266,6 +308,14 @@ func (s *Rooms) Ask(ctx context.Context, who account.Account, code string, allow
 		if err := s.together(ctx, r, who.ID, true); err != nil {
 			return err
 		}
+		if s.Friends != nil && !r.Maker.IsZero() {
+			// The same words as any other refusal: it isn't said who has said what.
+			if no, err := s.Friends.Blocked(ctx, r.Maker, who.ID); err != nil {
+				return err
+			} else if no {
+				return ErrRefused
+			}
+		}
 		p = Player{ID: ids.New(), Account: who.ID, Nickname: who.Nickname, Asked: now}
 		r.Players = append(r.Players, p)
 		return s.Store.AddPlayer(ctx, r.ID, p)
@@ -274,6 +324,31 @@ func (s *Rooms) Ask(ctx context.Context, who account.Account, code string, allow
 		return Room{}, Player{}, err
 	}
 	return r, p, nil
+}
+
+// WouldBeFriends reports whether asking to join the room with this code, and being let in, would
+// make the asker and its maker friends, so that the button can say so before they ask. Everything
+// else, from no such room to a maker who has refused them, is the same plain no, and tries are
+// counted before anything is looked up.
+func (s *Rooms) WouldBeFriends(ctx context.Context, who account.Account, code string, allowed func(game string) bool) (bool, error) {
+	if s.Friends == nil {
+		return false, nil
+	}
+	if err := s.Limits.Allow(ctx, askFriends, who.ID.String()); errors.Is(err, limit.ErrTooMany) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	r, err := s.Store.Room(ctx, code, s.Now())
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	if _, known := r.Of(who.ID); known || r.Maker.IsZero() || !allowed(r.Game) {
+		return false, nil
+	}
+	return s.Friends.Would(ctx, r.Maker, who.ID), nil
 }
 
 // together is the rule for under-13s: until every parent agrees, a child plays only with their own
@@ -338,7 +413,13 @@ func (s *Rooms) Decide(ctx context.Context, maker ids.UUID, code string, player 
 			return err
 		}
 		p.Seat, p.Admitted = seat, &now
-		return s.Store.SetPlayer(ctx, *p)
+		if err := s.Store.SetPlayer(ctx, *p); err != nil {
+			return err
+		}
+		if s.Friends != nil && !p.Account.IsZero() {
+			s.Friends.Joined(ctx, maker, p.Account)
+		}
+		return nil
 	})
 	if err != nil {
 		return Room{}, err

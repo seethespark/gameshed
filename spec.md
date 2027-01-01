@@ -141,7 +141,7 @@ A child's account has no email address anywhere, not even a made-up one. The det
 The UK's Children's code covers anyone under 18, and applies to online games likely to be used by them. Rather than
 guess ages, one set of rules covers everybody:
 
-- No chat, no free text between players, no public profiles, no friend search.
+- No chat, no free text between players, no public profiles, no friend search. A list of friends is made only by a link both agree to, or by letting somebody into a game (`specs/friends.md`).
 - No streaks, countdowns or messages designed to pull people back.
 - No advertising, no third-party scripts, no location, no selling or sharing of data.
 - One lasting cookie, which keeps you signed in, and one that lives only while you sign in with Google. Play statistics

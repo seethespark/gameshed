@@ -22,6 +22,12 @@
     known: 'Only let in people you know.',
     waitingTitle: 'Waiting for your friends',
     send: 'Send this link to your friends:',
+    askFriend: 'Ask a friend',
+    askThem: 'Ask them',
+    game_family: '{name} (family)',
+    pickFirst: 'Tick who you want to ask first.',
+    weAsked: 'We’ve asked {names}.',
+    nobodyCame: 'Nobody else has come yet. You can send them the link above.',
     linkLabel: 'Link to your game',
     copy: 'Copy',
     copied: 'Copied!',
@@ -35,6 +41,7 @@
     isAway: 'away',
     gone: 'has left',
     asking: '{name} wants to join.',
+    makesFriends: 'Letting {name} in makes you friends.',
     letIn: 'Let in',
     no: 'No',
     letInLabel: 'Let {name} in',
@@ -42,6 +49,8 @@
     joinTitle: 'Join a game',
     joinWhy: 'A friend sent you a link. They will see your nickname and can let you in.',
     ask: 'Ask to join',
+    askFriends: 'Join and be friends',
+    joinFriends: 'If they let you in, you’ll be friends, and can play together again.',
     askedTitle: 'Waiting to be let in',
     asked: 'Waiting for {name} to let you in…',
     signedOutTitle: 'Sign in first',
@@ -788,6 +797,9 @@
     const clock = timers(env);
     let screen = { screen: 'loading' }, room = null, code = null, seated = null;
     let returning = false, open = true, news = 0, busy = false, leaving = false;
+    // Asking friends (specs/friends.md): the list once it has come, what was said, and whether two
+    // minutes have gone by since the first asking.
+    let friends = null, fetched = false, asking = false, said = '', askedTimes = 0, lonely = false, waitingSince = false;
 
     const address = c => '/play/rooms/' + encodeURIComponent(c);
     const fromHash = () => (/^#room=([A-Za-z0-9]{1,16})$/.exec(env.hash()) || [])[1]?.toUpperCase() || null;
@@ -798,6 +810,7 @@
       ask,
       letIn: id => decide('let-in', id),
       refuse: id => decide('refuse', id),
+      invite,
       again() { env.setHash(code ? '#room=' + code : ''); begin(); },
       reconnect() { seated?.reconnect(); },
       close: () => finish(null),
@@ -875,12 +888,20 @@
       show({ screen: 'loading' });
       call(env, 'GET', address(code), null, (status, body) => {
         if (!open) return;
-        if (status === 404) show({ screen: 'join' }); // not one of ours yet: ask, or hear it's gone
+        if (status === 404) offer(); // not one of ours yet: ask, or hear it's gone
         else if (status !== 200) failed(status, body, true);
         else {
           returning = body.you.state === 'in';
           looked(body);
         }
+      });
+    }
+
+    // The join button, which says first whether being let in would make the two friends. The web
+    // server says only yes or no, and no to anything it doesn't answer.
+    function offer() {
+      call(env, 'POST', address(code) + '/friends', null, (status, body) => {
+        if (open) show({ screen: 'join', friends: status === 200 && !!body.friends });
       });
     }
 
@@ -913,6 +934,40 @@
         if (!open) return;
         if (status === 200) looked(body);
         else if (status === 401 || status === 404) failed(status, body, false);
+      });
+    }
+
+    // The maker's list, asked for once. Nothing is shown if the feature is closed or it is empty.
+    function fetchFriends() {
+      if (fetched || !env.can('friends')) return;
+      fetched = true;
+      call(env, 'GET', '/play/friends', null, (status, body) => {
+        if (!open || status !== 200 || !Array.isArray(body.friends)) return;
+        friends = body.friends;
+        if (screen.screen === 'waiting') waiting();
+      });
+    }
+
+    // The answer is the same whatever becomes of it, so the words are made from the ticks.
+    function invite(refs) {
+      if (asking || !code) return;
+      if (!refs.length) { said = WORDS.pickFirst; waiting(); return; }
+      asking = true;
+      said = '';
+      const names = refs.map(ref => friends.find(f => f.ref === ref)?.nickname).filter(Boolean);
+      call(env, 'POST', address(code) + '/invite', { to: refs }, (status, body) => {
+        asking = false;
+        if (!open) return;
+        if (status !== 200) said = body.message || WORDS.noNews;
+        else {
+          said = say('weAsked', { names: list(names) });
+          askedTimes++;
+          if (!waitingSince) {
+            waitingSince = true;
+            clock.after('lonely', 120000, () => { lonely = true; if (screen.screen === 'waiting') waiting(); });
+          }
+        }
+        waiting();
       });
     }
 
@@ -973,10 +1028,15 @@
           state: web?.left || live?.state === 'left' ? 'left' : live?.state === 'here' ? 'here' : 'away',
         });
       }
+      const maker = room.you.seat === 0;
+      if (maker) fetchFriends();
+      const nobody = seats.every(s => s.you || s.state === 'empty');
       show({
-        screen: 'waiting', link: env.link(code), seats, maker: room.you.seat === 0,
+        screen: 'waiting', link: env.link(code), seats, maker,
+        friends: maker && seats.some(s => s.state === 'empty') ? friends || [] : [], said, askedTimes,
+        lonely: lonely && nobody && !(room.asking || []).length,
         alone: seats.every(s => s.you || s.state === 'left'),
-        asking: (room.asking || []).map(a => ({ id: a.id, nickname: a.nickname })),
+        asking: (room.asking || []).map(a => ({ id: a.id, nickname: a.nickname, friends: !!a.friends })),
         trouble: seated.trouble, stopped: seated.stopped,
       });
     }
@@ -1146,6 +1206,11 @@
   li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between; padding: .35rem 0; border-bottom: 2px dashed #b08a5a; }
   li .state { font-size: .95rem; }
   li.empty { color: #6b4a30; }
+  .picks { max-height: 10rem; overflow-y: auto; overscroll-behavior: contain; border: 2px solid #b08a5a; border-radius: 6px; padding: 0 .5rem; }
+  .picks li { padding: 0; }
+  .picks li:last-child { border: 0; }
+  .picks label { display: flex; flex: 1; gap: .6rem; align-items: center; min-height: 44px; cursor: pointer; }
+  input[type=checkbox] { width: 1.35rem; height: 1.35rem; flex: none; accent-color: #2f3561; }
   .games li { border: 0; }
   .games button { width: 100%; }
   .note { font-size: .95rem; }
@@ -1278,13 +1343,40 @@
       const askers = el('ul');
       const trouble = el('p');
       const retry = button(WORDS.again, () => actions.reconnect());
-      body.append(el('p', { text: WORDS.send }), input, el('div', { class: 'row' }, copy, share), note,
+      // Asking a friend: tick boxes in a list that scrolls, and one button.
+      const picks = el('ul', { class: 'picks', 'aria-label': WORDS.askFriend });
+      const saidWords = el('p', { class: 'note', role: 'status' });
+      const askRow = el('div', { class: 'row' }, button(WORDS.askThem, () => {
+        actions.invite([...picks.querySelectorAll('input')].filter(box => box.checked).map(box => box.value));
+      }));
+      const friendsPart = el('div', { hidden: '' }, el('h3', { text: WORDS.askFriend }), picks, askRow, saidWords);
+      const lonely = el('p', { role: 'status' });
+      let listed = '', ticked = 0;
+      body.append(el('p', { text: WORDS.send }), input, el('div', { class: 'row' }, copy, share), note, lonely, friendsPart,
         el('h3', { text: WORDS.who }), seats, askers, el('p', { class: 'note', text: WORDS.known }), trouble, retry,
         el('div', { class: 'row' }, wrong()));
       let asked = new Set(), ready = null, last = null;
       const draw = s => {
         last = s;
         if (input.value !== s.link) input.value = s.link;
+        const sign = JSON.stringify(s.friends);
+        if (sign !== listed) {
+          listed = sign;
+          keyed(picks, s.friends, f => f.ref, f => {
+            const box = el('input', { type: 'checkbox', value: f.ref });
+            return el('li', null, el('label', null, box,
+              el('span', { text: f.family ? say('game_family', { name: f.nickname }) : f.nickname })));
+          });
+          friendsPart.hidden = !s.friends.length;
+        }
+        if (s.askedTimes !== ticked) {
+          ticked = s.askedTimes;
+          for (const box of picks.querySelectorAll('input')) box.checked = false;
+        }
+        if (saidWords.textContent !== s.said) saidWords.textContent = s.said;
+        const nobody = s.lonely ? WORDS.nobodyCame : '';
+        if (lonely.textContent !== nobody) lonely.textContent = nobody;
+        lonely.hidden = !nobody;
         keyed(seats, s.seats.map(x => ({ ...x, maker: s.maker, sure: sure === x.seat })), x => String(x.seat),
           x => el('li', x.state === 'empty' ? { class: 'empty' } : null,
             el('span', { text: seatText(x) }),
@@ -1295,11 +1387,13 @@
             })));
         keyed(askers, s.asking, a => a.id, a => el('li', null,
           el('span', { text: say('asking', { name: a.nickname }) }),
+          a.friends && el('span', { class: 'note', text: say('makesFriends', { name: a.nickname }) }),
           el('span', { class: 'row' },
             button(WORDS.letIn, () => actions.letIn(a.id), { class: 'main', 'aria-label': say('letInLabel', { name: a.nickname }) }),
             button(WORDS.no, () => actions.refuse(a.id), { 'aria-label': say('noLabel', { name: a.nickname }) }))));
         // A screen reader hears who has asked, and who has arrived.
-        const newcomers = s.asking.filter(a => !asked.has(a.id)).map(a => say('asking', { name: a.nickname }));
+        const newcomers = s.asking.filter(a => !asked.has(a.id))
+          .map(a => say('asking', { name: a.nickname }) + (a.friends ? ' ' + say('makesFriends', { name: a.nickname }) : ''));
         const here = s.seats.filter(x => x.state === 'here' && !x.you).map(x => x.nickname);
         const arrived = ready ? here.filter(n => !ready.includes(n)).map(n => n + ': ' + WORDS.here) : [];
         if (newcomers.length || arrived.length) news.textContent = [...newcomers, ...arrived].join(' ');
@@ -1333,8 +1427,9 @@
         }
       }],
       waiting: () => [WORDS.waitingTitle, () => { patch = waitingScreen(); }],
-      join: () => [WORDS.joinTitle, () => body.append(el('p', { text: WORDS.joinWhy }),
-        el('div', { class: 'row' }, button(WORDS.ask, () => actions.ask(), { class: 'main' })),
+      join: s => [WORDS.joinTitle, () => body.append(el('p', { text: WORDS.joinWhy }),
+        s.friends ? el('p', { text: WORDS.joinFriends }) : '',
+        el('div', { class: 'row' }, button(s.friends ? WORDS.askFriends : WORDS.ask, () => actions.ask(), { class: 'main' })),
         el('p', { class: 'note', text: WORDS.known }))],
       asked: s => [WORDS.askedTitle, () => body.append(el('p', { text: say('asked', { name: s.name }), role: 'status' }),
         el('div', { class: 'row' }, wrong()))],

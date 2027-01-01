@@ -6,37 +6,30 @@ A collection of games, one per folder, live at [gameshed.fun](https://gameshed.f
 
 Agents keep this list up to date. Nothing here stops the building, only the going live.
 
-**Let GitHub deploy (GS51), once.** On the development machine, with `gh auth login` done:
-
-```sh
-git pull && make github-secrets
-gh workflow run deploy.yml --ref main      # and then --ref vercel
-```
-
-From then on every merge sets up the database and the multiplayer server too. Until then the Deploy action fails and says so. If it can't reach
-the database or the server, their firewalls need to let GitHub in: see [Deploying](#deploying). Then protect `main` and `vercel` under
-GitHub's Settings, Branches, as whoever can push to either can now run commands on that server.
-
 **Before anyone can have an account**
 
 1. **ICO:** run its [fee self-assessment](https://ico.org.uk/for-organisations/data-protection-fee/self-assessment/), and register if it says to.
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** set up and connected on 30 December. Left to do:
-   - Once GitHub can deploy (below), migrations apply themselves. 0014 is the newest, and the nightly deleting needs it.
+   - Migrations now apply themselves on each merge ([Deploying](#deploying)). 0014 is the newest, and it is applied.
    - Back it up: encrypted, and kept 30 days at most.
-4. **Postmark:** make a server for Game Shed, check that `gameshed@seethespark.com` may send, and sign the data processing agreement.
-   Emails come from there until Postmark lets `gameshed.fun` send (GS50).
-5. **Deleting old records (GS41):** `make multiplayer-server` sets up a nightly timer on that server, and tries it once.
-6. **Online safety (GS36, GS43):** read `docs/online-safety/README.md`. An agent drafted the papers and couldn't read every page of the
-   law's guidance, so check those it lists. Then decide, sign, and choose an address people can report to.
+4. **Postmark:** make a server for Game Shed, add `gameshed@seethespark.com` as a sender signature or verify `seethespark.com`, in the same account as the
+   token, and sign the data processing agreement. Emails come from there until Postmark lets `gameshed.fun` send (GS50). Until Postmark approves
+   the account it only sends to addresses at the sender's own domain.
+   A failed email's reason is in Vercel's log: `error 400` is a sender Postmark doesn't know, `412` an account waiting for approval.
+5. **Online safety (GS36, GS43):** read `docs/online-safety/README.md`. An agent drafted the papers and couldn't read every page of the
+   law's guidance, so check those it lists. Check `specs/evidence.md`, "Where this differs from the law's wording", against
+   [SI 2026/268](https://www.legislation.gov.uk/uksi/2026/268/made), known only from summaries. Then decide, sign, and choose an address people can report to.
    Ofcom says to register with the National Crime Agency's reporting portal before you would ever need it.
-7. **Multiplayer server (GS45):** the DNS records are there. Run `make multiplayer-server`. See
+6. **Multiplayer server (GS45):** running for both sites, and kept up to date on each merge. See
    [`multiplayer/deploy/README.md`](multiplayer/deploy/README.md). The live site isn't told about it until online safety is signed.
-8. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
+   Before then, run its [load test](multiplayer/deploy/README.md#the-load-test) on the server: 99% should pass within 5 ms.
+7. **Google, optional (GS7):** in the Google Cloud console make a project, open Google Auth Platform and fill in Branding (home page
    `https://gameshed.fun`, privacy page `https://gameshed.fun/privacy`). Choose External, and only the `openid` and `userinfo.email`
    scopes. Make a Web application client with the redirect addresses `https://gameshed.fun/google/callback` and
    `http://localhost:8080/google/callback`. Then `go -C website run ./cmd/gameshed-admin set google_client_id`, and the same for
-   `google_client_secret`. The button appears once both are set.
+   `google_client_secret`. The button appears once both are set. It has never
+   met the real Google, so then try joining, connecting and disconnecting.
 
 **On your machine,** when convenient. `intent.md` and `notes.md` are only on bear, and it is behind `main`:
 
@@ -46,26 +39,6 @@ git add intent.md notes.md && git commit -m "Add intent and notes"
 git pull --no-rebase && git push
 make .env      # this machine's environment variables, with a new key. `make db` does it too
 ```
-
-**To try and accept,** on your own machine with `make db`, `make migrate`, then `go -C website run ./cmd/gameshed-admin collect on`. Emails go to the
-server's log:
-
-- **GS6** joining, signing in, a forgotten password and deleting.
-- **GS8** a child's login at `/family`, and what the child sees.
-- **GS9** `go -C website run ./cmd/gameshed-admin make-admin`, then **Look after the site** on your account page. Needs a real passkey.
-- **GS39, GS40** `go -C website run ./cmd/gameshed-admin tidy`, and handing a child's login over from `/family`.
-- **GS16** the shelf with more games on it, and giving a star.
-- **GS15, GS37** feedback, and "Something's wrong" as a child and as their parent. `backlog.md` says how.
-- **GS12 to GS14** play a game, then look at `/admin/usage` and `/admin/errors`. The off switch is at `/privacy`.
-- **GS10, GS11** closing a game, locking it to accounts, and a staff group that can still see it.
-
-Playable on the live site now:
-
-- **GS27** Tactical Command: carrying on a saved game, and the three levels.
-- **GS28, GS29** Tactical Command: the Middle East and its canal, and Central Africa and its rivers.
-- **GS34** Helium High: today's sky, the same for everyone. Compare with a friend.
-- **GS33** Helium High: wind, storm clouds and kites from 600 m. Is it still fair for a nine-year-old?
-- **GS32** Helium High: four flyers. Does one feel stronger than the others?
 
 **Small things:** delete the branch `spike/gs3-throwaway`; decide on GSB1 in `bugs.md`.
 

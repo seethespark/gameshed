@@ -84,6 +84,8 @@ var events = []struct {
 	{"family_made", 90}, {"concern_raised", 90}, {"concern_resolved", 90},
 	// A room is deleted 30 days after it ends.
 	{"rooms_made", 30}, {"rooms_finished", 30}, {"rooms_reconnected", 90},
+	{"friends_made_link", 90}, {"friends_made_game", 90},
+	{"invitations_sent", 90}, {"invitations_joined", 90}, {"rooms_by_invitation", 90},
 }
 
 const visitsHeld = usage.KeepDays

@@ -10,9 +10,11 @@ import (
 
 	"gameshed/internal/account"
 	"gameshed/internal/feedback"
+	"gameshed/internal/friends"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/messages"
+	"gameshed/internal/rooms"
 	"gameshed/internal/usage"
 	"gameshed/internal/votes"
 )
@@ -34,11 +36,16 @@ type grownView struct{ ID, Nickname string }
 
 type childView struct {
 	Concerns []concernView // what they have said is wrong
+	List     []friendRow   // their friends outside the family, where friends is open
+	Lists    bool          // whether it is
 
 	ID, Nickname, Username, LastUsed string
 	Agreed                           bool   // this adult has, to playing with friends
 	Friends                          string // where that stands, in words
 	Pending                          string // the address a handover is waiting on
+	// Paused is this adult's switch against friends asking the child to play, and PausedByOther the
+	// other adult's.
+	Paused, PausedByOther bool
 }
 
 type concernView struct {
@@ -89,7 +96,9 @@ func (p *Pages) familyView(ctx context.Context, a account.Account) (*familyView,
 		}
 		for _, g := range f.Guardians(c.ID) {
 			if g.Guardian == a.ID {
-				x.Agreed = g.MayPlay
+				x.Agreed, x.Paused = g.MayPlay, g.Paused
+			} else {
+				x.PausedByOther = g.Paused
 			}
 		}
 		switch {
@@ -99,6 +108,15 @@ func (p *Pages) familyView(ctx context.Context, a account.Account) (*familyView,
 			x.Friends = words("members.family.friends.waiting", "name", v.Other)
 		default:
 			x.Friends = words("members.family.friends.off")
+		}
+		if x.Lists = p.friendsFor(ctx, a.ID); x.Lists {
+			list, err := p.Friends.OfChild(ctx, c.ID)
+			if err != nil {
+				return nil, err
+			}
+			for _, f := range list {
+				x.List = append(x.List, friendRow{f.ID.String(), f.Nickname, f.Since.Format("2 January 2006")})
+			}
 		}
 		if x.Pending, err = p.Accounts.PendingHandover(ctx, c.ID); err != nil {
 			return nil, err
@@ -124,7 +142,7 @@ func (p *Pages) drawFamily(w http.ResponseWriter, r *http.Request, a account.Acc
 func (p *Pages) family(w http.ResponseWriter, r *http.Request, a account.Account) {
 	var v view
 	switch d := r.URL.Query().Get("done"); d {
-	case "nickname", "sign-out", "friends", "delete", "join", "remove", "leave", "handover", "handover_cancelled":
+	case "nickname", "sign-out", "friends", "friend_removed", "delete", "join", "remove", "leave", "handover", "handover_cancelled":
 		v.Done = words("members.family.done." + d)
 	}
 	p.drawFamily(w, r, a, http.StatusOK, v)
@@ -343,7 +361,7 @@ func (p *Pages) childAccount(w http.ResponseWriter, r *http.Request, a account.A
 		p.failed(w, err)
 		return
 	}
-	p.render(w, http.StatusOK, "child", view{Nickname: a.Nickname, Friends: !company.FamilyOnly})
+	p.render(w, http.StatusOK, "child", view{Nickname: a.Nickname, Friends: !company.FamilyOnly, FriendsPage: p.friendsFor(r.Context(), a.ID)})
 }
 
 func (p *Pages) download(w http.ResponseWriter, r *http.Request, a account.Account) {
@@ -358,6 +376,12 @@ func (p *Pages) download(w http.ResponseWriter, r *http.Request, a account.Accou
 	out := holding{Held: h, Played: played}
 	if err == nil && p.Stars != nil {
 		out.Starred, err = p.Stars.Held(r.Context(), a.ID)
+	}
+	if err == nil && p.Friends != nil {
+		out.Friends, err = p.Friends.Held(r.Context(), a.ID)
+	}
+	if err == nil {
+		err = p.asked(r.Context(), a.ID, &out)
 	}
 	if err == nil && p.Feedback != nil {
 		out.Given, out.Said, err = p.Feedback.Held(r.Context(), a.ID)
@@ -377,6 +401,26 @@ type holding struct {
 	Said   []feedback.Said  `json:"said_something_was_wrong,omitempty"`
 	// Starred is the games they have given a star and not taken back.
 	Starred []votes.Given `json:"games_starred,omitempty"`
+	// Friends says when and how each friendship was made, never who with.
+	Friends *friends.Held `json:"friends,omitempty"`
+	// Invited is when they were asked to play and what they answered, never by whom.
+	Invited []rooms.HeldInvitation `json:"asked_to_play,omitempty"`
+	// NotAsked is their own switch against being asked, and NotAskedByGrownUp a parent's.
+	NotAsked          bool `json:"asked_not_to_be_asked_to_play,omitempty"`
+	NotAskedByGrownUp bool `json:"a_grown_up_asked_not_to_be_asked_to_play,omitempty"`
+}
+
+// asked adds what is held about being asked to play.
+func (p *Pages) asked(ctx context.Context, id ids.UUID, out *holding) error {
+	paused, err := p.Accounts.Paused(ctx, id)
+	if err != nil {
+		return err
+	}
+	out.NotAsked, out.NotAskedByGrownUp = paused.Own, paused.GrownUp
+	if p.Invited != nil {
+		out.Invited, err = p.Invited(ctx, id)
+	}
+	return err
 }
 
 func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.Account) {
@@ -391,6 +435,12 @@ func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.
 	out := holding{Held: h}
 	if err == nil && p.Stars != nil {
 		out.Starred, err = p.Stars.Held(r.Context(), id)
+	}
+	if err == nil && p.Friends != nil {
+		out.Friends, err = p.Friends.Held(r.Context(), id)
+	}
+	if err == nil {
+		err = p.asked(r.Context(), id, &out)
 	}
 	if err == nil && p.Feedback != nil {
 		out.Given, out.Said, err = p.Feedback.Held(r.Context(), id)

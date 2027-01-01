@@ -138,6 +138,33 @@ func (s *Store) SetMayPlay(_ context.Context, guardian, child ids.UUID, agree bo
 	return change(s, s.guardians, pair{guardian, child}, func(g *account.Guardianship) { g.MayPlay = agree })
 }
 
+func (s *Store) SetPaused(ctx context.Context, id ids.UUID, paused bool) error {
+	if _, err := s.Account(ctx, id); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.paused[id] = paused
+	return nil
+}
+
+func (s *Store) SetChildPaused(_ context.Context, guardian, child ids.UUID, paused bool) error {
+	return change(s, s.guardians, pair{guardian, child}, func(g *account.Guardianship) { g.Paused = paused })
+}
+
+func (s *Store) Paused(ctx context.Context, id ids.UUID) (account.Paused, error) {
+	if _, err := s.Account(ctx, id); err != nil {
+		return account.Paused{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := account.Paused{Own: s.paused[id]}
+	for p, g := range s.guardians {
+		out.GrownUp = out.GrownUp || p.b == id && g.Paused
+	}
+	return out, nil
+}
+
 // EndGuardian checks at once what Postgres checks at the end of the transaction.
 func (s *Store) EndGuardian(_ context.Context, guardian, child ids.UUID) error {
 	s.mu.Lock()

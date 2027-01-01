@@ -82,6 +82,8 @@ type shed struct {
 	SignedIn, Feedback bool
 	// Stars gives each game that can be played a button for one.
 	Stars bool
+	// Script is the shared script, only for somebody friends is open to.
+	Script template.HTML
 }
 
 // Layout is how the inside of the shed is arranged, for the number of games on its shelves
@@ -192,12 +194,13 @@ func New(o Options) http.Handler {
 		signedInPossible := r.Context().Value(membersOpen{}) != nil
 		decide := func(Game) gate.Decision { return gate.Decision{Answer: gate.Open} }
 		var viewer gate.Viewer
-		var feedbackOpen bool
+		var feedbackOpen, friendsOpen bool
 		var starring, ordered bool
 		if o.Gates != nil {
 			viewer = o.viewer(r, signedInPossible)
 			answer := o.Gates.For(r.Context(), viewer)
 			feedbackOpen = !viewer.Account.IsZero() && answer("feature.feedback", false).Answer == gate.Open
+			friendsOpen = !viewer.Account.IsZero() && answer("feature.friends", false).Answer == gate.Open
 			decide = func(g Game) gate.Decision { return answer(gate.GameKey(g.Folder), g.Released) }
 			if o.Stars != nil && signedInPossible {
 				// The order is the same for everybody the stars aren't hidden from, visitors
@@ -215,6 +218,10 @@ func New(o Options) http.Handler {
 				w.Header().Set("Cache-Control", cacheNobody) // what is on the shelf depends on who is looking
 			}
 			view := shed{Members: signedInPossible, SignedIn: !viewer.Account.IsZero(), Feedback: feedbackOpen}
+			if signedInPossible && friendsOpen {
+				// So that a friend's invitation shows here too (specs/friends.md).
+				view.Script = template.HTML(o.Script)
+			}
 			if ordered {
 				games = o.inOrder(r.Context(), games)
 			}

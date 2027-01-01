@@ -474,6 +474,11 @@ func (s *Service) ChangeNickname(ctx context.Context, id ids.UUID, name string) 
 	return s.Store.SetNickname(ctx, id, name)
 }
 
+// Account is one live account, or ErrNotFound.
+func (s *Service) Account(ctx context.Context, id ids.UUID) (Account, error) {
+	return s.Store.Account(ctx, id)
+}
+
 // People finds accounts, for administrators.
 func (s *Service) People(ctx context.Context, name string, limit int) ([]Person, error) {
 	return s.Store.People(ctx, strings.TrimSpace(name), limit)

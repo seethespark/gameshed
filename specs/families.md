@@ -31,6 +31,10 @@ of accounts, none of it exists while `collect_data` is off.
 - **Deleting an adult's account** deletes the children only they look after, and says so first. Otherwise the family passes
   to the other adult.
 - **Everyone can download** what we hold about them, and a parent about their child.
+- **A child's friends** (`specs/friends.md`) are listed for a parent at `/family`, by nickname and when added. Removing one also stops that
+  person asking again. A parent doesn't approve each friend: they see additions only by looking. Stopping friends hides the list both ways.
+- **Being asked to play:** a friend on the list can ask a child who has Game Shed open. A parent can stop this at `/family` without
+  removing anybody. Either adult's switch is enough, and the child is told their grown-up has done it.
 
 ## Threats
 

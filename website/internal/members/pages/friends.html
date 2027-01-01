@@ -1,0 +1,109 @@
+{{define "content"}}
+{{- with .Pals}}
+{{- if .SignedOut}}
+<p>{{t "members.friends.signed_out"}}</p>
+<a class="button" href="/sign-in">{{t "members.sign-in.go"}}</a>
+{{- else if .Link}}
+<p>{{t "members.friends.link.body"}}</p>
+<p class="secret">{{.Link}}</p>
+<p>{{t "members.friends.link.known"}}</p>
+<p class="also"><a href="/friends">{{t "members.friends.back"}}</a></p>
+{{- else if .Owner}}
+<p>{{t "members.friends.open.body"}}</p>
+<form method="post" action="/friends/answer">
+<input type="hidden" name="code" value="{{.Code}}">
+<input type="hidden" name="yes" value="yes">
+<button>{{t "members.friends.yes"}}</button>
+</form>
+<a class="button" href="/friends">{{t "members.friends.no"}}</a>
+<p><a href="/concern">{{t "members.concern.link"}}</a></p>
+{{- else}}
+<form method="post" action="/friends/open" id="add" hidden><input type="hidden" name="code"></form>
+{{- if .Requests}}
+<section class="child">
+<h2>{{t "members.friends.requests"}}</h2>
+{{- range .Requests}}
+<div class="friend">
+<p><span class="name">{{.Nickname}}</span> <span class="tag">{{t "members.friends.new"}}</span></p>
+<p>{{t "members.friends.requests.why"}}</p>
+<div class="pair">
+<form method="post" action="/friends/decide"><input type="hidden" name="link" value="{{.ID}}"><input type="hidden" name="yes" value="yes"><button>{{t "members.friends.yes"}}</button></form>
+<form method="post" action="/friends/decide"><input type="hidden" name="link" value="{{.ID}}"><button class="plain">{{t "members.friends.no"}}</button></form>
+</div>
+<p class="wrong"><a href="/concern">{{t "members.concern.link"}}</a></p>
+</div>
+{{- end}}
+</section>
+{{- end}}
+<section class="child">
+{{- if not (or .Family .Friends)}}
+<p>{{t "members.friends.none"}}</p>
+{{- end}}
+{{- range .Family}}
+<div class="friend">
+<p><span class="name">{{.Nickname}}</span> <span class="tag">{{t "members.friends.family"}}</span></p>
+<p class="wrong"><a href="/concern">{{t "members.concern.link"}}</a></p>
+{{- if .CanHide}}
+<details>
+<summary>{{t "members.friends.hide"}}</summary>
+<p>{{t "members.friends.hide.why"}}</p>
+<form method="post" action="/friends/hide"><input type="hidden" name="member" value="{{.Ref}}"><button class="plain">{{t "members.friends.hide"}}</button></form>
+</details>
+{{- end}}
+</div>
+{{- end}}
+{{- range .Friends}}
+<div class="friend">
+<p><span class="name">{{.Nickname}}</span></p>
+<p class="wrong"><a href="/concern">{{t "members.concern.link"}}</a></p>
+<details>
+<summary>{{t "members.friends.remove"}}</summary>
+<p>{{t "members.friends.remove.why"}}</p>
+<form method="post" action="/friends/remove"><input type="hidden" name="friend" value="{{.ID}}"><button class="plain">{{t "members.friends.remove"}}</button></form>
+<form method="post" action="/friends/remove"><input type="hidden" name="friend" value="{{.ID}}"><input type="hidden" name="again" value="no"><button class="grave">{{t "members.friends.remove.never"}}</button></form>
+</details>
+</div>
+{{- end}}
+</section>
+{{- if .FamilyOnly}}
+<section><p>{{t "friends.family_only"}}</p></section>
+{{- else}}
+<section>
+<h2>{{t "members.friends.add"}}</h2>
+<p>{{t "members.friends.add.why"}}</p>
+<form method="post" action="/friends/link"><button>{{t "members.friends.add.go"}}</button></form>
+{{- range .Links}}
+<div class="friend">
+<p>{{t "members.friends.links.until"}} {{.Expires.Format "2 January"}}</p>
+<form method="post" action="/friends/link/cancel"><input type="hidden" name="link" value="{{.ID}}"><button class="plain">{{t "members.friends.links.cancel"}}</button></form>
+</div>
+{{- end}}
+</section>
+{{- end}}
+<section>
+<h2>{{t "members.friends.asking"}}</h2>
+{{- if .Paused.GrownUp}}
+<p>{{t "members.friends.asking.grown_up"}}</p>
+{{- else if .Paused.Own}}
+<p>{{t "members.friends.asking.off"}}</p>
+<form method="post" action="/friends/pause"><button class="plain">{{t "members.friends.asking.start"}}</button></form>
+{{- else}}
+<p>{{t "members.friends.asking.on"}}</p>
+<form method="post" action="/friends/pause"><input type="hidden" name="paused" value="yes"><button class="plain">{{t "members.friends.asking.stop"}}</button></form>
+{{- end}}
+</section>
+{{- if .Hidden}}
+<section>
+<h2>{{t "members.friends.hidden"}}</h2>
+{{- range .Hidden}}
+<div class="friend">
+<p><span class="name">{{.Nickname}}</span></p>
+<form method="post" action="/friends/hide"><input type="hidden" name="member" value="{{.Ref}}"><input type="hidden" name="show" value="yes"><button class="plain">{{t "members.friends.show"}}</button></form>
+</div>
+{{- end}}
+</section>
+{{- end}}
+<script>{{.Script}}</script>
+{{- end}}
+{{- end}}
+{{end}}

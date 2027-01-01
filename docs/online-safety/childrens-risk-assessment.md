@@ -27,6 +27,15 @@ Ofcom also says girls, boys and children with protected characteristics or menta
 comments, posting of pictures, or group chats. An adult cannot search for a child or contact one without a link from them
 or somebody they gave it to.
 
+**A friends list (GS52) changes the risk of contact.** It is built, and closed until `feature.friends` is opened. Once open, a link or one game
+can make a lasting connection with a child, and their parent, who allows friends in general, finds out only by looking. The levels below were
+set without this and **need reviewing before it is opened**.
+
+**Invitations to play (GS53) are a new way for a friend to reach a child.** While the child has Game Shed open, somebody on their list can
+put a strip at the top of the page: a nickname, a game, **Join** and **Not now**. It carries no words of the sender's and nothing about whether
+the child is online goes back. Limits: 2 minutes, 20 an hour, three "Not now" stops that person for the day, and the child or a parent can turn
+it off. It is closed with `feature.friends`. The levels below have not been reviewed for it.
+
 ## Risk levels
 
 Ofcom's levels are negligible, low, medium and high. Where evidence is unclear, it says to take the higher [O10].

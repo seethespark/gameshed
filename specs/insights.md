@@ -63,6 +63,7 @@ One line for each day each thing happened, and `count` null where held back. A d
 | `concern_raised`, `concern_resolved` | `concern`. Counts only: no kind, room or child | feedback |
 | `rooms_made`, `rooms_finished` (by the day each happened; 30 days back) | `multiplayer_room` | multiplayer |
 | `rooms_reconnected` | `event_count` | multiplayer |
+| `invitations_sent`, `invitations_joined`, `rooms_by_invitation` | `event_count` | friends |
 | `games_played`: visits for each game, and the median load time | `play_visit` (90 days back) | usage |
 
 `passkey_used` and `passkey_refused` (the admin spec's signal) are **left out**: only administrators have passkeys, so no

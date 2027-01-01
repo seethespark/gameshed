@@ -12,8 +12,10 @@ const source = process.env.MULTIPLAYER_DIR || path.join(root, '..', 'multiplayer
 const url = process.env.E2E_DATABASE_URL;
 const password = 'purple kettle on the third';
 
-// Call inside a describe. `offset` picks this file's ports, above E2E_PORT.
-function together(test, expect, offset) {
+// Call inside a describe. `offset` picks this file's ports, above E2E_PORT, and `features` are any
+// others to open: they must be before the server starts, as it remembers what is open.
+function together(test, expect, offset, features = []) {
+  const opened = ['feature.multiplayer', ...features];
   const port = Number(process.env.E2E_PORT || 8123) + offset;
   const base = `http://localhost:${port}`;
   const servicePort = port + 1;
@@ -46,7 +48,9 @@ function together(test, expect, offset) {
     admin(['set', 'multiplayer_address'], `ws://127.0.0.1:${servicePort}/v1`);
     admin(['set', 'multiplayer_ticket_key'], seed.toString('base64url'));
     admin(['collect', 'on']);
-    sql("INSERT INTO gameshed.gate (gate_key, is_open) VALUES ('feature.multiplayer', true) ON CONFLICT (gate_key) DO UPDATE SET is_open = true, minimum_tier_id = NULL");
+    for (const gate of opened) {
+      sql(`INSERT INTO gameshed.gate (gate_key, is_open) VALUES ('${gate}', true) ON CONFLICT (gate_key) DO UPDATE SET is_open = true, minimum_tier_id = NULL`);
+    }
 
     web = spawn(path.join(bin, 'gameshed'), ['-addr', `localhost:${port}`, '-root', path.join(root, 'games')], { cwd: root, env });
     web.stderr.on('data', d => { log.web += d; });
@@ -68,7 +72,7 @@ function together(test, expect, offset) {
       for (const key of ['multiplayer_address', 'multiplayer_ticket_key']) {
         execFileSync(path.join(bin, 'gameshed-admin'), ['set', key], { cwd: root, env, input: '' });
       }
-      sql("UPDATE gameshed.gate SET is_open = false WHERE gate_key = 'feature.multiplayer'");
+      for (const gate of opened) sql(`UPDATE gameshed.gate SET is_open = false WHERE gate_key = '${gate}'`);
       // Everybody here joins from one address, which may only join 20 times an hour. Give the specs
       // after this one their tries back: this database is only for tests.
       sql('DELETE FROM gameshed.attempt_count');

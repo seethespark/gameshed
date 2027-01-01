@@ -45,7 +45,17 @@ type Guardianship struct {
 	Guardian, Child ids.UUID
 	ConfirmedAt     time.Time
 	MayPlay         bool // this adult agrees to friends outside the family
+	Paused          bool // this adult has said friends aren't to ask the child to play
 }
+
+// Paused is whether somebody isn't to be asked to play (specs/friends.md).
+type Paused struct {
+	Own     bool // their own switch
+	GrownUp bool // an adult who looks after them has theirs on, which they can't undo
+}
+
+// Any reports whether either is on.
+func (p Paused) Any() bool { return p.Own || p.GrownUp }
 
 // Member is somebody in a family.
 type Member struct {
@@ -342,6 +352,24 @@ func (s *Service) LetPlay(ctx context.Context, parent, child ids.UUID, agree boo
 		}
 		return s.Store.Record(ctx, event, &child, s.Now())
 	})
+}
+
+// Paused is whether somebody isn't to be asked to play.
+func (s *Service) Paused(ctx context.Context, id ids.UUID) (Paused, error) {
+	return s.Store.Paused(ctx, id)
+}
+
+// Pause is somebody's own switch.
+func (s *Service) Pause(ctx context.Context, id ids.UUID, paused bool) error {
+	return s.Store.SetPaused(ctx, id, paused)
+}
+
+// PauseChild is an adult's switch for a child they look after.
+func (s *Service) PauseChild(ctx context.Context, parent, child ids.UUID, paused bool) error {
+	if _, err := s.childOf(ctx, parent, child); err != nil {
+		return err
+	}
+	return s.Store.SetChildPaused(ctx, parent, child, paused)
 }
 
 // DeleteChild removes a child's account and everything personal in it, for good.

@@ -37,11 +37,11 @@ func (s *Store) FamilyOf(ctx context.Context, id ids.UUID) (f account.Family, er
 	}); err != nil {
 		return account.Family{}, err
 	}
-	rows, _ = q.Query(ctx, `SELECT g.guardian_account_id, g.child_account_id, g.responsibility_confirmed_at, g.may_play_with_friends
+	rows, _ = q.Query(ctx, `SELECT g.guardian_account_id, g.child_account_id, g.responsibility_confirmed_at, g.may_play_with_friends, g.invitations_paused
 		  FROM guardianship AS g JOIN player_group_membership AS m ON m.account_id = g.child_account_id AND m.deleted_at IS NULL
 		 WHERE m.player_group_id = $1 AND g.deleted_at IS NULL ORDER BY g.guardianship_id`, f.ID)
 	f.Guardianships, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (g account.Guardianship, err error) {
-		return g, r.Scan(&g.Guardian, &g.Child, &g.ConfirmedAt, &g.MayPlay)
+		return g, r.Scan(&g.Guardian, &g.Child, &g.ConfirmedAt, &g.MayPlay, &g.Paused)
 	})
 	return f, err
 }
@@ -77,6 +77,18 @@ func (s *Store) AddGuardian(ctx context.Context, g account.Guardianship) error {
 }
 func (s *Store) SetMayPlay(ctx context.Context, guardian, child ids.UUID, agree bool) error {
 	return s.exec(ctx, true, `UPDATE guardianship SET may_play_with_friends = $3 WHERE guardian_account_id = $1 AND child_account_id = $2 AND deleted_at IS NULL`, guardian, child, agree)
+}
+func (s *Store) SetPaused(ctx context.Context, id ids.UUID, paused bool) error {
+	return s.exec(ctx, true, `UPDATE account SET invitations_paused = $2 WHERE account_id = $1 AND deleted_at IS NULL`, id, paused)
+}
+func (s *Store) SetChildPaused(ctx context.Context, guardian, child ids.UUID, paused bool) error {
+	return s.exec(ctx, true, `UPDATE guardianship SET invitations_paused = $3 WHERE guardian_account_id = $1 AND child_account_id = $2 AND deleted_at IS NULL`, guardian, child, paused)
+}
+func (s *Store) Paused(ctx context.Context, id ids.UUID) (p account.Paused, err error) {
+	err = db.Q(ctx, s.pool).QueryRow(ctx, `SELECT invitations_paused,
+		EXISTS (SELECT 1 FROM guardianship AS g WHERE g.child_account_id = $1 AND g.deleted_at IS NULL AND g.invitations_paused)
+		FROM account WHERE account_id = $1 AND deleted_at IS NULL`, id).Scan(&p.Own, &p.GrownUp)
+	return p, found(err)
 }
 func (s *Store) EndGuardian(ctx context.Context, guardian, child ids.UUID) error {
 	return s.exec(ctx, true, `UPDATE guardianship SET deleted_at = now() WHERE guardian_account_id = $1 AND child_account_id = $2 AND deleted_at IS NULL`, guardian, child)

@@ -50,6 +50,9 @@
 <details>
 <summary>{{t "members.family.friends"}}</summary>
 <p>{{t "members.family.friends.why"}}</p>
+{{- if .Lists}}
+<p>{{t "members.family.friends.why.list"}}</p>
+{{- end}}
 {{- if .Agreed}}
 <form method="post" action="/family/friends">
 <input type="hidden" name="child" value="{{.ID}}">
@@ -67,6 +70,33 @@
 </form>
 {{- end}}
 </details>
+{{- if .Lists}}
+<details>
+<summary>{{t "members.family.list"}}</summary>
+{{- if .PausedByOther}}
+<p>{{t "members.family.asking.other"}}</p>
+{{- end}}
+{{- if .Paused}}
+<p>{{t "members.family.asking.off"}}</p>
+<form method="post" action="/family/friends/pause"><input type="hidden" name="child" value="{{.ID}}"><button class="plain">{{t "members.family.asking.start"}}</button></form>
+{{- else}}
+<p>{{t "members.family.asking.on"}}</p>
+<form method="post" action="/family/friends/pause"><input type="hidden" name="child" value="{{.ID}}"><input type="hidden" name="paused" value="yes"><button class="plain">{{t "members.family.asking.stop"}}</button></form>
+{{- end}}
+{{- if .List}}
+<p>{{t "members.family.list.why"}}</p>
+{{- $child := .ID}}
+{{- range .List}}
+<div class="friend">
+<p><span class="name">{{.Nickname}}</span><br>{{t "members.family.list.since"}} {{.Since}}</p>
+<form method="post" action="/family/friends/remove"><input type="hidden" name="child" value="{{$child}}"><input type="hidden" name="friend" value="{{.ID}}"><button class="plain">{{t "members.friends.remove"}}</button></form>
+</div>
+{{- end}}
+{{- else}}
+<p>{{t "members.family.list.none"}}</p>
+{{- end}}
+</details>
+{{- end}}
 <details{{if .Pending}} open{{end}}>
 <summary>{{t "members.family.handover"}}</summary>
 {{- if .Pending}}

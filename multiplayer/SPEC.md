@@ -50,6 +50,10 @@ All need a signed-in player, `collect_data` on, and the game's gate and `feature
 |---|---|
 | `POST /play/rooms` | Makes a room for a game and gives its maker seat 0. Answers with the code and a ticket |
 | `POST /play/rooms/{code}/ask` | Asks to join. The maker sees the nickname |
+| `POST /play/rooms/{code}/friends` | Whether being let in would make you and the maker friends: yes or no, never why (`specs/friends.md`) |
+| `GET /play/friends` | The maker's friends, to ask (`specs/friends.md`) |
+| `POST /play/rooms/{code}/invite` | The maker asks friends to play. The answer is the same whatever becomes of it |
+| `GET /play/invitations`, `POST /play/invitations/{id}/join`, `/not-now` | Being asked. **Join** seats the friend without the maker letting them in again |
 | `GET /play/rooms/{code}` | The lobby: who is in, and who is asking if you made the room. The page asks every 2 seconds while a lobby is open |
 | `POST /play/rooms/{code}/let-in`, `/refuse` | The maker decides. A refused player can't ask again |
 | `POST /play/rooms/{code}/remove` | The maker puts somebody out for good, by seat. Their page also tells the service (§4) |

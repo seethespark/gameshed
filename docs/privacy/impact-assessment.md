@@ -51,6 +51,8 @@ Contract with a child also depends on whether the child can make one. Nick decid
 | "Something's wrong": the choice made, the room, who was in it and their nicknames then (`concern`, `concern_player`) | Keep children safe | Legitimate interests | Two years after it is dealt with, even if an account is deleted |
 | Error reports: message, place in file, browser family (`client_error`). Quoted text, numbers and addresses are removed | Fix faults | Legitimate interests | 90 days after last seen |
 | Room and seat records: who made it, who asked to join, who was let in (`multiplayer_room`, `multiplayer_room_seat`) | Let friends play | Contract (13+); parent's consent (under 13) | 30 days after the room ends |
+| Invitations to play: which room, who was asked, when and the answer (`room_invitation`); the switches that stop them | Ask a friend to play, and stop being asked | Contract (13+); parent's consent (under 13) | 30 days after the room ends |
+| Friends: pairs, links to add one, and "don't ask again" (`friendship`, `friend_link`, `friend_refusal`) | Play together again; stop being asked | Contract (13+); parent's consent (under 13) | Until removed or the account is deleted, then 30 days. Links about 7 days after they end |
 | Room files on the multiplayer server: nicknames, game state, seats | Survive a restart ([multiplayer spec](../../multiplayer/SPEC.md)) | As above | Deleted when all leave, or after the empty-room time (7 days at most) |
 | IP addresses at the web and multiplayer servers | Deliver pages and messages; rate limits | Legitimate interests | [TO DECIDE: hosting and server log periods] |
 | Change history (`<table>_log` shadow logs). Password hashes are left out | Show who changed what | Legitimate interests | Two years; personal fields scrubbed with the record |
@@ -114,6 +116,7 @@ provider before accounts open.
   are linked to their account so they can be counted once. That includes 13 to 17-year-olds. Nick has decided to keep the link (section 9).
 - **Feedback comments:** useful, not essential. Under-13s cannot type one.
 - **Room records:** needed to control who joins. They do show, for 30 days, who played with whom.
+- **Friends list:** useful, not essential. It saves sending a link each time.
 - **Left out on purpose:** chat, public profiles, friend search, leaderboards, location, advertising, birthdays.
 
 ## 5. Risks
@@ -125,7 +128,9 @@ Likelihood and harm are a judgement: low, medium or high.
 | A child says they are 13 or over and signs up alone | High | Medium | Same safe settings for everyone; no chat | **Medium.** Their email is held without a parent knowing. Under-13 room rule will not apply to them |
 | Someone claims to be a child's parent | Low to medium | Medium | Verified email; says they are 18+ and responsible | **Medium.** Self-declared. An adult can make a "child" login for anyone |
 | A stranger gets into a child's room | Low | High | No room list; maker lets each person in by nickname; parent's agreement for under-13s; no chat | Low to medium. Nicknames can be copied. A child decides who to admit |
+| Somebody a child's parent doesn't know becomes the child's friend, and stays in reach | Medium | High | A parent must allow friends; both sides say yes; no search or messages; the parent can see the list and remove anybody for good | **Medium.** The parent isn't asked about each friend and finds out only by looking. A child who said they were 13 or over has no parent here. Nick's decision, 1 January 2027 |
 | A nickname or username holds a real name or something nasty | Medium | Medium | Advice not to use full names; shown only inside a room | Low. A word list, no room for a phone number, names that stay the same in a room, and "Something's wrong" (GS37, GS42) |
+| A friend uses invitations to reach or pester a child | Medium | Medium | Friends only, with no words of the sender's; 2 minutes; 20 an hour; three "Not now" stops them for the day; either a child or a parent can turn invitations off | Low to medium. It is a new way for a friend to reach a child while the child is on the site |
 | Contact or bullying through game moves or nicknames | Low | Medium | Friends only; no free text in games | Low. A modified browser could send odd game data |
 | Personal details typed into feedback | Medium | Medium | Under-13s send faces only; comments redacted for agents; scrubbed after two years | Medium for 13 to 17-year-olds |
 | Someone guesses a password or a child's passphrase | Low to medium | Medium | Long passwords; breached-password check; generated passphrase; slow hashing; limits; same answer for all failures | Low. A passphrase can be shared or overheard |

@@ -32,8 +32,9 @@
     }
 
     var at = /^\/([a-z0-9_-]+)\/(index\.html)?$/.exec(location.pathname);
-    if (!at) return;
-    var game = at[1];
+    // The shelf has this script too, only for being asked to play.
+    if (!at && location.pathname !== '/') return;
+    var game = at ? at[1] : '';
 
     var post = function (path, data) {
       try {
@@ -54,7 +55,8 @@
       .then(function (r) { return r.json(); })
       .then(function (d) {
         Shed.player = d.player; features = d.features || []; says = d.says || {}; corner = d.corner || '';
-        if (says.feedback) button();
+        if (says.feedback && at) button();
+        if (Shed.player && Shed.can('friends') && Shed.can('multiplayer')) invitations();
       })
       .catch(function () {});
 
@@ -146,6 +148,157 @@
       addEventListener('resize', place);
       setInterval(place, 1000);
     };
+
+    // Being asked to play (specs/friends.md): a strip at the top of the page. While the page is in
+    // view it asks every 15 seconds. It takes no focus, makes no sound and leaves the game alone.
+    var invitations = function () {
+      var EACH = 15000, LONGEST = 300000;
+      var next = 0, wait = EACH, busy = false, over = false;
+      var showing = null, answered = {}, host = null, words = null, buttons = null, ends = 0, homing = 0;
+
+      var seen = function () { return document.visibilityState === 'visible'; };
+      var again = function () {
+        clearTimeout(next);
+        if (!over && seen()) next = setTimeout(ask, wait);
+      };
+      var ask = function () {
+        clearTimeout(next);
+        if (over || busy || !seen()) return;
+        busy = true;
+        fetch('/play/invitations', { credentials: 'same-origin' }).then(function (r) {
+          if (r.status === 401 || r.status === 404) return { watch: false };
+          if (!r.ok) throw new Error('no answer');
+          return r.json();
+        }).then(function (d) {
+          busy = false;
+          if (!d.watch) { over = true; hide(); return; }
+          wait = EACH;
+          offer((d.invitations || []).filter(function (i) { return !answered[i.id]; })[0]);
+          again();
+        }).catch(function () {
+          busy = false;
+          wait = Math.min(wait * 2, LONGEST);
+          again();
+        });
+      };
+
+      var hide = function () {
+        clearTimeout(ends);
+        clearInterval(homing);
+        if (host) host.remove();
+        host = words = buttons = showing = null;
+      };
+
+      // Whatever is over the page: a window that has taken it over would keep the strip from being
+      // pressed, so the strip goes inside it.
+      var where = function () {
+        var found = [];
+        try {
+          var roots = [document];
+          document.querySelectorAll('[data-shed-multiplayer],[data-shed-dialog]').forEach(function (e) { if (e.shadowRoot) roots.push(e.shadowRoot); });
+          roots.forEach(function (root) { root.querySelectorAll('dialog[open]').forEach(function (d) { if (d.matches(':modal')) found.push(d); }); });
+        } catch (e) { /* the page itself will do */ }
+        return found.pop() || document.body;
+      };
+      var home = function () {
+        var to = where();
+        if (host && host.parentNode !== to) to.appendChild(host);
+      };
+
+      var build = function () {
+        host = document.createElement('div');
+        host.setAttribute('data-shed-invitation', '');
+        quiet(host);
+        var root = host.attachShadow({ mode: 'open' });
+        root.innerHTML = '<style>.strip{position:fixed;z-index:2147483600;top:max(4px,env(safe-area-inset-top));left:max(4px,env(safe-area-inset-left));' +
+          'right:max(4px,env(safe-area-inset-right));box-sizing:border-box;max-width:34rem;margin:0 auto;display:flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;' +
+          'background:#fffaf0;color:#2b1710;border:2px solid #2b1710;border-radius:8px;box-shadow:0 3px 0 rgba(43,23,16,.4);font:700 14px/1.25 system-ui,sans-serif;text-align:left}' +
+          'p{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}span{flex:none;display:flex;gap:6px}' +
+          'button{box-sizing:border-box;min-width:44px;min-height:44px;margin:0;padding:0 8px;font:inherit;color:#2b1710;background:#fff;border:2px solid #2b1710;border-radius:6px;cursor:pointer}' +
+          'button.main{background:#ffd24a}button:focus-visible{outline:3px solid #1f5fa8;outline-offset:1px}' +
+          '@media (prefers-reduced-motion:no-preference){.strip{animation:in .25s ease-out}@keyframes in{from{transform:translateY(-120%)}}}</style>' +
+          '<div class="strip"><p role="status"></p><span></span></div>';
+        words = root.querySelector('p');
+        buttons = root.querySelector('span');
+        where().appendChild(host);
+        homing = setInterval(home, 500);
+      };
+
+      // The words, as text, and what can be pressed about them.
+      var say = function (text, choices) {
+        if (!host) build();
+        home();
+        var target = words;
+        // A screen reader hears a change to a line that is there already.
+        setTimeout(function () { target.textContent = text; }, 30);
+        buttons.textContent = '';
+        choices.forEach(function (c, i) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = c[0];
+          if (!i) b.className = 'main';
+          b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+          b.addEventListener('click', c[1]);
+          buttons.appendChild(b);
+        });
+      };
+
+      var first = function (i) {
+        say(i.nickname + ' wants to play ' + i.title + '.', [
+          ['Join', function () {
+            // On a game's page there may be a game going on, so ask before leaving it.
+            if (!at) return join(i);
+            say('Leave this game?', [['Leave and join', function () { join(i); }], ['Stay', function () { first(i); }]]);
+          }],
+          ['Not now', function () {
+            answered[i.id] = true;
+            hide();
+            send(i, 'not-now').catch(function () {});
+          }]
+        ]);
+      };
+
+      var offer = function (i) {
+        if (!i) { if (showing) hide(); return; }
+        if (showing === i.id) return;
+        hide();
+        showing = i.id;
+        first(i);
+        ends = setTimeout(hide, Math.max(1, i.seconds) * 1000);
+      };
+
+      var send = function (i, what) {
+        return fetch('/play/invitations/' + encodeURIComponent(i.id) + '/' + what, { method: 'POST', credentials: 'same-origin' });
+      };
+      var join = function (i) {
+        answered[i.id] = true;
+        clearTimeout(ends);
+        var sorry = function (text) {
+          say(text || 'Something went wrong. Try again.', [['OK', hide]]);
+          ends = setTimeout(hide, 10000);
+        };
+        send(i, 'join').then(function (r) { return r.json(); }).then(function (d) {
+          if (!d.url || !/^\/[a-z0-9_-]+\/#room=[A-Z2-9]+$/.test(d.url)) return sorry(d.message);
+          // Changing only what is after the # wouldn't load the page again.
+          if (d.url.split('#')[0] === location.pathname) {
+            history.replaceState(null, '', d.url);
+            location.reload();
+          } else {
+            location.assign(d.url);
+          }
+        }).catch(function () {
+          answered[i.id] = false;
+          sorry();
+        });
+      };
+
+      addEventListener('visibilitychange', function () {
+        if (seen()) ask(); else clearTimeout(next);
+      });
+      ask();
+    };
+
+    if (!at) return; // the shelf isn't a visit to a game
 
     // This visit's number is random, and only this page has it.
     var id = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (b) { return (b + 256).toString(16).slice(1); })

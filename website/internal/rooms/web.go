@@ -35,6 +35,8 @@ type Web struct {
 	Open func(ctx context.Context, who ids.UUID) (func(key string) bool, error)
 	// Game is what a folder's game.json says about playing together.
 	Game func(folder string) (Game, bool)
+	// Title is what a folder's game is called.
+	Title func(folder string) string
 
 	guard http.Handler
 }
@@ -43,6 +45,16 @@ type player struct {
 	account.Account
 	// game finds a game this player may open.
 	game func(folder string) (Game, bool)
+	// open says whether a gate is open to them.
+	open func(key string) bool
+}
+
+// may finds a game somebody may open, given their gates.
+func (w *Web) may(open func(string) bool) func(string) (Game, bool) {
+	return func(folder string) (Game, bool) {
+		g, ok := w.Game(folder)
+		return g, ok && open("game."+folder)
+	}
 }
 
 type handler func(ctx context.Context, p player, code string, r *http.Request) (any, error)
@@ -55,6 +67,7 @@ func NewWeb(w Web) *Web {
 		"GET /play/rooms":                  w.mine,
 		"GET /play/rooms/{code}":           w.look,
 		"POST /play/rooms/{code}/ask":      w.ask,
+		"POST /play/rooms/{code}/friends":  w.friends,
 		"POST /play/rooms/{code}/let-in":   w.decide(true),
 		"POST /play/rooms/{code}/refuse":   w.decide(false),
 		"POST /play/rooms/{code}/ticket":   w.ticket,
@@ -65,6 +78,16 @@ func NewWeb(w Web) *Web {
 	} {
 		mux.HandleFunc(route, w.player(h))
 	}
+	// These exist only while friends is open too.
+	for route, h := range map[string]handler{
+		"GET /play/friends":                   w.listFriends,
+		"POST /play/rooms/{code}/invite":      w.invite,
+		"GET /play/invitations":               w.invitations,
+		"POST /play/invitations/{id}/join":    w.join,
+		"POST /play/invitations/{id}/not-now": w.notNow,
+	} {
+		mux.HandleFunc(route, w.player(w.friendly(h)))
+	}
 	mux.HandleFunc("/", func(rw http.ResponseWriter, _ *http.Request) { answer(rw, nil, ErrNotFound) })
 	cross := http.NewCrossOriginProtection()
 	cross.SetDenyHandler(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { answer(rw, nil, errElsewhere) }))
@@ -74,12 +97,21 @@ func NewWeb(w Web) *Web {
 
 // Has reports whether a request is for one of these.
 func (w *Web) Has(r *http.Request) bool {
-	return r.URL.Path == "/play/rooms" || strings.HasPrefix(r.URL.Path, "/play/rooms/")
+	for _, path := range []string{"/play/rooms", "/play/invitations"} {
+		if r.URL.Path == path || strings.HasPrefix(r.URL.Path, path+"/") {
+			return true
+		}
+	}
+	return r.URL.Path == "/play/friends"
 }
 
 func (w *Web) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	rw.Header().Set("Cache-Control", "no-store")
-	r.Body = http.MaxBytesReader(rw, r.Body, 1<<10)
+	most := int64(1 << 10)
+	if strings.HasSuffix(r.URL.Path, "/invite") {
+		most = 8 << 10 // a hundred friends
+	}
+	r.Body = http.MaxBytesReader(rw, r.Body, most)
 	w.guard.ServeHTTP(rw, r)
 }
 
@@ -103,10 +135,7 @@ func (w *Web) player(h handler) http.HandlerFunc {
 			answer(rw, nil, err)
 			return
 		}
-		got, err := h(ctx, player{a, func(folder string) (Game, bool) {
-			g, ok := w.Game(folder)
-			return g, ok && open("game."+folder)
-		}}, strings.ToUpper(r.PathValue("code")), r)
+		got, err := h(ctx, player{a, w.may(open), open}, strings.ToUpper(r.PathValue("code")), r)
 		answer(rw, got, err)
 	}
 }
@@ -143,6 +172,8 @@ type (
 	askingView struct {
 		ID       string `json:"id"`
 		Nickname string `json:"nickname"`
+		Friends  bool   `json:"friends,omitempty"` // letting them in makes the two friends
+		account  ids.UUID
 	}
 	passView struct {
 		Address string `json:"address"`
@@ -167,7 +198,18 @@ func show(r Room, me Player) roomView {
 		case p.Admitted != nil && (me.In() || p.Account == r.Maker):
 			v.Players = append(v.Players, playerView{p.Seat, p.Nickname, p.Left != nil})
 		case p.Waiting() && me.In() && me.Account == r.Maker:
-			v.Asking = append(v.Asking, askingView{p.ID.String(), p.Nickname})
+			v.Asking = append(v.Asking, askingView{ID: p.ID.String(), Nickname: p.Nickname, account: p.Account})
+		}
+	}
+	return v
+}
+
+// forMaker is show, saying whom letting in would make a friend.
+func (w *Web) forMaker(ctx context.Context, r Room, me Player) roomView {
+	v := show(r, me)
+	if f := w.Rooms.Friends; f != nil {
+		for i, a := range v.Asking {
+			v.Asking[i].Friends = !a.account.IsZero() && f.Would(ctx, me.Account, a.account)
 		}
 	}
 	return v
@@ -208,7 +250,7 @@ func (w *Web) mine(ctx context.Context, p player, _ string, r *http.Request) (an
 	for _, room := range rooms {
 		if _, ok := p.game(room.Game); ok && (only == "" || only == room.Game) {
 			me, _ := room.Of(p.ID)
-			v.Rooms = append(v.Rooms, show(room, me))
+			v.Rooms = append(v.Rooms, show(room, me)) // only for going back to one
 		}
 	}
 	return v, nil
@@ -222,7 +264,7 @@ func (w *Web) look(ctx context.Context, p player, code string, _ *http.Request) 
 	if _, ok := p.game(room.Game); !ok {
 		return nil, ErrNotFound
 	}
-	return show(room, me), nil
+	return w.forMaker(ctx, room, me), nil
 }
 
 func (w *Web) ask(ctx context.Context, p player, code string, _ *http.Request) (any, error) {
@@ -231,6 +273,13 @@ func (w *Web) ask(ctx context.Context, p player, code string, _ *http.Request) (
 		return nil, err
 	}
 	return show(room, me), nil
+}
+
+func (w *Web) friends(ctx context.Context, p player, code string, _ *http.Request) (any, error) {
+	yes, err := w.Rooms.WouldBeFriends(ctx, p.Account, code, func(game string) bool { _, ok := p.game(game); return ok })
+	return struct {
+		Friends bool `json:"friends"`
+	}{yes}, err
 }
 
 func (w *Web) decide(letIn bool) handler {
@@ -250,7 +299,7 @@ func (w *Web) decide(letIn bool) handler {
 			return nil, err
 		}
 		me, _ := room.Of(p.ID)
-		return show(room, me), nil
+		return w.forMaker(ctx, room, me), nil
 	}
 }
 
@@ -276,7 +325,7 @@ func (w *Web) remove(ctx context.Context, p player, code string, r *http.Request
 		return nil, err
 	}
 	me, _ := room.Of(p.ID)
-	return show(room, me), nil
+	return w.forMaker(ctx, room, me), nil
 }
 
 func (w *Web) leave(ctx context.Context, p player, code string, _ *http.Request) (any, error) {
@@ -308,6 +357,9 @@ var statuses = []struct {
 	{ErrWaiting, http.StatusConflict},
 	{ErrFull, http.StatusConflict},
 	{ErrTooManyRooms, http.StatusConflict},
+	{ErrInvitationOver, http.StatusConflict},
+	{ErrThatFull, http.StatusConflict},
+	{ErrFinished, http.StatusConflict},
 }
 
 // answer writes what was asked for, or why not: a code for the page and words for the player.

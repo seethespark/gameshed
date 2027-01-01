@@ -73,6 +73,25 @@ func Run(ctx context.Context, b Beginner, fn func(ctx context.Context, tx pgx.Tx
 	return tx.Commit(ctx)
 }
 
+// Try is Run, but where ctx already carries a transaction fn has a savepoint inside it: if fn
+// fails only its own writes are undone, and the transaction can still be committed. It is for what
+// must never stop the thing it follows from.
+func Try(ctx context.Context, b Beginner, fn func(ctx context.Context, tx pgx.Tx) error) error {
+	outer, ok := ctx.Value(txKey{}).(pgx.Tx)
+	if !ok {
+		return Run(ctx, b, fn)
+	}
+	tx, err := outer.Begin(ctx) // a savepoint
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := fn(context.WithValue(ctx, txKey{}, tx), tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 // Querier runs statements: a pool, or a transaction.
 type Querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)

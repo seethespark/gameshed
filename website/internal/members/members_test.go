@@ -19,6 +19,8 @@ import (
 
 	"gameshed/internal/account"
 	"gameshed/internal/account/mem"
+	"gameshed/internal/friends"
+	pals "gameshed/internal/friends/mem"
 	"gameshed/internal/google"
 	"gameshed/internal/google/googletest"
 	"gameshed/internal/ids"
@@ -27,6 +29,7 @@ import (
 	"gameshed/internal/members"
 	"gameshed/internal/messages"
 	"gameshed/internal/password"
+	"gameshed/internal/rooms"
 	"gameshed/internal/site"
 	"gameshed/internal/votes"
 	starred "gameshed/internal/votes/mem"
@@ -66,6 +69,11 @@ type visitor struct {
 	configured *bool // whether the Google settings are set
 	stars      *starred.Store
 	pages      *members.Pages
+
+	friends *friends.Friends
+	pals    *pals.Store
+	shut    map[ids.UUID]bool // whom feature.friends isn't open to; the zero id is visitors
+	invited map[ids.UUID][]rooms.HeldInvitation
 }
 
 func open(t *testing.T) *visitor {
@@ -80,7 +88,12 @@ func open(t *testing.T) *visitor {
 		return nil
 	}
 	stars := &starred.Store{Games: map[string]*time.Time{"golf": nil, "moth": nil}, Now: time.Now}
-	m := members.New(members.Pages{Stars: &votes.Service{Store: stars, Now: time.Now}, Accounts: svc, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: time.Now}, Secure: true, BehindProxy: true,
+	limits := &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: time.Now}
+	shut, friendStore := map[ids.UUID]bool{}, pals.New()
+	invited := map[ids.UUID][]rooms.HeldInvitation{}
+	befriending := &friends.Friends{Store: friendStore, People: svc, Limits: limits, Key: []byte("k"), Now: time.Now,
+		Open: func(_ context.Context, who ids.UUID) (bool, error) { return !shut[who], nil }}
+	m := members.New(members.Pages{Invited: func(_ context.Context, id ids.UUID) ([]rooms.HeldInvitation, error) { return invited[id], nil }, Friends: befriending, Stars: &votes.Service{Store: stars, Now: time.Now}, Accounts: svc, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: time.Now}, Secure: true, BehindProxy: true,
 		Address: func(context.Context) (string, error) { return "https://gameshed.fun", nil },
 		Google:  fake.Provider(), Key: []byte("a key of exactly thirty-two byte"),
 		GoogleConfig: func(context.Context) (google.Config, bool) {
@@ -89,7 +102,8 @@ func open(t *testing.T) *visitor {
 	h := site.New(site.Options{Games: fstest.MapFS{}, Home: "{{if .Members}}members{{end}}", Privacy: []byte("nothing"), Members: []site.Pages{m},
 		Collecting: func(context.Context) bool { return allowed }})
 	return &visitor{t: t, h: h, post: p, allowed: &allowed, cookies: map[string]string{}, ip: "192.0.2.1", origin: "same-origin",
-		accounts: svc, store: store, google: fake, configured: &configured, stars: stars, pages: m}
+		accounts: svc, store: store, google: fake, configured: &configured, stars: stars, pages: m,
+		friends: befriending, pals: friendStore, shut: shut, invited: invited}
 }
 
 // other is somebody else on the same site.
