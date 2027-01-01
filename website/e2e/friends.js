@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { watch, noRefusals } = require('./policy');
 
 const root = path.join(__dirname, '..');
 const source = process.env.MULTIPLAYER_DIR || path.join(root, '..', 'multiplayer');
@@ -28,6 +29,8 @@ function together(test, expect, offset, features = []) {
   test.skip(!url, 'E2E_DATABASE_URL is not set');
   test.skip(!fs.existsSync(path.join(source, 'go.mod')), 'the multiplayer service is not here');
   test.skip(({ isMobile }) => isMobile, 'once is enough: the sizes are tried by the pictures');
+
+  noRefusals(test, expect);
 
   test.beforeAll(async () => {
     test.setTimeout(180_000);
@@ -82,7 +85,7 @@ function together(test, expect, offset, features = []) {
 
   // A made-up player in a browser of their own, signed in. Every message sent to the service is kept.
   async function signedIn(browser, nickname, options) {
-    const context = await browser.newContext({ baseURL: base, ...options });
+    const context = watch(await browser.newContext({ baseURL: base, ...options }));
     const page = await context.newPage();
     page.problems = [];
     page.sent = [];

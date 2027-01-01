@@ -85,7 +85,10 @@ test.describe('friends', () => {
     await eli.getByRole('button', { name: 'Join and be friends' }).click();
     await expect(dot.getByText('Letting Eli in makes you friends.', { exact: true })).toBeVisible();
     await shoot(dot, 'lobby-maker', sizes);
+    // Leaving the page before the server has answered would drop the letting in.
+    const letIn = dot.waitForResponse(r => r.url().endsWith('/let-in'));
     await dot.getByRole('button', { name: 'Let Eli in' }).click();
+    await letIn;
 
     await dot.goto('/friends');
     await expect(named(dot, 'Eli')).toBeVisible();

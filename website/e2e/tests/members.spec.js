@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
+const { watch, noRefusals } = require('../policy');
 
 const root = path.join(__dirname, '..', '..');
 const url = process.env.E2E_DATABASE_URL;
@@ -23,6 +24,9 @@ test.describe('an account', () => {
   let google;
   let bin, env;
   const command = (what, typed) => execFileSync(path.join(bin, 'gameshed-admin'), [what], { cwd: root, env, input: typed, encoding: 'utf8' });
+
+  noRefusals(test, expect);
+  test.beforeEach(({ context }) => { watch(context); });
 
   test.beforeAll(async () => {
     bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gameshed-'));
@@ -169,7 +173,7 @@ test.describe('an account', () => {
     expect(words).toMatch(/^[a-z]+(-[a-z]+){3}$/);
     await shot(page, 'secret-words');
 
-    const childs = await (await browser.newContext({ baseURL: base })).newPage();
+    const childs = await (watch(await browser.newContext({ baseURL: base }))).newPage();
     await childs.goto('/sign-in');
     await childs.getByLabel('Email address or username').fill(username);
     await childs.getByLabel('Password or secret words').fill(words.replaceAll('-', ' '));
@@ -260,7 +264,7 @@ test.describe('an account', () => {
     }
 
     // A game only staff can see (GS11's measure of success).
-    const visitor = await (await context.browser().newContext({ baseURL: base })).newPage();
+    const visitor = await (watch(await context.browser().newContext({ baseURL: base }))).newPage();
     const onShelf = async p => { await p.goto('/'); return p.locator('.shelves a[href="/duckface/"]').count(); };
     await page.getByRole('navigation').getByRole('link', { name: 'Staff groups' }).click();
     const group = `Testers ${stamp} ${info.project.name}`;
@@ -304,7 +308,7 @@ test.describe('an account', () => {
       return Number(await page.locator('tbody tr', { hasText: 'Moth to a Flame' }).locator('td').nth(1).textContent());
     };
     const before = await plays();
-    const player = await context.browser().newContext({ ...info.project.use, baseURL: base });
+    const player = watch(await context.browser().newContext({ ...info.project.use, baseURL: base }));
     // What the script sends, as the browser is handed it.
     await player.addInitScript(() => {
       const send = navigator.sendBeacon.bind(navigator);
