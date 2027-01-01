@@ -48,7 +48,7 @@ Drafted in `docs/online-safety/`. Start with its `README.md`. Nick runs Ofcom's 
 Nick chooses the address and who covers when he is away. Then the agent puts the terms on the site from `docs/online-safety/terms-draft.md`, linked from the shed, joining and every room. **Blocks accounts.**
 
 ### GS52 Friends
-**Status:** todo · **Size:** L · **Plan:** stage 7 · **For:** agent.claude.opus
+**Status:** todo · **Size:** L · **Plan:** stage 7 · **Waiting:** three decisions in `specs/friends.md` · **For:** agent.claude.opus
 
 Add an address book of friends to make starting multiplayer session easier. Friends can be added with a link (must be accepted before use). Family members are automatically added as friends. Using the multiplayer links already in existence will add the person as a friend if they accept. 
 Add a management page to add or delete friends. Family members who are family managers can't be deleted.
