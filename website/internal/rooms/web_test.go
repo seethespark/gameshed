@@ -33,6 +33,7 @@ type world struct {
 	closed     []string // gates
 	public     ed25519.PublicKey
 	store      *mem.Store
+	rooms      *rooms.Rooms
 }
 
 func (w *world) Company(_ context.Context, id ids.UUID) (account.Company, error) {
@@ -48,11 +49,12 @@ func open(t *testing.T) *world {
 	w := &world{t: t, now: time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC), collecting: true, service: true, public: pub,
 		people: map[string]account.Account{}, company: map[ids.UUID]account.Company{}, store: mem.New()}
 	now := func() time.Time { return w.now }
+	w.rooms = &rooms.Rooms{Store: w.store, People: w, Now: now, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: now},
+		Service: func(context.Context) (rooms.Service, bool) {
+			return rooms.Service{Address: "wss://play.example/v1", Key: key}, w.service
+		}}
 	web := rooms.NewWeb(rooms.Web{
-		Rooms: &rooms.Rooms{Store: w.store, People: w, Now: now, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: now},
-			Service: func(context.Context) (rooms.Service, bool) {
-				return rooms.Service{Address: "wss://play.example/v1", Key: key}, w.service
-			}},
+		Rooms: w.rooms,
 		Who: func(r *http.Request) (account.Account, string, bool, error) {
 			a, ok := w.people[r.Header.Get("Test-Player")]
 			return a, "", ok, nil
@@ -90,7 +92,11 @@ type reply struct {
 		Nickname string
 		Left     bool
 	}
-	Asking  []struct{ ID, Nickname string }
+	Asking []struct {
+		ID, Nickname string
+		Friends      bool
+	}
+	Friends bool
 	Address string
 	Ticket  string
 	Room    *reply

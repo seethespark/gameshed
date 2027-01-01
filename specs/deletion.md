@@ -12,6 +12,8 @@ now. It runs whether or not `collect_data` is on: what is already held must stil
 | Session | When it expires, 90 days after the last visit |
 | Link to confirm or reset | 7 days after it is used or expires |
 | Invitation | 7 days after it expires |
+| Friendship, and "don't ask again" | 30 days after it is ended or taken back, or the account is deleted |
+| Friend link | 7 days after it expires, is decided or is cancelled |
 | Waiting handover | When it expires, after 7 days |
 | Sign-in event, record of email sent | 90 days |
 | Attempt count | When its window ends |

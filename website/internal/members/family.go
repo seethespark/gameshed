@@ -10,6 +10,7 @@ import (
 
 	"gameshed/internal/account"
 	"gameshed/internal/feedback"
+	"gameshed/internal/friends"
 	"gameshed/internal/ids"
 	"gameshed/internal/limit"
 	"gameshed/internal/messages"
@@ -34,6 +35,8 @@ type grownView struct{ ID, Nickname string }
 
 type childView struct {
 	Concerns []concernView // what they have said is wrong
+	List     []friendRow   // their friends outside the family, where friends is open
+	Lists    bool          // whether it is
 
 	ID, Nickname, Username, LastUsed string
 	Agreed                           bool   // this adult has, to playing with friends
@@ -100,6 +103,15 @@ func (p *Pages) familyView(ctx context.Context, a account.Account) (*familyView,
 		default:
 			x.Friends = words("members.family.friends.off")
 		}
+		if x.Lists = p.friendsFor(ctx, a.ID); x.Lists {
+			list, err := p.Friends.OfChild(ctx, c.ID)
+			if err != nil {
+				return nil, err
+			}
+			for _, f := range list {
+				x.List = append(x.List, friendRow{f.ID.String(), f.Nickname, f.Since.Format("2 January 2006")})
+			}
+		}
 		if x.Pending, err = p.Accounts.PendingHandover(ctx, c.ID); err != nil {
 			return nil, err
 		}
@@ -124,7 +136,7 @@ func (p *Pages) drawFamily(w http.ResponseWriter, r *http.Request, a account.Acc
 func (p *Pages) family(w http.ResponseWriter, r *http.Request, a account.Account) {
 	var v view
 	switch d := r.URL.Query().Get("done"); d {
-	case "nickname", "sign-out", "friends", "delete", "join", "remove", "leave", "handover", "handover_cancelled":
+	case "nickname", "sign-out", "friends", "friend_removed", "delete", "join", "remove", "leave", "handover", "handover_cancelled":
 		v.Done = words("members.family.done." + d)
 	}
 	p.drawFamily(w, r, a, http.StatusOK, v)
@@ -343,7 +355,7 @@ func (p *Pages) childAccount(w http.ResponseWriter, r *http.Request, a account.A
 		p.failed(w, err)
 		return
 	}
-	p.render(w, http.StatusOK, "child", view{Nickname: a.Nickname, Friends: !company.FamilyOnly})
+	p.render(w, http.StatusOK, "child", view{Nickname: a.Nickname, Friends: !company.FamilyOnly, FriendsPage: p.friendsFor(r.Context(), a.ID)})
 }
 
 func (p *Pages) download(w http.ResponseWriter, r *http.Request, a account.Account) {
@@ -358,6 +370,9 @@ func (p *Pages) download(w http.ResponseWriter, r *http.Request, a account.Accou
 	out := holding{Held: h, Played: played}
 	if err == nil && p.Stars != nil {
 		out.Starred, err = p.Stars.Held(r.Context(), a.ID)
+	}
+	if err == nil && p.Friends != nil {
+		out.Friends, err = p.Friends.Held(r.Context(), a.ID)
 	}
 	if err == nil && p.Feedback != nil {
 		out.Given, out.Said, err = p.Feedback.Held(r.Context(), a.ID)
@@ -377,6 +392,8 @@ type holding struct {
 	Said   []feedback.Said  `json:"said_something_was_wrong,omitempty"`
 	// Starred is the games they have given a star and not taken back.
 	Starred []votes.Given `json:"games_starred,omitempty"`
+	// Friends says when and how each friendship was made, never who with.
+	Friends *friends.Held `json:"friends,omitempty"`
 }
 
 func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.Account) {
@@ -391,6 +408,9 @@ func (p *Pages) downloadChild(w http.ResponseWriter, r *http.Request, a account.
 	out := holding{Held: h}
 	if err == nil && p.Stars != nil {
 		out.Starred, err = p.Stars.Held(r.Context(), id)
+	}
+	if err == nil && p.Friends != nil {
+		out.Friends, err = p.Friends.Held(r.Context(), id)
 	}
 	if err == nil && p.Feedback != nil {
 		out.Given, out.Said, err = p.Feedback.Held(r.Context(), id)

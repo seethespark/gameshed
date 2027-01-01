@@ -145,6 +145,14 @@ func seed(t *testing.T, d *pgtest.DB) []ids.UUID {
 		VALUES ($1, $2, '', 'server', '', 9, now(), now())`, "fff0", words)
 	exec(`INSERT INTO game_usage (game_id, period, period_start, audience, visit_count) SELECT game_id, 'day', current_date, 'all', 6 FROM game`)
 	exec(`INSERT INTO tidy_run (tidy_run_id, started_at, finished_at, counts) VALUES ($1, now(), now(), '{"accounts_unused": 1, "qzx": 2, "warnings_failed": 6}')`, ids.New())
+	low, high := people[0], people[1]
+	if high.String() < low.String() {
+		low, high = high, low
+	}
+	exec(`INSERT INTO friendship (friendship_id, lower_account_id, higher_account_id, became_by) VALUES ($1, $2, $3, 'link')`, ids.New(), low, high)
+	exec(`INSERT INTO friend_link (friend_link_id, account_id, code_hash, expires_at) VALUES ($1, $2, $3, now() + interval '7 days')`, ids.New(), people[0], hash("qzxf", 0))
+	exec(`INSERT INTO friend_refusal (friend_refusal_id, account_id, refused_account_id) VALUES ($1, $2, $3)`, ids.New(), people[2], people[3])
+	exec(`INSERT INTO event_count (event_name, counted_on, occurrence_count) VALUES ('friends_made_game', $1, 8)`, usage.UKDay(yesterday))
 	exec(`INSERT INTO evidence_hold (evidence_hold_id, concern_id, taken_by_account_id, taken_at, expires_at, reference_number, last_action, copy_encrypted)
 		VALUES ($1, $1, $2, now(), now() + interval '1 year', 'qzx-reference', 'taken', $3)`, ids.New(), people[0], []byte(words))
 	exec(`INSERT INTO kept_out_identity (identity_hash, address_hash) VALUES ($1, $1)`, hash("qzxk", 0))
@@ -169,7 +177,7 @@ func TestNothingAboutAPersonComesOut(t *testing.T) {
 
 	// Something that must be there, or finding nothing would prove nothing.
 	shows := map[string][]string{
-		"events": {`"event":"joined","since":`, `"count":6`, `"event":"rooms_made"`, `"event":"rooms_reconnected"`, `"count":7`,
+		"events": {`"event":"joined","since":`, `"count":6`, `"event":"rooms_made"`, `"event":"rooms_reconnected"`, `"count":7`, `"event":"friends_made_game"`,
 			`"event":"concern_raised"`, `"event":"family_made"`, `"game":"moth"`, `"visits":6`, `"median_ready_ms":100`},
 		"feedback": {`"page":"moth"`, `"ratings":6`, `love this game`, `"page":"shed"`},
 		"errors":   {`"route":"/moth/"`, `"kind":"TypeError"`, `"position":"index.html:1:1"`, `"route":"server"`},

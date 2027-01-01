@@ -1,5 +1,8 @@
 {{define "content"}}
 <p class="name">{{.Nickname}}</p>
+{{- if .FriendsPage}}
+<a class="button" href="/friends">{{t "members.account.friends.go"}}</a>
+{{- end}}
 <p><a href="/concern">{{t "members.concern.link"}}</a></p>
 <form method="post" action="/sign-out"><button>{{t "members.account.sign_out"}}</button></form>
 <section>
@@ -9,6 +12,9 @@
 <li>{{t "members.child.parent.words"}}</li>
 <li>{{t "members.child.parent.used"}}</li>
 <li>{{t "members.child.parent.friends"}}</li>
+{{- if .FriendsPage}}
+<li>{{t "members.child.parent.list"}}</li>
+{{- end}}
 <li>{{t "members.child.parent.copy"}}</li>
 <li>{{t "members.child.parent.delete"}}</li>
 </ul>

@@ -27,6 +27,10 @@ Ofcom also says girls, boys and children with protected characteristics or menta
 comments, posting of pictures, or group chats. An adult cannot search for a child or contact one without a link from them
 or somebody they gave it to.
 
+**A friends list (GS52) changes the risk of contact.** It is built, and closed until `feature.friends` is opened. Once open, a link or one game
+can make a lasting connection with a child, and their parent, who allows friends in general, finds out only by looking. The levels below were
+set without this and **need reviewing before it is opened**.
+
 ## Risk levels
 
 Ofcom's levels are negligible, low, medium and high. Where evidence is unclear, it says to take the higher [O10].

@@ -50,6 +50,9 @@ var Tables = []db.Table{
 	{Name: "game_vote", Class: db.Entity, Kept: withAccount},
 	// A copy that outlives the account it is about, for its year and no longer.
 	{Name: "evidence_hold", Class: db.Link, Secrets: []string{"copy_encrypted", "reference_number"}, Gone: "expires_at <= $1::timestamptz"},
+	{Name: "friendship", Class: db.Link, Gone: "deleted_at < $1::timestamptz - interval '30 days'"},
+	{Name: "friend_link", Class: db.Link, Secrets: []string{"code_hash"}, Gone: "least(expires_at, decided_at, deleted_at) < $1::timestamptz - interval '7 days'"},
+	{Name: "friend_refusal", Class: db.Link, Gone: "deleted_at < $1::timestamptz - interval '30 days'"},
 	{Name: "kept_out_identity", Class: db.Link, Secrets: []string{"identity_hash", "address_hash"}, Kept: "until an administrator lifts it"},
 }
 

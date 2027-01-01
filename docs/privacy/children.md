@@ -11,6 +11,7 @@ If you're under 13, a parent can make you a login. We keep:
 - your nickname, username and a scrambled copy of your secret words
 - your stars and face ratings
 - who you played with in game rooms, for a while
+- your list of friends
 
 We don't ask for your email, birthday or where you are. We count how games are played, to make them better. We don't
 show you adverts or sell what we know.
@@ -31,10 +32,16 @@ Your parent can:
 - get you new secret words
 - sign you out
 - say yes or no to playing with friends outside your family
+- see who is on your friends list, and take somebody off it
 - see a copy of what we keep about you
 - delete your account
 
 Until they say yes, you can only play together with your family.
+
+## Friends
+
+A friend is somebody you both said yes to, or somebody let into your game. We tell you before it happens. You can remove a friend, and stop
+them asking again.
 
 ## If something very serious happens
 

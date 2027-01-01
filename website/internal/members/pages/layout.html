@@ -54,6 +54,17 @@
   a.button { display: flex; align-items: center; justify-content: center; min-height: 3rem; margin: 0 0 1rem; padding: .625rem 1rem; font-weight: bold; text-align: center; color: #2b1710; background: #fffaf0; border: 3px solid #2b1710; border-radius: .375rem; text-decoration: none; }
   a.button:hover { background: #fff; }
   section { margin: 1.75rem 0 0; padding: 1.5rem 0 0; border-top: 2px dashed #b79c78; }
+  .friend { margin: 0 0 1rem; padding: 0 0 .75rem; border-bottom: 2px dashed #d8c39c; }
+  .friend:last-child { border: 0; margin: 0; }
+  .friend p { margin: 0 0 .5rem; overflow-wrap: anywhere; }
+  .friend form + form { margin-top: .5rem; }
+  .friend .name { font-size: 1.1875rem; }
+  .tag { display: inline-block; padding: 0 .5rem; font-size: .875rem; border: 2px solid #2b1710; border-radius: .75rem; background: #d3e4b4; vertical-align: text-bottom; }
+  .wrong { font-size: .9375rem; }
+  .pair { display: flex; gap: .75rem; margin: 0 0 .5rem; }
+  .pair form { flex: 1; margin: 0; }
+  .friend .pair form + form { margin-top: 0; }
+  form + a.button { margin-top: .75rem; }
   summary { min-height: 2.75rem; padding: .5rem 0; font-weight: bold; cursor: pointer; }
 </style>
 </head>
