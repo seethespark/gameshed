@@ -66,7 +66,7 @@
       }
 
       const errors = [];
-      const net = { errors, finished: 0, cameBacks: 0, largest: { act: 0, cast: 0, save: 0 } };
+      const net = { errors, finished: 0, cameBacks: 0, asked: [], largest: { act: 0, cast: 0, save: 0 } };
 
       // ---------- the service (multiplayer/SPEC.md) ----------
 
@@ -467,6 +467,8 @@
         const [path, query] = url.split('?');
         const [, , , code, what] = path.split('/');
         const me = members.get(who);
+        // Asking a friend: `friends` is the list, and `invite` overrides the answer to asking.
+        if (path === '/play/friends') return [200, { friends: options.friends ?? [] }];
         if (!code) {
           if (method === 'GET') {
             void query;
@@ -483,6 +485,7 @@
           return [200, view(who)];
         }
         if (!me || me.state === 'left') return notFound;
+        if (what === 'invite') { net.asked.push(body.to); return options.invite ?? [200, { asked: true }]; }
         if (!what) return [200, view(who)];
         if (what === 'let-in' || what === 'refuse') {
           const other = players[Number(body.id)], m = other && members.get(other);
@@ -551,7 +554,7 @@
           },
           report: e => errors.push(e),
           ready: () => settled(undefined),
-          can: () => true,
+          can: feature => !(options.closed ?? []).includes(feature),
           opened: () => {},
         };
         me.fire = type => { for (const l of [...me.listeners]) if (l.type === type) l.fn(); };

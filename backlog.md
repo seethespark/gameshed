@@ -55,6 +55,8 @@ open `feature.friends` and `feature.multiplayer` at `/admin/gates`. With two acc
 at a child's list. Do children understand "Join and be friends"? **Before it opens on the live site,** review the levels in both online safety risk assessments (GS36).
 
 ### GS53 Friends invite to game
-**Status:** todo · **Size:** M · **Plan:** stage 7 · **For:** agent.claude.opus
+**Status:** built · **Size:** M · **Plan:** stage 7 · **For:** person
 
-Allow multiplayer games to be started with existing friends. A message pops up on the friends' screen asking if they want to join. Allow them to accept or reject.
+Built to `specs/friends.md`: tick friends in a game's lobby and **Ask them**; they see **Join** or **Not now** at the top of whatever page they have open. **To check:** on
+the preview with friends open, ask somebody who is on the shelf, and somebody in the middle of a game. Is the strip in the way of a game on a phone? Is two minutes
+long enough? Try **Don't ask me to play**, yourself and as a parent.

@@ -42,6 +42,85 @@ func Run(t *testing.T, open func(t *testing.T) (rooms.Store, func(nickname strin
 		is(t, "Past for a stranger", err, rooms.ErrNotFound)
 	})
 
+	t.Run("invitations", func(t *testing.T) {
+		s, person := open(t)
+		sam, zoe, kit := person("Sam"), person("Zoe"), person("Kit")
+		r := room("ABCDEFGH", sam, "Sam")
+		is(t, "Add", s.Add(ctx, r), nil)
+		is(t, "LockAsker", s.InTx(ctx, func(ctx context.Context) error { return s.LockAsker(ctx, sam) }), nil)
+		inv := func(to ids.UUID, at time.Time) rooms.Invitation {
+			return rooms.Invitation{ID: ids.New(), Room: r.ID, Code: r.Code, To: to, Made: at, Expires: at.Add(rooms.InvitationTTL)}
+		}
+		first := inv(zoe, now)
+		is(t, "AddInvitation", s.AddInvitation(ctx, first), nil)
+		got, err := s.Invitation(ctx, first.ID)
+		is(t, "Invitation", err, nil)
+		if got.Room != r.ID || got.Code != "ABCDEFGH" || got.To != zoe || !got.Made.Equal(now) || !got.Expires.Equal(first.Expires) || got.Answered != nil || got.Answer != "" {
+			t.Errorf("Invitation = %+v", got)
+		}
+		_, err = s.Invitation(ctx, ids.New())
+		is(t, "Invitation that isn't", err, rooms.ErrNotFound)
+		waiting := func(who ids.UUID, at time.Time) []rooms.Invitation {
+			t.Helper()
+			all, err := s.Waiting(ctx, who, at)
+			is(t, "Waiting", err, nil)
+			return all
+		}
+		if len(waiting(zoe, now)) != 1 || len(waiting(kit, now)) != 0 || len(waiting(zoe, now.Add(rooms.InvitationTTL))) != 0 {
+			t.Error("Waiting is wrong")
+		}
+		// One unanswered to a room and person: a later one takes its place.
+		later := inv(zoe, now.Add(5*time.Minute))
+		is(t, "AddInvitation again", s.AddInvitation(ctx, later), nil)
+		_, err = s.Invitation(ctx, first.ID)
+		is(t, "the replaced one", err, rooms.ErrNotFound)
+		if all := waiting(zoe, later.Made); len(all) != 1 || all[0].ID != later.ID {
+			t.Errorf("Waiting = %+v", all)
+		}
+		is(t, "AnswerInvitation", s.AnswerInvitation(ctx, later.ID, rooms.NotNow, later.Made), nil)
+		is(t, "AnswerInvitation twice", s.AnswerInvitation(ctx, later.ID, rooms.Joined, later.Made), rooms.ErrNotFound)
+		if len(waiting(zoe, later.Made)) != 0 {
+			t.Error("an answered one is waiting")
+		}
+		no := func(maker ids.UUID, since time.Time) int {
+			t.Helper()
+			all, err := s.NotNows(ctx, zoe, maker, since)
+			is(t, "NotNows", err, nil)
+			return len(all)
+		}
+		if no(sam, now) != 1 || no(kit, now) != 0 || no(sam, later.Made.Add(time.Second)) != 0 {
+			t.Error("NotNows is wrong")
+		}
+		joined := func() bool {
+			t.Helper()
+			yes, err := s.JoinedByInvitation(ctx, r.ID)
+			is(t, "JoinedByInvitation", err, nil)
+			return yes
+		}
+		third := inv(zoe, now.Add(10*time.Minute))
+		is(t, "AddInvitation after an answer", s.AddInvitation(ctx, third), nil)
+		if joined() {
+			t.Error("nobody has joined")
+		}
+		is(t, "AnswerInvitation", s.AnswerInvitation(ctx, third.ID, rooms.Joined, third.Made), nil)
+		if !joined() {
+			t.Error("somebody has joined")
+		}
+		if all, err := s.Invitations(ctx, zoe); err != nil || len(all) != 2 || all[0].Answer != rooms.NotNow || all[1].Answer != rooms.Joined {
+			t.Errorf("Invitations = %+v, %v", all, err)
+		}
+		is(t, "Tally", s.Tally(ctx, now.Truncate(24*time.Hour), rooms.CountSent), nil)
+		is(t, "Tally again", s.Tally(ctx, now.Truncate(24*time.Hour), rooms.CountSent), nil)
+		open := inv(kit, now)
+		is(t, "AddInvitation", s.AddInvitation(ctx, open), nil)
+		is(t, "End", s.End(ctx, r.ID, now), nil)
+		if len(waiting(kit, now)) != 0 {
+			t.Error("waiting for a room that has ended")
+		}
+		_, err = s.Invitation(ctx, open.ID)
+		is(t, "Invitation to an ended room", err, nil)
+	})
+
 	t.Run("a room", func(t *testing.T) {
 		s, person := open(t)
 		sam, zoe := person("Sam"), person("Zoe")

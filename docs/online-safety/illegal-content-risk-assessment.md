@@ -87,6 +87,9 @@ address and they cannot change their nickname.
   is designed to ask again every 2 seconds, so **it can be used as a slow, 24-character message channel**, including by somebody only
   waiting to be let in.
 - Nicknames need not be unique, so somebody can copy a friend's.
+- **Invitations to play are a new way for a friend to reach a child** (built, GS53, closed with `feature.friends`). Somebody on the list can
+  ask a child who has Game Shed open, by nickname and game, with no words of their own. Three "Not now", the hourly limit and a switch for
+  the child and the parent limit it. Levels here have not been reviewed for it.
 - **A friends list raises the risk of contact** (built, GS52, and closed until `feature.friends` is opened). A link or one game can make a
   lasting connection. An under-13 whose parents have allowed friends can add somebody the parents don't know, and the parents find out only
   by looking at the list. The levels below were set without this and **need reviewing before it is opened**.

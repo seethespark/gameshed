@@ -17,6 +17,9 @@ type Store struct {
 	rooms []stored
 	// Back counts, by day, those who got back into a room. For tests.
 	Back map[time.Time]int
+	// Counts are the counts of invitations, by name. For tests.
+	Counts      map[string]int
+	invitations []rooms.Invitation
 }
 
 func (s *Store) CameBack(ctx context.Context, day time.Time) error {
@@ -166,4 +169,85 @@ func (s *Store) End(ctx context.Context, room ids.UUID, at time.Time) error {
 			r.ended = &at
 		}
 	})
+}
+
+// LockAsker does nothing more: a transaction here holds the whole store.
+func (s *Store) LockAsker(context.Context, ids.UUID) error { return nil }
+
+func (s *Store) AddInvitation(ctx context.Context, i rooms.Invitation) error {
+	defer s.lock(ctx)()
+	s.invitations = slices.DeleteFunc(s.invitations, func(o rooms.Invitation) bool { return o.Room == i.Room && o.To == i.To && o.Answered == nil })
+	s.invitations = append(s.invitations, i)
+	return nil
+}
+
+func (s *Store) Invitation(ctx context.Context, id ids.UUID) (rooms.Invitation, error) {
+	defer s.lock(ctx)()
+	for _, i := range s.invitations {
+		if i.ID == id {
+			return i, nil
+		}
+	}
+	return rooms.Invitation{}, rooms.ErrNotFound
+}
+
+// going reports whether a room has neither ended nor expired.
+func (s *Store) going(id ids.UUID, now time.Time) bool {
+	return slices.ContainsFunc(s.rooms, func(r stored) bool { return r.ID == id && r.ended == nil && r.Expires.After(now) })
+}
+
+func (s *Store) Waiting(ctx context.Context, to ids.UUID, now time.Time) (out []rooms.Invitation, err error) {
+	defer s.lock(ctx)()
+	for _, i := range s.invitations {
+		if i.To == to && i.Answered == nil && i.Expires.After(now) && s.going(i.Room, now) {
+			out = append(out, i)
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) AnswerInvitation(ctx context.Context, id ids.UUID, answer string, at time.Time) error {
+	defer s.lock(ctx)()
+	for n, i := range s.invitations {
+		if i.ID == id && i.Answered == nil {
+			s.invitations[n].Answer, s.invitations[n].Answered = answer, &at
+			return nil
+		}
+	}
+	return rooms.ErrNotFound
+}
+
+func (s *Store) NotNows(ctx context.Context, to, maker ids.UUID, since time.Time) (out []time.Time, err error) {
+	defer s.lock(ctx)()
+	for _, i := range s.invitations {
+		if i.To == to && i.Answer == rooms.NotNow && !i.Answered.Before(since) &&
+			slices.ContainsFunc(s.rooms, func(r stored) bool { return r.ID == i.Room && r.Maker == maker }) {
+			out = append(out, *i.Answered)
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) JoinedByInvitation(ctx context.Context, room ids.UUID) (bool, error) {
+	defer s.lock(ctx)()
+	return slices.ContainsFunc(s.invitations, func(i rooms.Invitation) bool { return i.Room == room && i.Answer == rooms.Joined }), nil
+}
+
+func (s *Store) Invitations(ctx context.Context, to ids.UUID) (out []rooms.Invitation, err error) {
+	defer s.lock(ctx)()
+	for _, i := range s.invitations {
+		if i.To == to {
+			out = append(out, i)
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) Tally(ctx context.Context, _ time.Time, name string) error {
+	defer s.lock(ctx)()
+	if s.Counts == nil {
+		s.Counts = map[string]int{}
+	}
+	s.Counts[name]++
+	return nil
 }

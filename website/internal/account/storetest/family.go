@@ -2,6 +2,7 @@ package storetest
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -73,6 +74,37 @@ func families(t *testing.T, s account.Store) {
 		t.Error("both guardians agreed, and it wasn't enough")
 	}
 	is(t, "SetMayPlay by a stranger", s.SetMayPlay(ctx, gran.ID, newt.ID, true), account.ErrNotFound)
+
+	// Being asked to play: somebody's own switch, and each adult's for a child (specs/friends.md).
+	paused := func(who ids.UUID) account.Paused {
+		t.Helper()
+		p, err := s.Paused(ctx, who)
+		ok(t, "Paused", err)
+		return p
+	}
+	if p := paused(newt.ID); p.Any() {
+		t.Errorf("paused from the start: %+v", p)
+	}
+	ok(t, "SetPaused", s.SetPaused(ctx, newt.ID, true))
+	ok(t, "SetChildPaused", s.SetChildPaused(ctx, dad.ID, newt.ID, true))
+	if p := paused(newt.ID); !p.Own || !p.GrownUp {
+		t.Errorf("both on: %+v", p)
+	}
+	ok(t, "SetPaused off", s.SetPaused(ctx, newt.ID, false))
+	if p := paused(newt.ID); p.Own || !p.GrownUp {
+		t.Errorf("the child's off, one adult's on: %+v", p)
+	}
+	if f, _ := s.FamilyOf(ctx, mum.ID); !slices.ContainsFunc(f.Guardians(newt.ID), func(g account.Guardianship) bool { return g.Guardian == dad.ID && g.Paused }) {
+		t.Error("the family doesn't say who has it on")
+	}
+	if p := paused(mum.ID); p.Any() {
+		t.Errorf("an adult's switch for a child isn't their own: %+v", p)
+	}
+	ok(t, "SetChildPaused off", s.SetChildPaused(ctx, dad.ID, newt.ID, false))
+	if p := paused(newt.ID); p.Any() {
+		t.Errorf("all off: %+v", p)
+	}
+	is(t, "SetChildPaused by a stranger", s.SetChildPaused(ctx, gran.ID, newt.ID, true), account.ErrNotFound)
 
 	m, err := s.MethodByUsername(ctx, "newt")
 	if err != nil || m.AccountID != newt.ID || m.Email != "" || m.Username != "newt" {

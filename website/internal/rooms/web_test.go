@@ -31,6 +31,8 @@ type world struct {
 	people     map[string]account.Account
 	company    map[ids.UUID]account.Company
 	closed     []string // gates
+	closedTo   map[string][]string
+	paused     map[string]account.Paused
 	public     ed25519.PublicKey
 	store      *mem.Store
 	rooms      *rooms.Rooms
@@ -44,10 +46,24 @@ func (w *world) Company(_ context.Context, id ids.UUID) (account.Company, error)
 	return c, nil
 }
 
+func (w *world) Paused(_ context.Context, id ids.UUID) (account.Paused, error) {
+	return w.paused[w.name(id)], nil
+}
+
+func (w *world) name(id ids.UUID) string {
+	for name, a := range w.people {
+		if a.ID == id {
+			return name
+		}
+	}
+	return ""
+}
+
 func open(t *testing.T) *world {
 	pub, key, _ := ed25519.GenerateKey(nil)
 	w := &world{t: t, now: time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC), collecting: true, service: true, public: pub,
-		people: map[string]account.Account{}, company: map[ids.UUID]account.Company{}, store: mem.New()}
+		people: map[string]account.Account{}, company: map[ids.UUID]account.Company{}, store: mem.New(),
+		closedTo: map[string][]string{}, paused: map[string]account.Paused{}}
 	now := func() time.Time { return w.now }
 	w.rooms = &rooms.Rooms{Store: w.store, People: w, Now: now, Limits: &limit.Limiter{Counter: &limit.Mem{}, Key: []byte("k"), Now: now},
 		Service: func(context.Context) (rooms.Service, bool) {
@@ -59,9 +75,12 @@ func open(t *testing.T) *world {
 			a, ok := w.people[r.Header.Get("Test-Player")]
 			return a, "", ok, nil
 		},
-		Open: func(context.Context, ids.UUID) (func(string) bool, error) {
-			return func(key string) bool { return !slices.Contains(w.closed, key) }, nil
+		Open: func(_ context.Context, who ids.UUID) (func(string) bool, error) {
+			return func(key string) bool {
+				return !slices.Contains(w.closed, key) && !slices.Contains(w.closedTo[w.name(who)], key)
+			}, nil
 		},
+		Title: func(folder string) string { return strings.ToUpper(folder[:1]) + folder[1:] },
 		Game: func(folder string) (rooms.Game, bool) {
 			return rooms.Game{Folder: folder, Most: 4, Keep: time.Hour}, folder == "golf" || folder == "duck"
 		},

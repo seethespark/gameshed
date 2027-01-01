@@ -40,6 +40,9 @@ Until they say yes, you can only play together with your family.
 
 ## Friends
 
+While you have Game Shed open, a friend can ask you to play. Press **Join** or **Not now**. You can turn this off on your friends page. Your
+grown-up can turn it off too.
+
 A friend is somebody you both said yes to, or somebody let into your game. We tell you before it happens. You can remove a friend, and stop
 them asking again.
 

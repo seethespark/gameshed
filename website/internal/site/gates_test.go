@@ -143,3 +143,44 @@ func TestGamesDescribeThemselves(t *testing.T) {
 		}
 	}
 }
+
+// The shelf has the shared script only for somebody friends is open to, so that an invitation can
+// show there (specs/friends.md). Nobody else's shelf changes.
+func TestTheShelfHasTheScriptOnlyForFriends(t *testing.T) {
+	home, err := os.ReadFile("../../home.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, store, me := context.Background(), mem.New(), ids.New()
+	store.Account(me, false)
+	live := &gate.Live{Store: store, Now: time.Now, Declared: []gate.Declaration{{Key: "feature.friends"}}}
+	live.For(ctx, gate.Viewer{})
+	const script = `<script src="/lib/shed.js" defer></script>`
+	h := New(Options{Games: fstest.MapFS{}, Home: string(home), Privacy: []byte("nothing"), Members: []Pages{none{}}, Gates: live, Script: script,
+		Collecting: func(context.Context) bool { return true },
+		Viewer: func(r *http.Request) (gate.Viewer, error) {
+			if r.Header.Get("X-Me") == "" {
+				return gate.Viewer{}, nil
+			}
+			return store.Viewer(r.Context(), me)
+		}})
+	has := func(signedIn bool) bool {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		if signedIn {
+			r.Header.Set("X-Me", "yes")
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return strings.Contains(w.Body.String(), script)
+	}
+	if has(true) || has(false) {
+		t.Error("the script is there while friends is closed")
+	}
+	if err := store.SetGate(ctx, gate.Gate{Key: "feature.friends", Open: true}); err != nil {
+		t.Fatal(err)
+	}
+	live.Changed()
+	if !has(true) || has(false) {
+		t.Error("the script should be there for somebody signed in, and nobody else")
+	}
+}

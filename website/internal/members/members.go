@@ -28,6 +28,7 @@ import (
 	"gameshed/internal/messages"
 	"gameshed/internal/nickname"
 	"gameshed/internal/password"
+	"gameshed/internal/rooms"
 	"gameshed/internal/usage"
 	"gameshed/internal/votes"
 )
@@ -74,6 +75,8 @@ type Pages struct {
 	Stars *votes.Service
 	// Friends are the friends pages, the parent's side and their download. Optional.
 	Friends *friends.Friends
+	// Invited is when somebody has been asked to play, for their download. Optional.
+	Invited func(ctx context.Context, account ids.UUID) ([]rooms.HeldInvitation, error)
 	// Settle is the least time joining and asking for a new password take, so that how long the
 	// answer took doesn't say whether an email was sent.
 	Settle time.Duration
@@ -128,7 +131,9 @@ func New(p Pages) *Pages {
 		"POST /friends/decide":              p.friendly(p.decideFriend),
 		"POST /friends/remove":              p.friendly(p.removeFriend),
 		"POST /friends/hide":                p.friendly(p.hideFamily),
+		"POST /friends/pause":               p.friendly(p.pauseInvitations),
 		"POST /family/friends/remove":       p.adult(p.removeChildFriend),
+		"POST /family/friends/pause":        p.adult(p.pauseChild),
 		"GET /handover":                     p.openHandover,
 		"POST /handover":                    p.takeOver,
 		"GET /family/join":                  p.openInvitation,

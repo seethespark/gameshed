@@ -127,6 +127,7 @@ func seed(t *testing.T, d *pgtest.DB) []ids.UUID {
 		exec(`INSERT INTO multiplayer_room (multiplayer_room_id, room_code, game_id, created_by_account_id, seats, expires_at, finished_at, created_at)
 			SELECT $1, $2, game_id, $3, 2, now() + interval '1 day', $4, $4 FROM game`, room, code[:7]+string(rune('A'+i)), p, yesterday)
 		exec(`INSERT INTO multiplayer_room_seat (multiplayer_room_seat_id, multiplayer_room_id, account_id, nickname, asked_at) VALUES ($1, $2, $3, 'Qzxnick', now())`, ids.New(), room, p)
+		exec(`INSERT INTO room_invitation (multiplayer_room_id, account_id, expires_at) VALUES ($1, $2, now())`, room, p)
 		exec(`INSERT INTO play_visit (play_visit_id, game_id, build, audience, account_id, visited_on, ready_milliseconds)
 			SELECT $1, game_id, 'qzxbuild', 'player', $2, $3, 100 FROM game`, ids.New(), p, usage.UKDay(yesterday))
 		exec(`INSERT INTO game_feedback (game_feedback_id, account_id, is_child, game_id, score, comment, page_path, build, given_at)
@@ -153,6 +154,7 @@ func seed(t *testing.T, d *pgtest.DB) []ids.UUID {
 	exec(`INSERT INTO friend_link (friend_link_id, account_id, code_hash, expires_at) VALUES ($1, $2, $3, now() + interval '7 days')`, ids.New(), people[0], hash("qzxf", 0))
 	exec(`INSERT INTO friend_refusal (friend_refusal_id, account_id, refused_account_id) VALUES ($1, $2, $3)`, ids.New(), people[2], people[3])
 	exec(`INSERT INTO event_count (event_name, counted_on, occurrence_count) VALUES ('friends_made_game', $1, 8)`, usage.UKDay(yesterday))
+	exec(`INSERT INTO event_count (event_name, counted_on, occurrence_count) VALUES ('invitations_sent', $1, 9)`, usage.UKDay(yesterday))
 	exec(`INSERT INTO evidence_hold (evidence_hold_id, concern_id, taken_by_account_id, taken_at, expires_at, reference_number, last_action, copy_encrypted)
 		VALUES ($1, $1, $2, now(), now() + interval '1 year', 'qzx-reference', 'taken', $3)`, ids.New(), people[0], []byte(words))
 	exec(`INSERT INTO kept_out_identity (identity_hash, address_hash) VALUES ($1, $1)`, hash("qzxk", 0))
@@ -177,7 +179,7 @@ func TestNothingAboutAPersonComesOut(t *testing.T) {
 
 	// Something that must be there, or finding nothing would prove nothing.
 	shows := map[string][]string{
-		"events": {`"event":"joined","since":`, `"count":6`, `"event":"rooms_made"`, `"event":"rooms_reconnected"`, `"count":7`, `"event":"friends_made_game"`,
+		"events": {`"event":"joined","since":`, `"count":6`, `"event":"rooms_made"`, `"event":"rooms_reconnected"`, `"count":7`, `"event":"friends_made_game"`, `"event":"invitations_sent"`,
 			`"event":"concern_raised"`, `"event":"family_made"`, `"game":"moth"`, `"visits":6`, `"median_ready_ms":100`},
 		"feedback": {`"page":"moth"`, `"ratings":6`, `love this game`, `"page":"shed"`},
 		"errors":   {`"route":"/moth/"`, `"kind":"TypeError"`, `"position":"index.html:1:1"`, `"route":"server"`},

@@ -73,6 +73,16 @@
 {{- if .Lists}}
 <details>
 <summary>{{t "members.family.list"}}</summary>
+{{- if .PausedByOther}}
+<p>{{t "members.family.asking.other"}}</p>
+{{- end}}
+{{- if .Paused}}
+<p>{{t "members.family.asking.off"}}</p>
+<form method="post" action="/family/friends/pause"><input type="hidden" name="child" value="{{.ID}}"><button class="plain">{{t "members.family.asking.start"}}</button></form>
+{{- else}}
+<p>{{t "members.family.asking.on"}}</p>
+<form method="post" action="/family/friends/pause"><input type="hidden" name="child" value="{{.ID}}"><input type="hidden" name="paused" value="yes"><button class="plain">{{t "members.family.asking.stop"}}</button></form>
+{{- end}}
 {{- if .List}}
 <p>{{t "members.family.list.why"}}</p>
 {{- $child := .ID}}

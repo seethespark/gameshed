@@ -80,6 +80,18 @@
 {{- end}}
 </section>
 {{- end}}
+<section>
+<h2>{{t "members.friends.asking"}}</h2>
+{{- if .Paused.GrownUp}}
+<p>{{t "members.friends.asking.grown_up"}}</p>
+{{- else if .Paused.Own}}
+<p>{{t "members.friends.asking.off"}}</p>
+<form method="post" action="/friends/pause"><button class="plain">{{t "members.friends.asking.start"}}</button></form>
+{{- else}}
+<p>{{t "members.friends.asking.on"}}</p>
+<form method="post" action="/friends/pause"><input type="hidden" name="paused" value="yes"><button class="plain">{{t "members.friends.asking.stop"}}</button></form>
+{{- end}}
+</section>
 {{- if .Hidden}}
 <section>
 <h2>{{t "members.friends.hidden"}}</h2>

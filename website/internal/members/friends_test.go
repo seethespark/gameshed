@@ -11,9 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"gameshed/internal/account"
 	"gameshed/internal/friends"
 	"gameshed/internal/ids"
 	"gameshed/internal/messages"
+	"gameshed/internal/rooms"
 )
 
 var (
@@ -119,7 +121,7 @@ func wantNames(t *testing.T, who string, v *visitor, want ...string) {
 var friendRoutes = []struct{ method, path string }{
 	{"GET", "/friends"}, {"GET", "/friends/"}, {"POST", "/friends/link"}, {"POST", "/friends/link/cancel"}, {"POST", "/friends/open"},
 	{"POST", "/friends/answer"}, {"POST", "/friends/decide"}, {"POST", "/friends/remove"}, {"POST", "/friends/hide"},
-	{"POST", "/family/friends/remove"},
+	{"POST", "/family/friends/remove"}, {"POST", "/friends/pause"}, {"POST", "/family/friends/pause"},
 }
 
 // Every route, as everybody who might ask.
@@ -143,6 +145,8 @@ func TestWhoMayUseTheFriendsPages(t *testing.T) {
 		"POST /friends/remove":        {303, 404, 404, 404},
 		"POST /friends/hide":          {303, 404, 404, 404},
 		"POST /family/friends/remove": {303, 404, 404, 404},
+		"POST /friends/pause":         {303, 303, 303, 303},
+		"POST /family/friends/pause":  {303, 404, 404, 404},
 	}
 	if len(open) != len(friendRoutes) {
 		t.Fatal("a route has no line")
@@ -182,10 +186,11 @@ func TestWhoMayUseTheFriendsPages(t *testing.T) {
 			code, body, _ := c.do(r.method, r.path)
 			// A child has no family page at all, whatever the gate says.
 			words := messages.Text("site.not_found", nil)
-			if r.path == "/family/friends/remove" && (c == ok || c == no) {
+			family := strings.HasPrefix(r.path, "/family/")
+			if family && (c == ok || c == no) {
 				words = messages.Text("members.ask_parent.body", nil)
 			}
-			if r.path == "/family/friends/remove" && c == guest {
+			if family && c == guest {
 				continue // the family's own pages send visitors to sign in
 			}
 			if code != 404 || !strings.Contains(html.UnescapeString(body), words) {
@@ -615,5 +620,77 @@ func TestTheDownloadSaysWhenAndHowNotWho(t *testing.T) {
 	_, body, _ = mum.do("GET", "/account/download")
 	if read(body, "Zebedee", ada.id()).Friends != nil {
 		t.Errorf("somebody with none: %s", body)
+	}
+}
+
+// The switches against being asked to play. A child can't undo a grown-up's.
+func TestTheSwitchesAgainstBeingAsked(t *testing.T) {
+	v := open(t)
+	mum, _ := v.player("192.0.2.1", "Mum")
+	child, childID, uid := v.kid(mum, "192.0.2.2", "newt", true)
+	paused := func(who ids.UUID) account.Paused {
+		t.Helper()
+		p, err := v.accounts.Paused(context.Background(), who)
+		must(t, err)
+		return p
+	}
+	words := func(id string) string { return messages.Text(id, nil) }
+	has := func(who string, page string, ids ...string) {
+		t.Helper()
+		for _, id := range ids {
+			if !strings.Contains(page, words(id)) {
+				t.Errorf("%s isn't told %q", who, words(id))
+			}
+		}
+	}
+
+	post := func(c *visitor, path, to string, form ...string) {
+		t.Helper()
+		if status, body, h := c.do("POST", path, form...); status != 303 || h.Get("Location") != to {
+			t.Fatalf("%s: %d %s", path, status, trim(body))
+		}
+	}
+	has("Mum", mum.page("/friends"), "members.friends.asking.stop")
+	post(mum, "/friends/pause", "/friends?done=paused", "paused", "yes")
+	has("Mum", mum.page("/friends"), "members.friends.asking.off", "members.friends.asking.start")
+	post(mum, "/friends/pause", "/friends?done=resumed")
+	if p := paused(mum.id()); p.Any() {
+		t.Errorf("Mum: %+v", p)
+	}
+
+	has("Mum", mum.page("/family"), "members.family.asking.on", "members.family.asking.stop")
+	post(mum, "/family/friends/pause", "/family?done=friends", "child", childID, "paused", "yes")
+	has("Mum", mum.page("/family"), "members.family.asking.off", "members.family.asking.start")
+	page := child.page("/friends")
+	has("the child", page, "members.friends.asking.grown_up")
+	if strings.Contains(page, `action="/friends/pause"`) {
+		t.Error("the child is offered a switch")
+	}
+	// Posting it anyway changes only their own.
+	post(child, "/friends/pause", "/friends?done=resumed")
+	status, body, _ := child.do("POST", "/family/friends/pause", "child", childID)
+	child.want("a child at the family's switch", status, body, 404, "members.ask_parent.body")
+	if p := paused(uid); !p.GrownUp {
+		t.Errorf("the child undid it: %+v", p)
+	}
+	// Somebody else's child is not there.
+	eve, _ := v.player("192.0.2.3", "Eve")
+	status, body, _ = eve.do("POST", "/family/friends/pause", "child", childID)
+	eve.want("a stranger", status, body, 404, "members.no_child.body")
+	if p := paused(uid); !p.GrownUp {
+		t.Errorf("a stranger undid it: %+v", p)
+	}
+
+	// Their download says so, and when they were asked and the answer, but never by whom.
+	v.invited[uid] = []rooms.HeldInvitation{{AskedOn: "2027-01-02", Answer: "not_now"}}
+	status, body, _ = mum.do("POST", "/family/download", "child", childID)
+	for _, want := range []string{`"a_grown_up_asked_not_to_be_asked_to_play": true`, `"asked_to_play"`, `"asked_on": "2027-01-02"`, `"answer": "not_now"`} {
+		if status != 200 || !strings.Contains(body, want) {
+			t.Errorf("the download lacks %s: %s", want, body)
+		}
+	}
+	post(mum, "/family/friends/pause", "/family?done=friends", "child", childID)
+	if p := paused(uid); p.Any() {
+		t.Errorf("turned back: %+v", p)
 	}
 }
