@@ -171,3 +171,5 @@ don't open to the public until GS4 is accepted.**
   can't be undone outside the family. "Something's wrong" beside a friend doesn't say which friend, as a concern's tables only know rooms.
 - **2027-01-01** GS53: a page in view asks the web server every 15 seconds whether a friend wants to play, for anybody with friends or family on their list: 240 requests in
   an hour. If that nears what the host allows, the multiplayer service carries it instead. The strip asks "Leave this game?" on every game's page, as it can't tell whether one is being played.
+- **2027-01-01** GS49, accepted by the lead agent as nothing visible changed: while collecting is on, games and the shed may send to this site and the multiplayer service only.
+  A game could still open another address in the tab; a policy can't stop that.

@@ -17,6 +17,14 @@ const (
 	readTimeout   = 2 * time.Second
 )
 
+// ErrMisplaced is a stored value that belongs to another setting: it has been moved in the
+// database. It carries "key", where it is, and "from", whose it is.
+var ErrMisplaced = code.New("settings.misplaced")
+
+// Bound is the context a setting's value is encrypted for, so that it opens under its own name
+// and no other (EncryptFor).
+func Bound(key string) string { return "setting " + key }
+
 // ErrIncoherent is a write a rule refuses. It carries "key" and "problem", the problem's code.
 var ErrIncoherent = code.New("settings.incoherent")
 
@@ -134,11 +142,28 @@ func (l *Live) read(ctx context.Context) ([]State, error) {
 		if _, declared := l.reg.Lookup(r.Key); !declared {
 			continue
 		}
-		v, err := l.cipher.Decrypt(r.Value)
+		v, err := l.open(r.Key, r.Value)
 		if err != nil {
-			return nil, ErrUndecryptable.With("key", r.Key).With("fingerprint", l.cipher.Fingerprint())
+			return nil, err
 		}
 		out = append(out, State{Key: r.Key, Value: v})
 	}
 	return out, nil
+}
+
+// open reads a stored value: bound to its name, or in the older form bound to nothing. An older
+// one can't be told from another's, so it opens wherever it is.
+func (l *Live) open(key string, stored []byte) (string, error) {
+	if v, err := l.cipher.DecryptFor(Bound(key), stored); err == nil {
+		return v, nil
+	}
+	if v, err := l.cipher.Decrypt(stored); err == nil {
+		return v, nil
+	}
+	for _, other := range l.reg.Declared() {
+		if _, err := l.cipher.DecryptFor(Bound(other.Key), stored); err == nil {
+			return "", ErrMisplaced.With("key", key).With("from", other.Key)
+		}
+	}
+	return "", ErrUndecryptable.With("key", key).With("fingerprint", l.cipher.Fingerprint())
 }

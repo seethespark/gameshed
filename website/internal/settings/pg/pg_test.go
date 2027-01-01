@@ -14,6 +14,8 @@ import (
 
 func TestStore(t *testing.T) { storetest.Run(t, pg.New(pgtest.New(t).Pool)) }
 
+func TestReading(t *testing.T) { storetest.RunReading(t, pg.New(pgtest.New(t).Pool)) }
+
 // The log says who changed a setting and when, and never what it was.
 func TestChangesAreLoggedWithoutTheValue(t *testing.T) {
 	d, ctx, who := pgtest.New(t), context.Background(), ids.New()

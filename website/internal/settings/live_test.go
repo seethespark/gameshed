@@ -1,6 +1,7 @@
 package settings_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"testing"
@@ -30,12 +31,21 @@ func (f *flaky) Settings(ctx context.Context) ([]settings.Row, error) {
 	return f.Store.Settings(ctx)
 }
 
-func live(t *testing.T) (*settings.Live, *flaky, *time.Time) {
+var liveKey = bytes.Repeat([]byte{3}, settings.EncryptionKeyBytes)
+
+// cipherOf is the cipher live uses.
+func cipherOf(t *testing.T) *settings.Cipher {
 	t.Helper()
-	c, err := settings.NewCipher(key(t))
+	c, err := settings.NewCipher(liveKey)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return c
+}
+
+func live(t *testing.T) (*settings.Live, *flaky, *time.Time) {
+	t.Helper()
+	c := cipherOf(t)
 	st, now := &flaky{Store: mem.New()}, time.Now()
 	return settings.NewLive(registry(), st, c, func() time.Time { return now }), st, &now
 }

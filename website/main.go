@@ -110,6 +110,7 @@ func main() {
 		o.Collecting, o.Members = d.collect.Allowed, []site.Pages{d.members, d.admin, d.rooms, d.usage, d.feedback, d.votes, multiplayer.Pages{}, d.insights}
 		o.Stars = d.votes.Service
 		o.Script, o.Together = usage.Script, multiplayer.Script
+		o.Multiplayer, o.Development = d.multiplayer, d.development
 		o.Gates, o.Viewer = d.gates, d.viewer
 		o.Always = []site.Pages{d.tidy} // whether or not collecting is on
 		if hosted {
@@ -151,6 +152,9 @@ type database struct {
 	feedback *feedback.Web
 	insights *insights.API
 	votes    *votes.Web
+
+	multiplayer func(context.Context) string // the service's address, as set now
+	development bool
 }
 
 // connect sets up what needs a database, or returns nil without one.
@@ -383,7 +387,14 @@ func connect(ctx context.Context, hosted bool, games fs.FS) (*database, error) {
 			})
 		},
 	})
-	return &database{insights: answering, votes: voting, feedback: listening, collect: collecting, gates: doors,
+	address := func(ctx context.Context) string {
+		s, err := live.Snapshot(ctx)
+		if err != nil {
+			return ""
+		}
+		return s.String(rooms.KeyAddress)
+	}
+	return &database{multiplayer: address, development: env.Development(), insights: answering, votes: voting, feedback: listening, collect: collecting, gates: doors,
 		viewer:  viewer,
 		members: joining, admin: looking, rooms: playing, usage: measured,
 		tidy: &tidy.Route{Job: daily, Secret: func(ctx context.Context) string {
