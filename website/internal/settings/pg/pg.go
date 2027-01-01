@@ -43,3 +43,36 @@ func (s *Store) SetSetting(ctx context.Context, key string, value []byte, ending
 		return err
 	})
 }
+
+// Rewrite locks the rows, so that a value set meanwhile isn't written over with the one before.
+func (s *Store) Rewrite(ctx context.Context, f func(settings.Row) ([]byte, error)) (int, error) {
+	n := 0
+	err := db.Run(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
+		found, err := tx.Query(ctx, `SELECT setting_key, value_encrypted, coalesce(value_ending, ''), is_secret FROM setting WHERE deleted_at IS NULL ORDER BY setting_key FOR UPDATE`)
+		if err != nil {
+			return err
+		}
+		rows, err := pgx.CollectRows(found, pgx.RowToStructByPos[settings.Row])
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			value, err := f(r)
+			if err != nil {
+				return err
+			}
+			if value == nil {
+				continue
+			}
+			if _, err := tx.Exec(ctx, `UPDATE setting SET value_encrypted = $2 WHERE setting_key = $1`, r.Key, value); err != nil {
+				return err
+			}
+			n++
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return n, nil
+}
