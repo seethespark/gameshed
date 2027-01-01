@@ -49,6 +49,7 @@ don't open to the public until GS4 is accepted.**
 | D26 | Admin pages ask for the passkey again after 12 hours, though the session lasts 90 days | An administrator can see everyone's details | Nick, 2026-12-29 |
 | D27 | The lead agent reviews and merges every pull request, schema and security changes included, and deploys by merging `main` into `vercel`. Turning collecting on, and signing GS4 and GS36, stay with Nick | "This repo should be fast moving" | Nick, 2026-12-30 |
 | D28 | Passwords are at least 8 characters, where the standard says 15 | This is a site for fun. Common and leaked passwords are still refused, and guesses limited. Administrators need a passkey as well | Nick, 2026-12-31 |
+| D29 | Friends: a parent agrees to friends in general, not to each one. Joining by a game's link makes friends of the joiner and the maker. Invitations reach only somebody with the site open | The lead agent had proposed approval of each friend, and asking both after a game. Simpler to use; a parent sees the list and can remove anybody | Nick, 2027-01-01 |
 
 ## Log
 
