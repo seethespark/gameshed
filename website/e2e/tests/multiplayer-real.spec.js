@@ -9,6 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
+const { watch, noRefusals } = require('../policy');
 
 const root = path.join(__dirname, '..', '..');
 const source = process.env.MULTIPLAYER_DIR || path.join(root, '..', 'multiplayer');
@@ -68,6 +69,8 @@ test.describe('playing together', () => {
     await gone;
   }
 
+  noRefusals(test, expect);
+
   test.beforeAll(async () => {
     test.setTimeout(180_000);
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameshed-together-'));
@@ -122,7 +125,7 @@ test.describe('playing together', () => {
 
   // A made-up player in a browser of their own, signed in.
   async function signedIn(browser, nickname, options) {
-    const context = await browser.newContext({ baseURL: base, ...options });
+    const context = watch(await browser.newContext({ baseURL: base, ...options }));
     const page = await context.newPage();
     const email = `${nickname.toLowerCase()}-${Date.now()}@example.com`;
     await page.goto('/join');

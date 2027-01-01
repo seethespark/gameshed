@@ -79,6 +79,29 @@ other is unchanged. It has the game's usual cache rules: public only for a game 
 After collecting is turned off the server forgets the setting within a minute, the CDN within another, and the routes
 answer nothing from the moment the server knows.
 
+## What a page may talk to
+
+While collecting is on, the site tells the browser this, on every page without a stricter rule of its own (GS49):
+
+```
+default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;
+object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; connect-src 'self' <multiplayer>
+```
+
+So a mistake in a game can't fetch from, post to, load from or frame another host, nor be framed by one. A game is one file,
+so inline script and style are allowed. `<multiplayer>` is the scheme, host and port of `multiplayer_address`, and nothing
+else of it. It is left out if the setting is empty or isn't a plain `wss://` address (`ws://localhost` or `127.0.0.1` in
+development only). The members', feedback, friends and admin pages keep their own rules.
+
+While collecting is off the rule is the older, tighter one: no connections and no forms at all.
+
+The setting is read as others are, within a minute, and the CDN keeps a page for up to another. A page's `ETag` covers its
+rule, so a browser is sent the new one. A page already open keeps the old rule until it is loaded again.
+
+**What this doesn't stop.** The rule governs what a page loads and sends, not where it goes. A game could still move the
+whole tab, or open a new one, at another address with words in it. WebRTC isn't covered either. Reviewing each game is
+still what stops those.
+
 ## Errors
 
 Kept: message, file, line and column, game, build and browser family. A fingerprint of game, message, file and position

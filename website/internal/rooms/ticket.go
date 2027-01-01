@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"net/url"
+	"regexp"
 	"time"
 
 	"gameshed/internal/code"
@@ -47,6 +48,24 @@ var Declarations = []settings.Declaration{
 		_, err := decodeSeed(v)
 		return err
 	}},
+}
+
+// hostAndPort is a host as a content security policy can name it, with any port. Nothing in it can
+// end a directive or stand for more than one host.
+var hostAndPort = regexp.MustCompile(`^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*(:[0-9]{1,5})?$`)
+
+// Origin is the scheme, host and port of the service's address, as a page's policy names it, or
+// empty if the address is missing or isn't one to allow. ws:// is only for a developer's machine.
+func Origin(address string, development bool) string {
+	u, err := url.Parse(address)
+	if err != nil || u.User != nil || !hostAndPort.MatchString(u.Host) {
+		return ""
+	}
+	local := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"
+	if u.Scheme != "wss" && !(u.Scheme == "ws" && local && development) {
+		return ""
+	}
+	return u.Scheme + "://" + u.Host
 }
 
 // Service is how to reach the multiplayer service, and the key it knows our tickets by.

@@ -9,6 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { test, expect } = require('@playwright/test');
+const { watch, noRefusals } = require('../policy');
 
 const root = path.join(__dirname, '..', '..');
 const source = process.env.MULTIPLAYER_DIR || path.join(root, '..', 'multiplayer');
@@ -41,6 +42,8 @@ test.describe('Tactical Command with friends', () => {
     service.kill(signal);
     await gone;
   }
+
+  noRefusals(test, expect);
 
   test.beforeAll(async () => {
     test.setTimeout(180_000);
@@ -94,7 +97,7 @@ test.describe('Tactical Command with friends', () => {
 
   // A made-up player in a browser of their own, signed in.
   async function signedIn(browser, nickname) {
-    const context = await browser.newContext({ baseURL: base });
+    const context = watch(await browser.newContext({ baseURL: base }));
     const page = await context.newPage();
     const email = `${nickname.toLowerCase()}-${Date.now()}@example.com`;
     await page.goto('/join');

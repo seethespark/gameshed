@@ -65,6 +65,11 @@ type Options struct {
 	Collecting func(context.Context) bool
 	// Stars are the votes on games, which order the shelf (specs/shelf.md). Nil means none.
 	Stars *votes.Service
+	// Multiplayer is the multiplayer service's address, as set now: the one other place a page
+	// may connect to while collecting is on. Nil, or empty, is none.
+	Multiplayer func(context.Context) string
+	// Development allows that address to be ws:// on this machine.
+	Development bool
 }
 
 // Pages are pages that hold something about people, so they exist only while collecting is allowed.
@@ -301,6 +306,8 @@ func New(o Options) http.Handler {
 			}
 		}
 		if o.Collecting != nil && o.Collecting(r.Context()) {
+			// Pages with a policy of their own replace this one.
+			w.Header().Set("Content-Security-Policy", o.policy(r.Context()))
 			for _, m := range o.Members {
 				if m.Has(r) {
 					m.ServeHTTP(w, r)
@@ -350,7 +357,9 @@ func (o Options) serveWithScript(w http.ResponseWriter, r *http.Request, g Game)
 		script += o.Together
 	}
 	out := slices.Concat(page[:at], []byte(script), page[at:])
-	sum := sha256.Sum256(out)
+	// The policy is part of the tag, so that a browser holding the page is sent it afresh, with
+	// its new header, when the multiplayer address changes.
+	sum := sha256.Sum256(slices.Concat(out, []byte(w.Header().Get("Content-Security-Policy"))))
 	w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:8])+`"`)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	http.ServeContent(w, r, "index.html", time.Time{}, bytes.NewReader(out))
