@@ -1,16 +1,20 @@
-# What `make lint`, `make test`, `make test-db` and `make test-e2e` do locally.
+# What `make lint`, `make test`, `make test-db` and `make test-e2e` do locally, or as much of it as a change
+# can affect: scripts/ci-plan.js decides, and says why in the run's summary. Everything runs once a night.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch: # the Run button: everything
 
 permissions:
   contents: read
 
 concurrency: # a newer push to a pull request replaces the run before. main's always finish
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -18,8 +22,36 @@ env:
   GITLEAKS_SHA256: 9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c
 
 jobs:
+  plan:
+    name: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read # to ask whether this code has passed already
+    outputs:
+      lint: ${{ steps.plan.outputs.lint }}
+      go: ${{ steps.plan.outputs.go }}
+      database: ${{ steps.plan.outputs.database }}
+      balance: ${{ steps.plan.outputs.balance }}
+      games: ${{ steps.plan.outputs.games }}
+      specs: ${{ steps.plan.outputs.specs }}
+      shares: ${{ steps.plan.outputs.shares }}
+    steps:
+      - uses: actions/checkout@v5.0.0
+        with:
+          fetch-depth: 2 # the commit and its parents
+          persist-credentials: false
+      - id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-plan.js
+
   lint:
     name: lint
+    needs: plan
+    if: needs.plan.outputs.lint == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -49,6 +81,8 @@ jobs:
 
   go:
     name: go
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -62,11 +96,13 @@ jobs:
       - run: make -j2 -O test-go test-multiplayer
 
   games:
-    name: games ${{ matrix.group }}
+    name: games
+    needs: plan
+    if: needs.plan.outputs.games != '[]'
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3] # GAME_TESTS_1 to 3 in the Makefile
+        tests: ${{ fromJSON(needs.plan.outputs.games) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -76,20 +112,12 @@ jobs:
       - uses: actions/setup-node@v5.0.0
         with:
           node-version: 22.22.0
-      - run: make -j2 -O test-games-${{ matrix.group }}
-
-  # One name for both, for whoever waits for the result.
-  test:
-    name: test
-    if: always()
-    needs: [go, games]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    steps:
-      - run: test "${{ needs.go.result }} ${{ needs.games.result }}" = "success success"
+      - run: make -j2 -O ${{ matrix.tests }}
 
   database:
     name: database
+    needs: plan
+    if: needs.plan.outputs.database == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -112,14 +140,16 @@ jobs:
           cache: false
       - run: make test-db
 
-  # The browser tests share a database, so they run one at a time. Eight machines take an even share each, with
-  # a database of their own (website/e2e/share.js).
+  # The browser tests share a database, so they run one at a time. Up to eight machines take an even share each,
+  # with a database of their own (website/e2e/share.js).
   browsers:
     name: browsers ${{ matrix.share }}
+    needs: plan
+    if: needs.plan.outputs.shares != '[]'
     strategy:
       fail-fast: false
       matrix:
-        share: [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8]
+        share: ${{ fromJSON(needs.plan.outputs.shares) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
@@ -149,45 +179,36 @@ jobs:
         run: |
           npm --prefix website/e2e ci
           cd website/e2e && npx playwright install --only-shell chromium # the runner has the libraries it needs
-      - run: make test-e2e SHARE=${{ matrix.share }}
-
-  e2e:
-    name: e2e
-    if: always()
-    needs: browsers
-    runs-on: ubuntu-24.04
-    timeout-minutes: 2
-    steps:
-      - run: test "${{ needs.browsers.result }}" = success
+      - run: make test-e2e SHARE=${{ matrix.share }} ONLY=${{ needs.plan.outputs.specs }}
 
   # Helium High's full balance run is too slow for `make test`, which runs it with --quick.
-  # It runs only when that game has changed.
   balance:
     name: balance
+    needs: plan
+    if: needs.plan.outputs.balance == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5.0.0
         with:
-          fetch-depth: 0 # to see what changed
           persist-credentials: false
-      - name: Has Helium High changed?
-        id: changed
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          # A base that can't be compared (a first push, say) counts as changed.
-          if git diff --quiet "$BASE" HEAD -- website/games/heliumhigh/; then echo "run=no"; else echo "run=yes"; fi >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v5.0.0
-        if: steps.changed.outputs.run == 'yes'
         with:
           node-version: 22.22.0
       - name: Full balance run
-        if: steps.changed.outputs.run == 'yes'
         run: node website/games/heliumhigh/test/flybot.js
       - name: Two in one sky
-        if: steps.changed.outputs.run == 'yes'
         run: node website/games/heliumhigh/test/duelbot.js
       - name: Two in one sky, over the pretend network
-        if: steps.changed.outputs.run == 'yes'
         run: node website/games/heliumhigh/test/netbot.js
+
+  # The one result to wait for: what was planned has passed. What wasn't planned is skipped, which is fine.
+  ci:
+    name: ci
+    if: always()
+    needs: [plan, lint, go, games, database, browsers, balance]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - if: needs.plan.result != 'success' || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

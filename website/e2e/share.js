@@ -4,6 +4,7 @@
 //
 //   node share.js 3/8          the third of eight
 //   node share.js 3/8 --list   only say what is in it
+//   node share.js 1/2 --only shed,friends   share out only these files
 //
 // Every file in tests/ is in exactly one share for each project, whether or not seconds.json knows it, so a
 // new one can't be missed. seconds.json only evens the shares out; it needn't be exact.
@@ -27,13 +28,18 @@ function shares(files, seconds, count) {
   return piles;
 }
 
-function main(which, list) {
+function main(which, list, only) {
   const [, i, n] = /^([1-9]\d*)\/([1-9]\d*)$/.exec(which || '')?.map(Number) || [];
   if (!i || i > n) {
     console.error('usage: node share.js 3/8 [--list]');
     return 2;
   }
-  const files = fs.readdirSync(path.join(__dirname, 'tests')).filter(f => f.endsWith('.spec.js')).map(f => f.slice(0, -'.spec.js'.length)).sort();
+  const files = fs.readdirSync(path.join(__dirname, 'tests')).filter(f => f.endsWith('.spec.js')).map(f => f.slice(0, -'.spec.js'.length)).filter(f => !only || only.includes(f)).sort();
+  const missing = (only || []).filter(f => !files.includes(f));
+  if (missing.length) {
+    console.error(`no such test: ${missing.join(', ')}`);
+    return 2;
+  }
   const mine = shares(files, JSON.parse(fs.readFileSync(path.join(__dirname, 'seconds.json'), 'utf8')), n)[i - 1];
   console.log(`Share ${which}, about ${mine.seconds} s: ${mine.work.map(w => `${w.file} (${w.project})`).join(', ') || 'nothing'}`);
   if (list) return 0;
@@ -48,4 +54,7 @@ function main(which, list) {
 }
 
 module.exports = { shares, projects, UNKNOWN };
-if (require.main === module) process.exitCode = main(process.argv[2], process.argv.includes('--list'));
+if (require.main === module) {
+  const at = process.argv.indexOf('--only');
+  process.exitCode = main(process.argv[2], process.argv.includes('--list'), at > 0 ? process.argv[at + 1].split(',') : null);
+}

@@ -175,3 +175,6 @@ don't open to the public until GS4 is accepted.**
   A game could still open another address in the tab; a policy can't stop that.
 - **2027-01-01** GS48 shipped in two steps, reading bound settings before writing them, so that the live site could always be rolled back one step. **Don't roll back past
   pull request 77:** older code can't read a bound setting, and would start with none.
+- **2027-01-02** CI ran everything twice for each change, 38 minutes a time by GitHub's count, which would use up a private repository's allowance. Now it runs what a change
+  can affect (`scripts/ci-plan.js`), skips code that has passed already, and runs everything at most once a night. `ci` is the one check to wait for.
+- **2027-01-02** The repository stays public, at Nick's agreement. Backups of the database will go in a private repository of their own (GS38).
