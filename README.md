@@ -172,4 +172,6 @@ Deployments include only those two files, so a game with separate images or scri
 ## Deploy
 
 Work is merged to `main` by pull request. Merging `main` into the `vercel` branch puts it live. [Deploying](#deploying) says what each merge does.
+GitHub tests only what a change can affect, and never the same code twice; `node scripts/ci-plan.js <files>` says what would run. Everything runs
+once a night if `main` has changed, and a failure is emailed.
 Vercel builds only those two branches (`website/vercel.json`), as the free plan limits builds a day. `make test` builds what Vercel would be sent.

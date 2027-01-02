@@ -2,13 +2,10 @@
 # The website is its own Go module in website/, and the multiplayer service another in multiplayer/.
 
 GITLEAKS ?= gitleaks
-# CI gives each group a machine, so put a new game's tests in the quickest.
-GAME_TESTS_1 := test-heliumhigh
-GAME_TESTS_2 := test-tacticalcommand test-duckface
-GAME_TESTS_3 := test-shedgolf test-mothtoaflame test-together
-GAME_TESTS := $(GAME_TESTS_1) $(GAME_TESTS_2) $(GAME_TESTS_3)
+# CI picks from these what a change affects, and shares them out (scripts/ci-plan.js).
+GAME_TESTS := test-heliumhigh test-tacticalcommand test-duckface test-shedgolf test-mothtoaflame test-together
 
-.PHONY: production preview multiplayer-server github-secrets multiplayer test-multiplayer test-go test-games-1 test-games-2 test-games-3 $(GAME_TESTS) test-heliumhigh-alone test-heliumhigh-together dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
+.PHONY: production preview multiplayer-server github-secrets multiplayer test-multiplayer test-go $(GAME_TESTS) test-heliumhigh-alone test-heliumhigh-together dev db db-down test test-db test-games test-e2e lint generate migrate seed standards
 
 dev: ## run the server on http://localhost:8080
 	go -C website run .
@@ -32,10 +29,6 @@ multiplayer: ## run the multiplayer service on localhost:8090, with a throwaway 
 # Each game's own proof that it still plays as its SPEC.md says. They don't depend on each other, so -j runs them side by side.
 
 test-games: $(GAME_TESTS) ## every game, and the library they share for playing together
-
-test-games-1: $(GAME_TESTS_1)
-test-games-2: $(GAME_TESTS_2)
-test-games-3: $(GAME_TESTS_3)
 
 test-heliumhigh: test-heliumhigh-alone test-heliumhigh-together
 
@@ -69,11 +62,11 @@ test-mothtoaflame:
 
 test-together:
 	node --test website/internal/multiplayer/test/*.test.js
-	node --test website/e2e/share.test.js
+	node --test website/e2e/share.test.js scripts/ci-plan.test.js
 
 test-e2e: ## Playwright: from the shed into every game, desktop and phone. SHARE=3/8 runs a part of it
 	test -d website/e2e/node_modules || npm --prefix website/e2e ci
-	cd website/e2e && $(if $(SHARE),node share.js $(SHARE),npx playwright test)
+	cd website/e2e && $(if $(SHARE),node share.js $(SHARE) $(if $(ONLY),--only $(ONLY)),npx playwright test)
 
 lint: ## go vet, gofmt and gitleaks
 	go -C website vet ./...

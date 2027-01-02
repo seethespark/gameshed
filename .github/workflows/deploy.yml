@@ -9,6 +9,7 @@ name: Deploy
 on:
   push:
     branches: [main, vercel]
+    paths-ignore: ["**/*.md"] # words deploy nothing here
   workflow_dispatch: # the Run button, for main or vercel
 
 permissions:
