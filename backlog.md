@@ -11,7 +11,7 @@ Agent drafts the assessment against the Children's code, a child's privacy page 
 ### GS38 The production database
 **Status:** in progress · **Size:** S · **Plan:** stage 1 · **For:** person
 
-Set up on 30 December 2026: the live site connects, finds every migration applied and collects nothing. **Left:** production-only variables, `gameshed.fun` as the main address, backups (encrypted, 30 days at most), how long a first request takes. GitHub applies migrations on each merge.
+Set up on 30 December 2026: the live site connects, finds every migration applied and collects nothing. **Left:** production-only variables, `gameshed.fun` as the main address, how long a first request takes. GitHub applies migrations on each merge, and `seethespark/backups` backs it up each night.
 
 ### GS47 Tune South East Asia once people have played it
 **Status:** todo · **Size:** S · **Plan:** stage 6 · **Waiting:** people playing it · **For:** agent.claude.sonnet

@@ -178,3 +178,5 @@ don't open to the public until GS4 is accepted.**
 - **2027-01-02** CI ran everything twice for each change, 38 minutes a time by GitHub's count, which would use up a private repository's allowance. Now it runs what a change
   can affect (`scripts/ci-plan.js`), skips code that has passed already, and runs everything at most once a night. `ci` is the one check to wait for.
 - **2027-01-02** The repository stays public, at Nick's agreement. Backups of the database will go in a private repository of their own (GS38).
+- **2027-01-02** Nightly backups run from the private repository `seethespark/backups` (GS38): dumped as `gameshed_owner`, restored into a throwaway database as proof,
+  encrypted and kept 30 days. The first restored 70 tables. Restoring was rehearsed with a login that is no superuser.

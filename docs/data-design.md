@@ -303,7 +303,7 @@ Any guardianship with it on pauses the child. Logged with their tables.
 | Errors | 90 days after last seen |
 | Concerns | Two years after they are resolved |
 | Change history (shadow logs) | Two years |
-| Backups | 30 days at most |
+| Backups | 30 days (`seethespark/backups`). After a restore, accounts deleted since must be deleted again |
 | Insights API calls, builds, counts of events | Two years |
 | Daily, weekly and monthly totals | Kept for good, so trends outlast the visits they came from: nothing personal in them |
 

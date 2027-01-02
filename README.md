@@ -12,7 +12,8 @@ Agents keep this list up to date. Nothing here stops the building, only the goin
 2. **Privacy (GS4):** read `docs/privacy/`, settle what is marked `[TO DECIDE]`, and fill in the sign-off block.
 3. **Database (GS38):** set up and connected on 30 December. Left to do:
    - Migrations now apply themselves on each merge ([Deploying](#deploying)). 0014 is the newest, and it is applied.
-   - Back it up: encrypted, and kept 30 days at most.
+   - It is backed up each night by the private repository `seethespark/backups`, encrypted and kept 30 days. Its README says how to restore one. **Keep the
+     `age` private key and `.env.production` somewhere safe:** a backup is no use without both.
    - After pulling, run `go -C website run ./cmd/gameshed-admin -production bind-settings`, and the same with `-preview`. It ties each stored
      setting to its name (GS48), asks for nothing and can be run twice.
 4. **Postmark:** make a server for Game Shed, add `gameshed@seethespark.com` as a sender signature or verify `seethespark.com`, in the same account as the

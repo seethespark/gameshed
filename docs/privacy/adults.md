@@ -93,6 +93,7 @@ their email address. **If you delete your own account, your children's accounts 
 ## Who else handles data
 
 - **Vercel** hosts the website. The database is run by [TO DECIDE: host].
+- **GitHub** (Microsoft, in the United States) keeps our nightly backups for 30 days. They are encrypted first, and it doesn't have the key.
 - **Postmark** (ActiveCampaign, in the United States) sends our emails. It sees your address and the message, and keeps a
   copy for 45 days. If an email to you bounces, it keeps your address so that it doesn't try again. We don't track
   whether you open an email or follow a link. Children have no email address, so it holds nothing about them.

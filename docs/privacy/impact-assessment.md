@@ -93,6 +93,7 @@ the statistics, and give everyone a free way to turn them off (section 9, propos
 | Administrators | Accounts, groups, usage, votes, feedback, errors, audit | GS9 onwards. Passkey required |
 | Triage software agents | Counts, error groups and redacted comments through the Insights API | GS17. [TO DECIDE: which AI company runs them, and its terms] |
 | Vercel | Hosts the web server (London region). Handles every request, including IP addresses | [TO DECIDE: contract, log period, where data goes] |
+| GitHub (Microsoft) | The nightly backup, in a private repository: the whole database, encrypted before it is stored with a key GitHub doesn't hold, for 30 days. The machine that makes it, GitHub's too, handles it unencrypted for about a minute | [TO DECIDE: contract, where data goes] |
 | Database host | Holds everything in section 2 | [TO DECIDE: host, contract, region] (GS38) |
 | Postmark (ActiveCampaign, LLC) | Email address and message, for players of 13 and over. Never a child's | Data is held in the US ([marketplace listing](https://slack.com/marketplace/A8LSJN934-postmark-bot)). [Messages kept 45 days](https://postmarkapp.com/euprivacy); bounced addresses indefinitely. ActiveCampaign [offers the UK Addendum](https://www.activecampaign.com/legal/gdpr-updates/privacy-shield) with its data processing agreement, which **Nick must sign**. [CHECK] that the agreement in force covers Postmark |
 | Virtual machine host | Runs multiplayer: nicknames, moves, IP addresses | [TO DECIDE: host and country] |
